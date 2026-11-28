@@ -817,7 +817,11 @@ async function cmdNotify() {
       log('  3. 群机器人有没有被踢出群 / 是否被限流');
       return 1;
     }
-    log('✓ 发送成功。去手机上看看有没有收到。');
+    if (cfg.channel === 'file') {
+      log(`✓ 已写入 ${r.path}（${r.bytes} 字节）。任何 AI 客户端读这个文件就能拿到，不用谁去连谁。`);
+    } else {
+      log('✓ 发送成功。去手机上看看有没有收到。');
+    }
     return 0;
   }
 

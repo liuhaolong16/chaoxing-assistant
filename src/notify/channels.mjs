@@ -12,6 +12,7 @@
  * | `dingtalk`   钉钉群机器人     | 群设置 → 智能群助手 → 自定义 → 复制 Webhook | 钉钉弹消息 |
  * | `serverchan` Server酱         | sct.ftqq.com 登录 → 绑定微信 → 拿 SendKey | **微信服务号**消息 |
  * | `pushplus`   PushPlus        | pushplus.plus 登录 → 拿 token | **微信服务号**消息 |
+ * | `file`       本地 outbox     | 什么都不用要 | 写 `~/.cxstudy-toolkit/outbox.jsonl`，**任何 AI 客户端都能读** |
  *
  * 后两个对"不想装企业微信/飞书"的人最省事：绑一次微信就能收。
  *
@@ -22,7 +23,31 @@
  *   里 `errcode != 0`，只看状态码会得出"推送成功"的假结论）
  */
 
+import fs from 'node:fs';
+import path from 'node:path';
+import { homePath } from '../paths.mjs';
+
 export const CHANNELS = {
+  file: {
+    label: '本地 outbox 文件（**任何 AI 客户端都能读**）',
+    how:
+      '不需要任何 key。写到 ~/.cxstudy-toolkit/outbox.jsonl（一行一条 JSON）。' +
+      '豆包 / 千问 / WorkBuddy / DSH 都直接读这个文件——不用谁去连谁，也就没有"某个客户端连不上"的问题。' +
+      '想换位置就 --key <路径>。',
+    // 这条通道不需要凭据：key 是可选的写入路径
+    needsKey: false,
+    async send({ text, key, title }) {
+      const target = key && String(key).trim() ? String(key).trim() : homePath('outbox.jsonl');
+      fs.mkdirSync(path.dirname(target), { recursive: true });
+      const line = `${JSON.stringify({ ts: new Date().toISOString(), title: title || '课程提醒', text })}\n`;
+      fs.appendFileSync(target, line, 'utf8');
+      // 写回读：append 不报错不等于写进去了（磁盘满、权限、路径是目录都可能静默度过）
+      const back = fs.readFileSync(target, 'utf8');
+      if (!back.includes(line.trim())) return { ok: false, reason: 'write-not-verified（写后读回没找到这条）' };
+      return { ok: true, path: target, bytes: Buffer.byteLength(line, 'utf8') };
+    },
+  },
+
   wecom: {
     label: '企业微信群机器人',
     how: '企业微信群 → 右上角设置 → 群机器人 → 添加 → 复制 Webhook 地址（形如 https://qyapi.weixin.qq.com/cgi-bin/webhook/send?key=xxx）',
@@ -122,7 +147,7 @@ export async function notify(cfg, text) {
   if (!ch) {
     return { ok: false, channel: cfg.channel, reason: `unknown-channel（可用：${Object.keys(CHANNELS).join(' / ')}）` };
   }
-  if (!cfg.key && !cfg.webhook) {
+  if (ch.needsKey !== false && !cfg.key && !cfg.webhook) {
     return { ok: false, channel: cfg.channel, reason: 'no-key（缺少 key 或 webhook）' };
   }
   try {

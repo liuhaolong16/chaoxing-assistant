@@ -104,13 +104,22 @@ export async function quizByKid({ courseId, classId, personId, kid, session, out
     const r = rectList[q.no - 1];
     if (r && r.w > 10 && r.h > 10) {
       try {
+        // ---- 坐标口径（2026-11-28 修过一次真 bug）----
+        //
+        // `Page.captureScreenshot` 的 `clip` 是**文档坐标**（相对整个页面），
+        // 而 `getBoundingClientRect()` 给的是**视口坐标**。
+        //
+        // 我第一版把 `absY - scrollY` 传进去，以为 clip 是视口坐标 ——
+        // 结果 20 张截图**全部是第 1 题**（因为减完滚动量后，每题的 y 都落在首屏）。
+        // 更糟的是：q1 截出来很清晰，我只看了一张就以为全对，**假绿了一轮**。
+        //
+        // 正确做法：`clip.y` 直接用文档坐标 `absY`，**不要减滚动量**。
+        // 有了文档坐标就不必滚动页面了 —— 少一次 scrollTo，也少一次竞态。
         const s0 = Number(await session.evaluate('window.scrollY || 0'));
-        const absY = r.iframeTop + r.innerTop + s0;
-        await session.evaluate('window.scrollTo(0, ' + Math.max(0, Math.round(absY - 80)) + ')');
-        await new Promise((s) => setTimeout(s, 220));
-        const s1 = Number(await session.evaluate('window.scrollY || 0'));
-        const clipY = Math.max(0, absY - s1);
-        const b64 = await session.screenshot({ clip: { x: r.left, y: clipY, width: r.w, height: r.h } });
+        const docY = r.iframeTop + r.innerTop + s0;
+        const b64 = await session.screenshot({
+          clip: { x: r.left, y: Math.max(0, Math.round(docY)), width: r.w, height: r.h },
+        });
         shotPath = path.join(shotDir, 'q' + q.no + '.png');
         fs.writeFileSync(shotPath, Buffer.from(b64, 'base64'));
       } catch (e) {

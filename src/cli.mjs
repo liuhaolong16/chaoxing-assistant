@@ -26,7 +26,18 @@ import { ALL_EXAMS, schoolEntries, nextOccurrence } from './info/exams.mjs';
 import { listSources, validateSource, buildAddSourcePrompt, SOURCE_TEMPLATE, SOURCE_KINDS } from './info/sources.mjs';
 import { listPanRoot } from './api/pan.mjs';
 import { fetchJobs, finishDocumentJob, finishReadJob } from './api/job.mjs';
-import { LIST_QUESTIONS_JS, buildChooseJs, READ_ANSWERS_JS, SAVE_QUIZ_JS, SUBMIT_QUIZ_JS, CONFIRM_SUBMIT_JS } from './api/quiz.mjs';
+import {
+  LIST_QUESTIONS_JS,
+  buildChooseJs,
+  READ_ANSWERS_JS,
+  SAVE_QUIZ_JS,
+  SUBMIT_QUIZ_JS,
+  CONFIRM_SUBMIT_JS,
+  WORK_LIST_JS,
+  buildChooseJsWork,
+  WORK_READ_ANSWERS_JS,
+  buildWorkButtonJs,
+} from './api/quiz.mjs';
 import { aggregateVideoMinutes } from './study/exam-focus.mjs';
 import { ChromeSession } from './browser/cdp.mjs';
 import { playKnowledge, inspectKnowledge } from './browser/player.mjs';
@@ -1914,7 +1925,119 @@ async function cmdFeedback() {
  *
  * 所以 `--submit` 必须额外带 `--yes`，否则只打印"将要提交什么"。
  */
+/**
+ * 找到某知识点里作业 iframe 所在的那张卡（num），并触发平台懒加载。
+ *
+ * 作业任务点在 cards 页面里是 iframe（jobid 形如 work-<guid>），
+ * 它的 _src 才是真接口。直接 goto _src 会 403 —— 必须在页面里把 _src 赋给 src。
+ */
+async function locateWorkFrame({ courseId, classId, personId, kid, session }) {
+  for (let n = 0; n <= 12; n++) {
+    const url = 'https://mooc1.chaoxing.com/mooc-ans/knowledge/cards?clazzid=' + classId +
+      '&courseid=' + courseId + '&knowledgeid=' + kid + '&num=' + n + '&ut=s&cpi=' + personId + '&mooc2=0';
+    await session.goto(url, 3500);
+    const probe = await session.evaluate("JSON.stringify((() => { const f = document.querySelector('iframe[jobid]'); if (!f) return { found: false }; return { found: true, jobid: f.getAttribute('jobid') || '' }; })())");
+    let pr;
+    try { pr = JSON.parse(probe); } catch { continue; }
+    if (pr.found && /^work-/.test(pr.jobid)) {
+      await session.evaluate("(() => { const f = document.querySelector('iframe[jobid]'); if (f) { const s = f.getAttribute('_src'); if (s) f.setAttribute('src', s); } return true; })()");
+      for (let i = 0; i < 20; i++) {
+        await new Promise((r) => setTimeout(r, 1000));
+        const cnt = await session.evaluate("(() => { try { const f = document.querySelector('iframe[jobid]'); if (!f || !f.contentDocument) return 0; return f.contentDocument.querySelectorAll('.TiMu').length; } catch (e) { return -1; } })()");
+        if (Number(cnt) > 0) return { ok: true, num: n, jobid: pr.jobid };
+      }
+      return { ok: false, reason: '触发懒加载后 iframe 里一直没出现题目' };
+    }
+  }
+  return { ok: false, reason: '遍历 num=0..12 没找到作业 iframe' };
+}
+
+/** 取题：抓 qid / 选项字母 / 题型，并逐题截图 */
+async function quizByKid({ courseId, classId, personId, kid, session }) {
+  const loc = await locateWorkFrame({ courseId, classId, personId, kid, session });
+  if (!loc.ok) return loc;
+  log('找到作业 iframe：num=' + loc.num + '  jobid=' + loc.jobid);
+
+  const raw = await session.evaluate(WORK_LIST_JS);
+  let qs;
+  try { qs = JSON.parse(raw); } catch {
+    return { ok: false, reason: '抓题返回非 JSON: ' + String(raw).slice(0, 120) };
+  }
+  if (!Array.isArray(qs)) return { ok: false, reason: JSON.stringify(qs).slice(0, 160) };
+
+  const shotDir = path.join(homeDir(), 'quiz-shots', String(kid));
+  fs.mkdirSync(shotDir, { recursive: true });
+
+  const rects = await session.evaluate("JSON.stringify((() => { const f = document.querySelector('iframe[jobid]'); if (!f) return null; const fr = f.getBoundingClientRect(); const d = f.contentDocument; const out = []; d.querySelectorAll('.TiMu').forEach((tm) => { const r = tm.getBoundingClientRect(); out.push({ iframeTop: fr.top, innerTop: r.top, left: fr.left + r.left, w: r.width, h: Math.min(r.height, 1600) }); }); return out; })())");
+  let rectList = [];
+  try { rectList = JSON.parse(rects) || []; } catch { rectList = []; }
+
+  const out = [];
+  for (const q of qs) {
+    let shotPath = null;
+    const r = rectList[q.no - 1];
+    if (r && r.w > 10 && r.h > 10) {
+      try {
+        const s0 = Number(await session.evaluate('window.scrollY || 0'));
+        const absY = r.iframeTop + r.innerTop + s0;
+        await session.evaluate('window.scrollTo(0, ' + Math.max(0, Math.round(absY - 80)) + ')');
+        await new Promise((s) => setTimeout(s, 220));
+        const s1 = Number(await session.evaluate('window.scrollY || 0'));
+        const clipY = Math.max(0, absY - s1);
+        const b64 = await session.screenshot({ clip: { x: r.left, y: clipY, width: r.w, height: r.h } });
+        shotPath = path.join(shotDir, 'q' + q.no + '.png');
+        fs.writeFileSync(shotPath, Buffer.from(b64, 'base64'));
+      } catch (e) {
+        log('  第 ' + q.no + ' 题截图失败：' + e.message);
+      }
+    }
+    out.push({ no: q.no, qid: q.qid, qtype: q.qtype, letters: q.letters, screenshot: shotPath });
+  }
+
+  return { ok: true, num: loc.num, jobid: loc.jobid, questions: out, shotDir };
+}
+
 async function cmdQuiz() {
+  // ===== 模式 A：--kid（走 cards 里的作业 iframe）=====
+  const kidNum = num('kid', 0);
+  if (kidNum > 0) {
+    const courseId = num('cid');
+    const classId = num('clz');
+    if (!courseId || !classId) fail('--kid 模式需要 --cid 与 --clz');
+
+    const { authenticated, courses } = await listCourses();
+    if (!authenticated) fail('会话失效，先跑 `cxstudy auth login`');
+    const course = courses.find((c) => String(c.courseId) === String(courseId));
+    const personId = num('cpi', course?.personId);
+    if (!personId) fail('无法确定 personId，请显式传 --cpi');
+
+    log(`课程: ${course?.name ?? courseId}  kid=${kidNum}`);
+    const session = await ChromeSession.launch({ headless: !has('headed'), cookies: loadCookies() });
+    try {
+      const r = await quizByKid({ courseId, classId, personId, kid: kidNum, session });
+      if (!r.ok) {
+        log('✗ ' + r.reason);
+        return 1;
+      }
+      log('');
+      log(`共 ${r.questions.length} 题（num=${r.num}）`);
+      log('');
+      for (const q of r.questions) {
+        const tag = q.qtype ? '多选' : '单选';
+        log(`  第 ${q.no} 题  qid=${q.qid}  ${tag}  选项 ${q.letters.join('/')}  ${q.screenshot ? '截图 ' + q.screenshot : ''}`);
+      }
+      log('');
+      log('json:');
+      log(JSON.stringify({ ok: true, num: r.num, jobid: r.jobid, shotDir: r.shotDir, questions: r.questions }, null, 2));
+      log('');
+      log('下一步：把截图交给 AI 答题。');
+      return 0;
+    } finally {
+      await session.close();
+    }
+  }
+
+  // ===== 模式 B：--url（独立作业作答页）=====
   const url = arg('url');
   if (!url) {
     log(`作业/测验的取题与提交。

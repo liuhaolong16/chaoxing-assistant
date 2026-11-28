@@ -14,6 +14,7 @@ import path from 'node:path';
 import { resolveClc } from '../library/clc.mjs';
 import { whereByClc, validateZones, listZones } from '../library/where.mjs';
 import { readLibrary, writeLibrary, libraryPath, searchHints } from '../library/school.mjs';
+import { discover, staleness } from '../library/discover.mjs';
 
 const GUIDE = `# 怎么给任意一所学校建 library.json
 
@@ -89,6 +90,67 @@ export async function cmdLibrary(deps) {
     } else {
       log('（加 `--school 学校名` 会按校名给具体的检索词）');
     }
+    return;
+  }
+
+  // ---------- discover / rediscover（自进化的前半截）----------
+  //
+  // **不搜索** —— 这个工具没有 web_search，也不该有（那是调用方的活）。
+  // 它输出的是一份可执行的搜索计划：搜什么、认哪三种页面、抽完怎么验。
+  if (sub === 'discover' || sub === 'rediscover') {
+    const prev = readLibrary();
+    const school = arg('school') || prev?.school;
+    if (!school) {
+      log('用法：cxa library discover --school <学校名>');
+      log('（已经建过配置的话，rediscover 可以不传 --school，会用上次的校名）');
+      process.exitCode = 1;
+      return;
+    }
+
+    const plan = discover(school, sub === 'rediscover' ? prev : null);
+
+    if (has('json')) {
+      log(JSON.stringify(plan, null, 2));
+      return;
+    }
+
+    log(`# ${plan.kind === 'rediscover' ? '重新发现' : '第一次发现'}：${school} 的图书馆\n`);
+
+    if (plan.previous) {
+      log('## 上次的记录（对比用）');
+      log(`  图书馆站：${plan.previous.libUrl || '(没记)'}`);
+      log(`  OPAC：${plan.previous.opac || '(没记)'}`);
+      log(`  馆藏表来源：${plan.previous.layoutSource || '(没记)'}`);
+      log(`  抽取时间：${plan.previous.layoutFetchedAt || '(没记)'}`);
+      log(`  区数：${plan.previous.zoneCount}`);
+      log('');
+      log('**先确认这几项还对不对** —— 若地址没变，可能只是数据要刷新；若变了，按下面重新抽。');
+      log('');
+    }
+
+    log('## 1. 搜这些');
+    for (const q of plan.queries) log(`  - ${q}`);
+    log('');
+
+    log('## 2. 认这三种页面');
+    for (const p of plan.pageKinds) {
+      log(`  [${p.confidence === 'high' ? '能读' : '读不出'}] ${p.kind}：${p.what}`);
+      log(`      ${p.how}`);
+    }
+    log('');
+
+    log('## 3. 抽完这三道检查');
+    for (const c of plan.checks) log(`  - ${c}`);
+    log('');
+
+    log('## 4. 关于登录');
+    log(`  ${plan.authNote}`);
+    log('');
+
+    log('## 5. 落盘');
+    log(`  ${plan.writeTo}`);
+    log('');
+    log('**做完这一步，以后就直接 `cxa library where --class TP242`，不再联网。**');
     return;
   }
 

@@ -258,3 +258,151 @@ export function toHelpPayload({ questions, screenshots, workName }) {
     })),
   };
 }
+
+
+/* ==========================================================================
+ * 第二种页面结构：作业在 cards 页面的 iframe 里（2026-11-28 实测）
+ *
+ * ## 为什么是两套
+ *
+ * 独立「作业作答」页（doWork）：.Zy_ulTop li + .num_option + input[hidden name=answer]
+ * cards 里的作业 iframe：  li + <label><input type=radio name=answer<qid> value=A></label> + <a>
+ *
+ * 后者的实测结构（题目文字同样被私有字体混淆）：
+ *
+ *   <div class="TiMu">
+ *     <li class="font-cxsecret before-after" role="radio" aria-label="A ...选择">
+ *       <label class="fl before">
+ *         <input name="answer214458042" type="radio" value="A">  A
+ *       </label>
+ *       <a class="fl after">选项文字</a>
+ *     </li>
+ *
+ * ## 关键实测结论
+ *
+ * - **`li.click()` 不生效**（平台没绑在 li 上）
+ * - **`input.click()` / `label.click()` / `a.click()` 都生效**
+ * - **单选互斥正确**：点 C 会自动取消 B（浏览器原生 radio 行为）
+ * - 答案落在 `input[type=radio]:checked`，**不是 hidden 的 value**
+ * ========================================================================== */
+
+/** 在 cards 页面的作业 iframe 里抓题目（含 qid / 选项字母，不含文字） */
+export const WORK_LIST_JS = `JSON.stringify((function(){
+  var f = document.querySelector('iframe[jobid]');
+  if (!f) return { err: 'no work iframe' };
+  var d = f.contentDocument;
+  if (!d) return { err: 'iframe 不可读（跨域？）' };
+
+  var out = [];
+  var tms = d.querySelectorAll('.TiMu');
+  for (var i = 0; i < tms.length; i++) {
+    var tm = tms[i];
+    var lis = tm.querySelectorAll('li');
+    var letters = [];
+    var qid = '';
+    for (var j = 0; j < lis.length; j++) {
+      var inp = lis[j].querySelector('input[type=radio], input[type=checkbox]');
+      if (!inp) continue;
+      letters.push(String(inp.value || '').toUpperCase());
+      if (!qid && inp.name) qid = String(inp.name).replace(/^answer/, '');
+    }
+    out.push({
+      no: i + 1,
+      qid: qid,
+      qtype: lis.length && lis[0].querySelector('input[type=checkbox]') ? 1 : 0,
+      letters: letters,
+      optionCount: lis.length,
+      rect: null
+    });
+  }
+  return out;
+})())`;
+
+/**
+ * 在作业 iframe 里选中某题某几个选项。
+ *
+ * 用 `input.click()`（实测唯一稳定生效的方式之一）。
+ * 单选会自动互斥；多选按切换处理。
+ */
+export function buildChooseJsWork(questionNo, letters) {
+  const wanted = letters.map((l) => String(l).toUpperCase());
+  return `JSON.stringify((function(){
+    var f = document.querySelector('iframe[jobid]');
+    if (!f || !f.contentDocument) return { ok: false, reason: '没有作业 iframe' };
+    var d = f.contentDocument;
+    var tms = d.querySelectorAll('.TiMu');
+    var tm = tms[${questionNo - 1}];
+    if (!tm) return { ok: false, reason: '第 ${questionNo} 题不存在' };
+
+    var wanted = ${JSON.stringify(wanted)};
+    var clicked = [];
+    var lis = tm.querySelectorAll('li');
+    for (var j = 0; j < lis.length; j++) {
+      var inp = lis[j].querySelector('input[type=radio], input[type=checkbox]');
+      if (!inp) continue;
+      var v = String(inp.value || '').toUpperCase();
+      if (wanted.indexOf(v) >= 0) {
+        try { inp.click(); } catch (e) {}
+        clicked.push(v);
+      }
+    }
+
+    // 读回真实选中状态（以 input:checked 为准，不是我们以为点了什么）
+    var checked = [];
+    var qid = '';
+    for (var k = 0; k < lis.length; k++) {
+      var i2 = lis[k].querySelector('input[type=radio], input[type=checkbox]');
+      if (!i2) continue;
+      if (!qid && i2.name) qid = String(i2.name).replace(/^answer/, '');
+      if (i2.checked) checked.push(String(i2.value).toUpperCase());
+    }
+    return {
+      ok: clicked.length > 0 && checked.length > 0,
+      clicked: clicked,
+      checked: checked,
+      missing: wanted.filter(function(l){ return clicked.indexOf(l) < 0; }),
+      qid: qid
+    };
+  })())`;
+}
+
+/** 读作业 iframe 里当前所有已选答案（提交前核对用） */
+export const WORK_READ_ANSWERS_JS = `JSON.stringify((function(){
+  var f = document.querySelector('iframe[jobid]');
+  if (!f || !f.contentDocument) return [];
+  var d = f.contentDocument;
+  var out = [];
+  var tms = d.querySelectorAll('.TiMu');
+  for (var i = 0; i < tms.length; i++) {
+    var lis = tms[i].querySelectorAll('li');
+    var sel = [];
+    var qid = '';
+    for (var j = 0; j < lis.length; j++) {
+      var inp = lis[j].querySelector('input[type=radio], input[type=checkbox]');
+      if (!inp) continue;
+      if (!qid && inp.name) qid = String(inp.name).replace(/^answer/, '');
+      if (inp.checked) sel.push(String(inp.value).toUpperCase());
+    }
+    out.push({ no: i + 1, qid: qid, selected: sel });
+  }
+  return out;
+})())`;
+
+/** 在作业 iframe 里点「暂存」或「提交」 */
+export function buildWorkButtonJs(textPattern) {
+  return `JSON.stringify((function(){
+    var f = document.querySelector('iframe[jobid]');
+    if (!f || !f.contentDocument) return { ok: false, reason: '没有作业 iframe' };
+    var d = f.contentDocument;
+    var pat = ${JSON.stringify(textPattern)};
+    var btns = d.querySelectorAll('button, a, input[type=button], div[onclick]');
+    for (var i = 0; i < btns.length; i++) {
+      var txt = (btns[i].textContent || btns[i].value || '').trim();
+      if (new RegExp(pat).test(txt)) {
+        try { btns[i].click(); } catch (e) {}
+        return { ok: true, clicked: txt };
+      }
+    }
+    return { ok: false, reason: '没找到匹配「' + pat + '」的按钮', seen: [].map.call(btns, function(b){ return (b.textContent||b.value||'').trim(); }).filter(Boolean).slice(0, 8) };
+  })())`;
+}

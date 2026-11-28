@@ -1388,10 +1388,24 @@ async function cmdPlay() {
           continue;
         }
 
-        // 测验 / 作业：不自动答，交给调用本工具的 AI
-        if (kind === 'quiz' || kind === 'work') {
-          pendingQuiz.push({ knowledgeId: item.knowledgeId, title: item.title, jobid: job.jobid, type: kind });
-          log(`  ⏳ 测验/作业（待 AI 答）：--kid ${item.knowledgeId} --dump`);
+        // 作业 / 测验：**不自动答**，只登记，交给调用本工具的 AI。
+        // 平台里的类型名是 `workid`（不是 quiz/work），实测 12 门课共 101 个。
+        //
+        // **不就地拼 URL** —— 实测两种拼法都不通：
+        //   intoexamorwork?taskrefId=<jobid>  -> 「参数错误,验证不通过」
+        //     （taskrefId 只吃纯数字，而这个 jobid 是 work-<guid>）
+        //   work/doHomeWorkNew?workId=<guid>  -> 3004「没有此页面访问权限」
+        //   /api/work?api=1&workId=<guid>&... -> 403（参数不止这些，拼不全）
+        // 所以只登记，让用户/上层用 `cxa notices --work` 拿真实入口。
+        if (kind === 'workid') {
+          pendingQuiz.push({ knowledgeId: item.knowledgeId, title: item.title, jobid: job.jobid });
+          log(`  ⏳ 作业任务点（待 AI 答）jobid=${job.jobid}`);
+          continue;
+        }
+
+        // live（直播）与未知类型：显形跳过，不装作做过
+        if (kind === 'live') {
+          log(`  ⏳ 直播任务点，不自动处理`);
           continue;
         }
 
@@ -1460,12 +1474,16 @@ async function cmdPlay() {
     }
 
     if (pendingQuiz.length) {
-      log(`\n还有 ${pendingQuiz.length} 个测验/作业没做（需要 AI 答题）：`);
+      log(`\n还有 ${pendingQuiz.length} 个作业/测验任务点没做（需要 AI 答题）：`);
       for (const q of pendingQuiz.slice(0, 20)) {
-        log(`  [kid ${q.knowledgeId}] ${q.title}`);
+        log(`  ${q.title}`);
       }
-      log('\n  取题：cxa quiz --cid <id> --clz <id> --kid <kid> --dump');
-      log('  交答案：cxa quiz --cid <id> --clz <id> --kid <kid> --submit \'{"<qid>":"A"}\' --yes');
+      log('');
+      log('  拿入口 URL：cxa notices --work    （复制那条作业后面的「入口:」URL）');
+      log('  取题：    cxa quiz --url "<URL>" --dump');
+      log('  交答案：  cxa quiz --url "<URL>" --submit \'{"1":"A"}\' --yes');
+      log('');
+      log('  说明：作业任务点的入口 URL 里参数比 jobid 多，没法就地拼，必须走 notices。');
     }
 
     const skipList = Object.entries(skipped);

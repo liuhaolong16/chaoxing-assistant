@@ -242,11 +242,11 @@ export async function playKnowledge(session, opts) {
 
   const info = await inspectKnowledge(session);
   if (!info.hasVideo) {
-    return {
+    return ev({
       status: 'skipped',
       kind: info.kinds.join('+') || 'unknown',
       memo: '非视频知识点，留待人工处理',
-    };
+    });
   }
 
   const started = await startPlayback(session, { rate });
@@ -258,12 +258,12 @@ export async function playKnowledge(session, opts) {
   const silence = await checkSilence(session);
   if (silence && !silence.silent) {
     await pauseVideo(session);
-    return {
+    return ev({
       status: 'failed',
       kind: 'video',
       memo: '静音自检未通过，已暂停播放：' + (silence.problems || []).join('; '),
       silence,
-    };
+    });
   }
 
   const durationMs =
@@ -275,19 +275,56 @@ export async function playKnowledge(session, opts) {
   let lastSecond = -1;
   let stalled = 0;
 
+  // ---- 播放证据 ----
+  //
+  // 为什么要记：`cxa play` 是全项目唯一允许写「学习进度」的路径，但平台侧的
+  // 进度数字**别人也能改**（自己算 enc 发请求，见 docs 与 AGENT-CONTRACT 的说明）。
+  // 我们没法阻止，但可以**留痕**：每次真播记一条 currentTime 曲线。
+  // 之后 `cxa check` 就能判断「进度涨了，但本机没有对应播放记录」——
+  // 那就不是本工具干的。
+  //
+  // 记什么：每次采样一条 {t, currentTime, paused}。伪造它需要模拟整条递增曲线，
+  // 比「把进度数字改大」难得多。
+  const samples = [];
+  let durationSec = null;
+
+  /** 给任何 return 结果附上证据块（播放层只管采，落盘由调用方做） */
+  const ev = (result) => ({
+    ...result,
+    evidence: {
+      backedBy: 'playKnowledge',
+      rate,
+      startedAt,
+      endedAt: Date.now(),
+      sampleCount: samples.length,
+      playedSec: samples.length ? samples[samples.length - 1].currentTime : 0,
+      durationSec,
+      samples,
+    },
+  });
+
   while (Date.now() < deadline) {
     await new Promise((resolve) => setTimeout(resolve, sampleMs));
     const sample = await samplePlayback(session);
     if (!sample) continue;
 
+    if (!sample.gone) {
+      if (sample.duration) durationSec = Math.round(Number(sample.duration));
+      samples.push({
+        t: Math.round((Date.now() - startedAt) / 100) / 10,
+        currentTime: Math.round((Number(sample.currentTime) || 0) * 10) / 10,
+        paused: sample.paused === true,
+      });
+    }
+
     if (sample.gone) {
-      return {
+      return ev({
         status: 'played',
         kind: 'video',
         duration: info.videoEl.duration,
         seconds: Math.round((Date.now() - startedAt) / 1000),
         memo: '元素消失，视为结束',
-      };
+      });
     }
 
     const current = Math.floor(sample.currentTime || 0);
@@ -305,30 +342,30 @@ export async function playKnowledge(session, opts) {
     }
 
     if (testSeconds > 0 && current >= testSeconds) {
-      return {
+      return ev({
         status: 'played',
         kind: 'video',
         duration: sample.duration,
         seconds: Math.round((Date.now() - startedAt) / 1000),
         memo: `试跑到 ${current}s`,
-      };
+      });
     }
     if (sample.ended || (sample.duration && current >= sample.duration - 1)) {
-      return {
+      return ev({
         status: 'played',
         kind: 'video',
         duration: sample.duration,
         seconds: Math.round((Date.now() - startedAt) / 1000),
-      };
+      });
     }
     if (stalled >= stallLimit) {
-      return {
+      return ev({
         status: 'stalled',
         kind: 'video',
         duration: sample.duration,
         seconds: Math.round((Date.now() - startedAt) / 1000),
         memo: `${(stalled * sampleMs) / 1000}s 无进展`,
-      };
+      });
     }
   }
 

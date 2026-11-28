@@ -10,6 +10,7 @@ import { findChrome, readChromeVersion } from '../browser/chrome.mjs';
 import { loadCookies, looksLoggedIn } from '../auth/cookies.mjs';
 import { request, ENDPOINTS } from '../api/client.mjs';
 import { listCourses } from '../api/courses.mjs';
+import { listEvidence } from '../evidence/play.mjs';
 
 const ok = (id, message, evidence = {}) => ({ id, status: 'pass', message, evidence });
 const bad = (id, message, evidence = {}) => ({ id, status: 'fail', message, evidence });
@@ -138,9 +139,99 @@ export async function gateProgress({ before, after }) {
 }
 
 /**
- * 跑一组门。
- * @param {{only?:string[], context?:object}} options
+ * authentic：进度涨了，是不是**这个工具播的**？
+ *
+ * ## 为什么单开一门
+ *
+ * `progress` 只回答「计数变了没」。它**无法区分**：
+ *   - 我们真播了一段视频，平台记上了
+ *   - 别人自己算出 `enc` 发请求，把进度数字刷上去了
+ *
+ * 平台那边两种情况长得一样。但**本机有区别**：真播会落一条
+ * `.cxstudy-evidence/play-<jobid>.json`（一串递增的 `currentTime` 采样），
+ * 自己刷不会。
+ *
+ * 所以这一门比对的是「平台的数字」和「本机的物理痕迹」。
+ *
+ * ## 三态
+ *
+ * | 情况 | 判定 |
+ * |---|---|
+ * | 没给前后读数 | `skip`（同 progress，判不了就别冒充判过了） |
+ * | 进度**没涨** | `pass`（没涨就不需要证据，不是这一门的事） |
+ * | 进度涨了 **且有**证据 | `pass`，带采样点数与最近一条的时间 |
+ * | 进度涨了 **且无**证据 | **`fail`**，明说「非本工具所为」 |
+ *
+ * **局限（写清，不假装）**：证据只能证明「这台机器上播过」，不能证明
+ * 「涨的那几分正好是这几条播的」。跨机、跨工具的情况判断不了 —— 但那就是
+ * `skip` 该出现的地方，不该硬判。
  */
+export async function gateAuthentic({ before, after, evidenceDir }) {
+  const grew = before && after ? (after.done ?? 0) > (before.done ?? 0) : false;
+  const all = listEvidence(evidenceDir);
+
+  const evidence = {
+    before: before ? `${before.done}/${before.total}` : null,
+    after: after ? `${after.done}/${after.total}` : null,
+    grew,
+    evidenceFiles: all.length,
+    lastPlayedAt: all.length
+      ? new Date(Math.max(...all.map((e) => Number(e.endedAt) || 0))).toISOString()
+      : null,
+  };
+
+  if (!before || !after) {
+    return skip('authentic', '未提供播放前后的进度读数，无法比对「数字」与「本机痕迹」', evidence);
+  }
+
+  if (!grew) {
+    return ok('authentic', '进度没有增长，这一门不适用（没有需要解释的增量）', evidence);
+  }
+
+  if (all.length === 0) {
+    return bad(
+      'authentic',
+      '进度增长了，但本机**没有任何**播放证据（.cxstudy-evidence/ 为空）。' +
+        '这意味着这次进度不是 `cxa play` 播出来的 —— 可能是别的工具/脚本直接改了进度。' +
+        '本工具不阻止这种行为，但会如实报告。',
+      evidence,
+    );
+  }
+
+  // 有证据：再校验「采样确实是递增的」，防有人手写一个假文件
+  let monotonic = 0;
+  let checked = 0;
+  for (const e of all) {
+    const s = Array.isArray(e.samples) ? e.samples : [];
+    if (s.length < 2) continue;
+    checked += 1;
+    let inc = true;
+    for (let i = 1; i < s.length; i++) {
+      if (!(Number(s[i].currentTime) >= Number(s[i - 1].currentTime))) {
+        inc = false;
+        break;
+      }
+    }
+    if (inc) monotonic += 1;
+  }
+  evidence.monotonicOk = `${monotonic}/${checked}`;
+
+  if (checked > 0 && monotonic === 0) {
+    return bad(
+      'authentic',
+      '有播放证据文件，但**没有任何一条**的 currentTime 是递增的 —— 这不像真播放留下的痕迹',
+      evidence,
+    );
+  }
+
+  return ok(
+    'authentic',
+    `进度增长有本机播放记录支撑（${all.length} 条证据，${monotonic}/${checked} 条采样递增）`,
+    evidence,
+  );
+}
+
+
 export async function runGates(options = {}) {
   const only = options.only && options.only.length ? new Set(options.only) : null;
   const ctx = options.context || {};
@@ -153,6 +244,9 @@ export async function runGates(options = {}) {
   if (want('target') && (ctx.courseId || ctx.classId)) results.push(await gateTarget({ ...ctx, cookies }));
   if (want('reachable')) results.push(await gateReachable(ctx));
   if (want('progress')) results.push(await gateProgress(ctx));
+  // authentic 紧跟 progress：progress 说「变了没」，authentic 说「是不是我们干的」。
+  // 两门一起看才完整 —— 单看 progress 会把「别人刷的」也算成成功。
+  if (want('authentic')) results.push(await gateAuthentic(ctx));
 
   return results;
 }

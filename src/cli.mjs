@@ -39,6 +39,7 @@ import {
   buildWorkButtonJs,
 } from './api/quiz.mjs';
 import { locateWorkFrame, quizByKid, quizByKidSubmit } from './api/quiz-flow.mjs';
+import { recordPlayEvidence } from './evidence/play.mjs';
 import { aggregateVideoMinutes } from './study/exam-focus.mjs';
 import { ChromeSession } from './browser/cdp.mjs';
 import { playKnowledge, inspectKnowledge } from './browser/player.mjs';
@@ -1394,6 +1395,23 @@ async function cmdPlay() {
               }
             },
           });
+          // ---- 播完留证据（本机记录，不上报）----
+          //
+          // 这是「强制工作流」的一环：`cxa play` 是唯一允许写学习进度的路径，
+          // 但平台那边的进度数字别人也能改（自己算 enc 发请求）。
+          // 我们阻止不了，但每次真播留一条 currentTime 曲线，
+          // 之后 `cxa check` 就能说「进度涨了但这儿没有对应播放记录」。
+          //
+          // 写失败**不影响播放**（证据是附加物，不该因为它坏了就中断刷课）。
+          if (result.status === 'played' && result.evidence) {
+            const evr = recordPlayEvidence({
+              jobid: item.jobid || (job && job.jobid) || '',
+              knowledgeId: item.knowledgeId,
+              evidence: result.evidence,
+            });
+            if (evr.ok) log(`  · 播放证据已记（${result.evidence.sampleCount} 个采样点）`);
+            else if (evr.reason) log(`  · 播放证据没写成：${evr.reason}`);
+          }
           if (result.status === 'played') { handled += 1; touchedThisKid = true; log(`  ✓ 视频播完 ${result.seconds ?? '?'}s`); }
           else if (result.status === 'skipped') { skippedNow += 1; log(`  视频跳过（${result.kind}）`); }
           else { failed += 1; log(`  ✖ 视频 ${result.status}${result.memo ? '：' + result.memo : ''}`); }
@@ -2295,6 +2313,24 @@ async function cmdCheck() {
   const cookies = loadCookies();
 
   const context = { cookies, courseId, classId };
+
+  // progress / authentic 两门需要「播放前后的进度读数」，但历史上 CLI 没给入口 ——
+  // 所以这两门永远 skip 或红，等于没接。这里补上。
+  //
+  // 用 `--before 4 --after 7` 这种简洁写法（配合 --total），
+  // 不要求用户在 shell 里传 JSON —— PowerShell 吃引号这个坑本会话踩过两次。
+  const beforeDone = num('before', NaN);
+  const afterDone = num('after', NaN);
+  const total = num('total', NaN);
+  if (Number.isFinite(beforeDone) && Number.isFinite(afterDone)) {
+    const t = Number.isFinite(total) ? total : null;
+    context.before = { done: beforeDone, total: t };
+    context.after = { done: afterDone, total: t };
+  }
+  // authentic 门查证据目录；允许改，是为了能在「换一台机器/换一个目录」时
+  // 干净地验证它会红（本轮的负控就是靠它做的）。
+  const evidenceDir = arg('evidence-dir');
+  if (evidenceDir) context.evidenceDir = evidenceDir;
 
   // reachable 需要浏览器 + 一个知识点，尽力而为
   if (courseId && classId) {

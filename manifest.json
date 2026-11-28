@@ -136,21 +136,23 @@
       "kind": "read",
       "since": "0.1.0",
       "stability": "stable",
-      "summary": "资料区：列 / 递归搜（匹配完整路径）/ 下载到本地。",
+      "summary": "资料区：列 / 递归搜（匹配完整路径）/ 下载到本地 / **提取课件正文**（docx·pptx·xlsx·pdf·txt → 纯文本）。",
       "inputs": {
         "required": [
           "--course 或 --cid"
         ],
         "optional": [
           "--find <关键词>",
-          "--download <目录>",
+          "--download <目录>（单独给即递归下载全部文件；以前只在 --find 时生效）",
+          "--extract（配合 --download：把每份课件正文抽成 _text/<名>.txt）",
+          "--depth <层数>（递归深度，默认 4）",
           "--json"
         ],
         "onMissing": "报错退出"
       },
       "returns": {
-        "ok": "{ok, files:[{name,path,size}], dirs[]}",
-        "caveat": "--download 会写磁盘"
+        "ok": "{ok, files:[{name,path,size}], dirs[]}；--extract 时额外写 <目录>/_text/*.txt 并逐份报字数",
+        "caveat": "--download 会写磁盘。正文提取只认 docx/pptx/xlsx/pdf/txt：`.doc/.ppt/.xls`（97-2003 二进制）与图片、压缩包**明确报不支持**，不假装提取成功；pdf 依赖本机 pdftotext。"
       }
     },
     {

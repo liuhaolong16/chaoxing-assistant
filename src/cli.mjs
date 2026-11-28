@@ -12,12 +12,13 @@ import path from 'node:path';
 
 import { loadCookies, saveCookies, readCookieFile, homeDir, maskCookieNames } from './auth/cookies.mjs';
 import { buildEvents, renderEvents, eventsToICS, diffInbox } from './remind/events.mjs';
+import { extractFile } from './dig/extract.mjs';
 import { loginInteractive } from './auth/login.mjs';
 import { listCourses, matchCourse } from './api/courses.mjs';
 import { listChapters } from './api/chapters.mjs';
 import { request, ENDPOINTS } from './api/client.mjs';
 import { listExams, pendingExams } from './api/exams.mjs';
-import { listMaterials, findMaterials, downloadMaterial } from './api/materials.mjs';
+import { listMaterials, findMaterials, downloadMaterial, flattenMaterials } from './api/materials.mjs';
 import { fetchSchedule, expandOccurrences, toICS, formatWeek, weekOfDate, lessonsOnDate, freeSlotsOnDate } from './api/schedule.mjs';
 import { CHANNELS, notify } from './notify/channels.mjs';
 import { resolveConfig, saveConfig, describeConfig, CONFIG_PATH } from './notify/config.mjs';
@@ -1319,6 +1320,44 @@ async function cmdMaterials() {
       }
     }
     return 0;
+  }
+
+  // 只给 --download 不给 --find：把整门课的课件递归下下来。
+  // 2026-11-29 修：此前 --download 只在 --find 分支里生效，单独给会被**静默忽略**
+  // （打印了帮助里写的 `--download <目录>`，却一个文件都没下）。
+  if (saveDir) {
+    const flat = await flattenMaterials(course, { maxDepth: num('depth', 4) });
+    const files = (flat.items || []).filter((it) => it.kind !== 'folder');
+    log(`\n递归扫描 ${flat.foldersScanned} 个目录，可下载文件 ${files.length} 个 → ${saveDir}`);
+    const wantText = has('extract');
+    const textDir = path.join(saveDir, '_text');
+    let okCount = 0;
+    let texted = 0;
+    for (const f of files) {
+      const d = await downloadMaterial(course, f, saveDir);
+      if (d.ok) okCount++;
+      let extra = '';
+      if (d.ok && wantText) {
+        // 下载只是搬到本地；「读得到正文」才是后面出速记手册的前提
+        const saved = path.join(saveDir, path.basename(f.name));
+        const r = extractFile(saved);
+        if (r.ok) {
+          fs.mkdirSync(textDir, { recursive: true });
+          const outName = `${path.basename(f.name, path.extname(f.name))}.txt`;
+          fs.writeFileSync(path.join(textDir, outName), r.text, 'utf8');
+          texted++;
+          extra = `  正文 ${r.meta.chars} 字 → _text/${outName}`;
+        } else {
+          extra = `  ✖ 正文提取失败：${r.reason}${r.hint ? `（${r.hint}）` : ''}`;
+        }
+      }
+      log(`  ${d.ok ? '✓' : '✗'} ${f.path}${d.ok ? `  ${d.bytes} 字节` : `  ${d.reason}`}${extra}`);
+    }
+    log(
+      `\n${okCount === files.length ? '✓' : '✖'} 下载完成：${okCount}/${files.length}` +
+        (wantText ? `；正文提取 ${texted} 份 → ${textDir}` : ''),
+    );
+    return okCount === files.length ? 0 : 1;
   }
 
   const r = await listMaterials(course);

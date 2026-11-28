@@ -24,6 +24,8 @@ src/
   evolve/     自我迭代：usage.mjs（使用观察）+ recipes.mjs（自愈配方）
   notify/     推送通道（5 个，零依赖）+ 配置读写
   study/      备考档案（聚合 + 章节识别）
+  remind/     提醒引擎（课表 + 作业截止 + 考试 + 老师消息 → 事件表 → 清单 / .ics）
+  dig/        课件正文提取（docx/pptx/xlsx/pdf → 纯文本，自写 ZIP 解析、零依赖）
   paths.mjs   配置目录解析（CXA_HOME，默认 ~/.cxstudy-toolkit）
   cli.mjs     CLI 入口（bin: cxa / cxstudy）
   index.mjs   对外导出

@@ -472,23 +472,24 @@
       "kind": "write",
       "since": "0.10.0",
       "stability": "beta",
-      "summary": "作业/测验两段式：--dump 取题（每题截图 + 题号 + 选项字母），答案交给调用它的 AI；--submit 提交（不可逆，必须 --yes）。**不内置 LLM**",
+      "summary": "作业/测验：**--kid 走 cards 里的作业 iframe**（推荐，一条命令取题+截图），或 --url 走独立作答页。答案交给调用它的 AI；--save-only 只暂存（不评分可撤回），--submit --yes 才真提交（不可逆）。**不内置 LLM**",
       "inputs": {
-        "required": [
-          "--url"
-        ],
+        "required": [],
         "optional": [
+          "--cid/--clz/--kid（走作业 iframe，推荐）",
+          "--url（走独立作答页，URL 从 notices --work 拿）",
           "--dump（默认）",
           "--submit <JSON>",
-          "--yes",
+          "--save-only（只暂存，不评分）",
+          "--yes（真提交必须）",
           "--headed"
         ],
         "onMissing": "打印用法并退出码 1"
       },
       "returns": {
-        "ok": "--dump: {ok, workId, title, questions:[{no,qtype,answerable,letters[],screenshot}]}；--submit: 文本进度",
-        "fail": "抓不到题 / JSON 非法 / 空对象 / 点选失败 → 退出码 1，不进入提交",
-        "caveat": "只支持有选项的题；实践报告、简答会标 answerable:false。提交不可逆，不带 --yes 只打印"
+        "ok": "--dump: {ok, num, jobid, shotDir, questions:[{no,qid,qtype,letters[],screenshot}]}；--submit: 逐题点选结果 + 平台 input:checked 读回",
+        "fail": "抓不到题 / JSON 非法 / 空对象 / 点选失败 → 退出码 1，**不进入保存或提交**",
+        "caveat": "作业 iframe 的 DOM 与独立作答页不同（input[type=radio] 而非 .num_option）。点选只认 input/label/a，li.click() 不生效。真提交不可逆，必须 --yes；验证链路请用 --save-only"
       }
     }
   ],

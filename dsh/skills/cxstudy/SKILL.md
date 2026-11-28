@@ -55,7 +55,8 @@ cxa courses          # 输出 courseId / clazzId / cpi —— 后面几乎所有
 | 有什么考试 | `cxa exams`（默认只要未结束的，`--all` 看全部） |
 | 有什么通知 / 没交的作业 | `cxa notices` / `cxa notices --work` |
 | **取作业题**（含截图） | `cxa quiz --cid <id> --clz <id> --kid <kid> --dump` |
-| **交作业答案** | `cxa quiz ... --submit '{"1":"B"}' --save-only`（暂存）/ `--yes`（真提交） |
+| **交答案**（读文件，推荐） | `cxa quiz ... --answers <ANSWERS.json> --save-only` / `--yes` |
+| 交答案（命令行直给） | `cxa quiz ... --submit '{"1":"B"}' --save-only` / `--yes` |
 | 找课件 / 下载资料 | `cxa materials --course <名> --find <词>` |
 | 云盘根目录 | `cxa pan` |
 
@@ -151,6 +152,31 @@ cxa exam --course <课程名> [--out <目录>] [--json] [--no-video]
   → cxa info（给官方入口和一般规律）
   → 注意：不猜具体院校政策，让用户查官网或问学长
 ```
+
+---
+
+## 三点五、作业代答怎么走（协议已定，别自己发明）
+
+题目文字被私有字体混淆，**只能看截图**。所以这条链是「文件协议」而不是「文本」：
+
+```
+cxa quiz --cid --clz --kid <kid> --dump
+  ↓ 写 .cxstudy-questions/quiz-<kid>/
+      q1.png … qN.png      每题一张（不会缺题）
+      HELP.json            题目结构 + 截图路径 + 答案格式
+  ↓ 你的 AI 读图，写同目录的 ANSWERS.json
+      { "by": "你的客户端名", "answers": [{ "no": 1, "letters": ["D"] }] }
+  ↓
+cxa quiz ... --answers .cxstudy-questions/quiz-<kid>/ANSWERS.json --save-only
+```
+
+**三个要点**：
+
+1. **`--answers` 优先于 `--submit`** —— 前者读文件（不受 shell 引号影响、能写 20 题），
+   后者只适合命令行手试 1-2 题。PowerShell 传 `'{"1":"B"}'` 会被吃掉引号。
+2. **缺题不会自动补** —— 只提交你写的那几题，其余保持原样。
+3. **先 `--save-only` 再决定** —— 暂存不评分、可撤回。答案质量由你的 AI 负责，
+   本项目**不内置 LLM**（实测这类图题正确率 60-70%，成绩敏感的课别全自动）。
 
 ---
 

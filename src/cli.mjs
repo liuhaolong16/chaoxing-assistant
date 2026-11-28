@@ -1976,7 +1976,9 @@ async function quizByKid({ courseId, classId, personId, kid, session }) {
   }
   if (!Array.isArray(qs)) return { ok: false, reason: JSON.stringify(qs).slice(0, 160) };
 
-  const shotDir = path.join(homeDir(), 'quiz-shots', String(kid));
+  // 用 docs/QUIZ-AI-HELP.md 约定的协议目录，这样 workbuddy/quiz-helper.template.mjs
+  // 能直接发现它、读它、写 ANSWERS.json —— 不用再让人手工拼 JSON。
+  const shotDir = path.join(process.cwd(), '.cxstudy-questions', 'quiz-' + kid);
   fs.mkdirSync(shotDir, { recursive: true });
 
   const rects = await session.evaluate("JSON.stringify((() => { const f = document.querySelector('iframe[jobid]'); if (!f) return null; const fr = f.getBoundingClientRect(); const d = f.contentDocument; const out = []; d.querySelectorAll('.TiMu').forEach((tm) => { const r = tm.getBoundingClientRect(); out.push({ iframeTop: fr.top, innerTop: r.top, left: fr.left + r.left, w: r.width, h: Math.min(r.height, 1600) }); }); return out; })())");
@@ -2005,7 +2007,43 @@ async function quizByKid({ courseId, classId, personId, kid, session }) {
     out.push({ no: q.no, qid: q.qid, qtype: q.qtype, letters: q.letters, screenshot: shotPath });
   }
 
-  return { ok: true, num: loc.num, jobid: loc.jobid, questions: out, shotDir };
+  // ---- 写出协议里的 HELP.json（docs/QUIZ-AI-HELP.md）----
+  //
+  // 这是「打通代答链路」的关键一步：把求助写成**任何客户端都能读**的文件，
+  // 而不是只打印到 stdout。
+  //
+  // 约定（与 workbuddy/quiz-helper.template.mjs 一致）：
+  //   .cxstudy-questions/quiz-<kid>/
+  //   ├── q1.png …       每题一张（比旧协议的 page.png 更好：不会缺题）
+  //   ├── HELP.json      求助（本函数写，AI 读）
+  //   └── ANSWERS.json   答案（AI 写，--submit --answers 读）
+  const help = {
+    type: 'quiz',
+    courseId: String(courseId),
+    classId: String(classId),
+    kid: String(kid),
+    jobid: loc.jobid,
+    shotDir,
+    questions: out.map((q) => ({
+      no: q.no,
+      qid: q.qid,
+      qtype: q.qtype,
+      options: q.letters,
+      screenshot: q.screenshot,
+    })),
+    answersSchema: {
+      by: 'your-client-name',
+      answers: [{ no: 1, letters: ['B'] }],
+    },
+    note:
+      '题目文字经平台私有字体混淆，只能看截图。' +
+      '每题一张 png（不是整页截图），不会缺题。' +
+      '把答案写进同目录的 ANSWERS.json，然后跑 cxa quiz --submit --answers <该文件> --yes',
+  };
+  const helpPath = path.join(shotDir, 'HELP.json');
+  fs.writeFileSync(helpPath, JSON.stringify(help, null, 2) + '\n', 'utf8');
+
+  return { ok: true, num: loc.num, jobid: loc.jobid, questions: out, shotDir, helpPath };
 }
 
 /**
@@ -2072,15 +2110,61 @@ async function cmdQuiz() {
     const session = await ChromeSession.launch({ headless: !has('headed'), cookies: loadCookies() });
     try {
       const submitRaw = arg('submit');
+      const answersFile = arg('answers');
       const saveOnly = has('save-only');
-      if (submitRaw || saveOnly) {
+      if (submitRaw || answersFile || saveOnly) {
         let answers = {};
+
+        // ---- 主路径：--answers <file>，读 AI 写好的 ANSWERS.json ----
+        //
+        // 这是「打通代答链路」的另一半。原来只能用 `--submit '{"1":"B"}'`
+        // 在命令行里拼 JSON —— PowerShell 吃引号（本会话踩过两次），
+        // 而且 AI 得把 20 题压成一行。改成读协议文件后：
+        //   AI 读 HELP.json → 写 ANSWERS.json → cxa quiz --submit --answers <它> --yes
+        if (answersFile) {
+          const p = path.resolve(answersFile);
+          let doc;
+          try {
+            doc = JSON.parse(fs.readFileSync(p, 'utf8'));
+          } catch (e) {
+            fail('读不了 --answers 文件：' + p + '\n  ' + e.message);
+          }
+          // 协议格式：{ by, answers: [{ no, letters: [] }] }
+          // 也接受更简单的 { "1": "B" } —— 有人会手写这个，不该让他返工
+          if (Array.isArray(doc && doc.answers)) {
+            for (const a of doc.answers) {
+              const no = Number(a && a.no);
+              const letters = a && (a.letters || a.answer);
+              if (!Number.isFinite(no) || no <= 0) continue;
+              if (!letters) continue;
+              answers[no] = Array.isArray(letters) ? letters.join('') : String(letters);
+            }
+            if (doc.by) log('答案来源: ' + doc.by);
+          } else if (doc && typeof doc === 'object') {
+            for (const [k, v] of Object.entries(doc)) {
+              if (/^by$|^createdAt$|^answersSchema$|^note$/.test(k)) continue;
+              const no = Number(k);
+              if (!Number.isFinite(no) || no <= 0) continue;
+              if (!v) continue;
+              answers[no] = Array.isArray(v) ? v.join('') : String(v);
+            }
+          }
+          if (!Object.keys(answers).length) {
+            fail('--answers 文件里没解析出任何答案：' + p + '\n  期望 { by, answers:[{no,letters:[]}] } 或 { "1":"B" }');
+          }
+          log(`从 ${p} 读到 ${Object.keys(answers).length} 题答案`);
+        }
+
         if (submitRaw) {
-          try { answers = JSON.parse(submitRaw); } catch (e) { fail('--submit 不是合法 JSON：' + e.message); }
+          try {
+            Object.assign(answers, JSON.parse(submitRaw));
+          } catch (e) {
+            fail('--submit 不是合法 JSON：' + e.message);
+          }
         }
         const mode = saveOnly ? 'save' : 'submit';
         const entries = Object.entries(answers);
-        if (!entries.length && !saveOnly) fail('--submit 传了空对象');
+        if (!entries.length && !saveOnly) fail('--submit / --answers 里没有可用的答案');
 
         if (mode === 'submit' && !has('yes')) {
           log('');

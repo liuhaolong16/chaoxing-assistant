@@ -472,14 +472,15 @@
       "kind": "write",
       "since": "0.10.0",
       "stability": "beta",
-      "summary": "作业/测验：**--kid 走 cards 里的作业 iframe**（推荐，一条命令取题+截图），或 --url 走独立作答页。答案交给调用它的 AI；--save-only 只暂存（不评分可撤回），--submit --yes 才真提交（不可逆）。**不内置 LLM**",
+      "summary": "作业/测验：**--kid 走 cards 里的作业 iframe**（推荐，一条命令取题+截图），或 --url 走独立作答页。取题写 .cxstudy-questions/quiz-<kid>/ 的 HELP.json + 每题一张 png；答案由调用它的 AI 写同目录 ANSWERS.json，再用 --answers 读回。--save-only 只暂存（不评分可撤回），--submit --yes 才真提交（不可逆）。**不内置 LLM**",
       "inputs": {
         "required": [],
         "optional": [
           "--cid/--clz/--kid（走作业 iframe，推荐）",
           "--url（走独立作答页，URL 从 notices --work 拿）",
           "--dump（默认）",
-          "--submit <JSON>",
+          "--answers <ANSWERS.json>（推荐：读协议文件，不受 shell 引号影响）",
+          "--submit <JSON>（命令行直给，只适合 1-2 题）",
           "--save-only（只暂存，不评分）",
           "--yes（真提交必须）",
           "--headed"
@@ -487,9 +488,9 @@
         "onMissing": "打印用法并退出码 1"
       },
       "returns": {
-        "ok": "--dump: {ok, num, jobid, shotDir, questions:[{no,qid,qtype,letters[],screenshot}]}；--submit: 逐题点选结果 + 平台 input:checked 读回",
+        "ok": "--dump: {ok, num, jobid, shotDir, helpPath, questions:[{no,qid,qtype,letters[],screenshot}]} 并写出 HELP.json；--submit/--answers: 逐题点选结果 + 平台 input:checked 读回",
         "fail": "抓不到题 / JSON 非法 / 空对象 / 点选失败 → 退出码 1，**不进入保存或提交**",
-        "caveat": "作业 iframe 的 DOM 与独立作答页不同（input[type=radio] 而非 .num_option）。点选只认 input/label/a，li.click() 不生效。真提交不可逆，必须 --yes；验证链路请用 --save-only"
+        "caveat": "作业 iframe 的 DOM 与独立作答页不同（input[type=radio] 而非 .num_option）。点选只认 input/label/a，li.click() 不生效。真提交不可逆，必须 --yes；验证链路请用 --save-only。缺题不会自动补，只提交你写的那几题"
       }
     }
   ],

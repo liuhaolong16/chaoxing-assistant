@@ -13,6 +13,7 @@ import path from 'node:path';
 import { loadCookies, saveCookies, readCookieFile, homeDir, maskCookieNames } from './auth/cookies.mjs';
 import { buildEvents, renderEvents, eventsToICS, diffInbox, fmt } from './remind/events.mjs';
 import { extractFile } from './dig/extract.mjs';
+import { buildDigest, renderDigest } from './study/digest.mjs';
 import { loginInteractive } from './auth/login.mjs';
 import { listCourses, matchCourse } from './api/courses.mjs';
 import { listChapters } from './api/chapters.mjs';
@@ -139,6 +140,8 @@ const USAGE = `
   cxa remind [--days 7] [--sync] [--ics <目录>]
                                           未来几天要做什么：上课/作业截止/考试/老师消息
                                           （默认只读；--sync 记台账；--ics 导出手机日历）
+  cxa digest --dir <_text 目录> [--out 文件] [--course 课名]
+                                          课件正文 → 复习手册骨架（章节 + 原题 + 题密度）
   cxa library <子命令>                    图书馆检索：CLC 分类法 → 每校一张表 → 落区
       where --class TP242                 这本书在几楼哪个区（纯查表，永不联网）
       discover --school <名> / set --file / zones / search --title / rediscover
@@ -424,6 +427,57 @@ async function cmdSchedule() {
   } else {
     log('');
     log('提示：--today / --tomorrow 看今天明天；--ics <目录> 导出日历（带提醒）');
+  }
+  return 0;
+}
+
+/**
+ * cxa digest —— 把课件正文变成「复习手册骨架」。
+ *
+ * 输入是 `cxa materials --download <dir> --extract` 产出的 `_text/*.txt`。
+ * 输出是确定性三件事：章节分布、原题清单（带答案）、题目密度排序。
+ *
+ * **它不写手册**。写手册要讲原理、补例子、押题，那是模型的活；
+ * 工具只保证「老师自己给过的题一道不漏地摆出来」——这是押题信号最强的一层。
+ */
+async function cmdDigest() {
+  const dir = arg('dir');
+  if (!dir) {
+    log('✖ 需要 --dir <_text 目录>');
+    log('  先跑：cxa materials --course <课名> --download <目录> --extract');
+    return 2;
+  }
+  if (!fs.existsSync(dir)) {
+    log(`✖ 目录不存在：${dir}`);
+    return 2;
+  }
+  const names = fs.readdirSync(dir).filter((f) => f.toLowerCase().endsWith('.txt'));
+  if (!names.length) {
+    log(`✖ ${dir} 里没有 .txt（应该指向 _text 目录）`);
+    return 2;
+  }
+  const files = names.map((name) => ({ name, text: fs.readFileSync(path.join(dir, name), 'utf8') }));
+  const d = buildDigest({ files, course: arg('course', '') });
+
+  if (has('json')) {
+    log(JSON.stringify(d, null, 2));
+    return 0;
+  }
+
+  const md = renderDigest(d);
+  const out = arg('out');
+  log(
+    `扫了 ${files.length} 份课件 → ${d.totalPages} 页 / ${d.stats.questions} 道题` +
+      `（选择 ${d.stats.choice} / 判断 ${d.stats.tf} / 计算 ${d.stats.calc} / 问答 ${d.stats.qa}）`,
+  );
+  for (const g of d.gaps) log(`  ⚠ ${g.file}：${g.why}`);
+  if (out) {
+    fs.mkdirSync(path.dirname(out), { recursive: true });
+    fs.writeFileSync(out, md, 'utf8');
+    log(`✓ 骨架已写 ${out}（${Buffer.byteLength(md, 'utf8')} 字节）`);
+  } else {
+    log('');
+    log(md);
   }
   return 0;
 }
@@ -2619,6 +2673,8 @@ async function main() {
       return cmdSchedule();
     case 'remind':
       return cmdRemind();
+    case 'digest':
+      return cmdDigest();
     case 'plan':
       return cmdPlan();
     case 'brief':

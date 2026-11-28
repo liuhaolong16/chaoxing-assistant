@@ -2,7 +2,7 @@
   "$comment": "本文件是「机器可读层」：任何 AI 客户端可以不读 Markdown，直接解析这里拿到能力清单。改命令时**必须同步这里**，否则 scripts/selftest.mjs 的一致性门会红。",
   "schemaVersion": "1",
   "contractVersion": "1.5.0",
-  "pkgVersion": "0.11.0",
+  "pkgVersion": "0.12.0",
   "entrypoints": {
     "cli": "cxa",
     "cliAlias": "cxstudy",
@@ -526,6 +526,24 @@
         "ok": "{ok:true, days, stats:{class,work,exam,message,undated}, events:[{id,kind,title,course,start,end,location,who,url,alarmMin,note}], undated:[{source,id,title,why}], problems:[]}",
         "fail": "单路失败不影响其余；三路全失败时 events 为空且 problems 非空（不把「读不到」当「没有事」）",
         "caveat": "**作业三态**：正文有「结束时间」→ 截止提醒（提前 3 小时）；只有「开始时间」→ 仍然提醒并标注「未标注截止时间」；两者都没有 → 进 undated 明细。时间按**本地时区**解析。事件 id 确定性，同一条作业多次运行 UID 不变。"
+      }
+    },
+    {
+      "id": "digest",
+      "cli": "cxa digest",
+      "kind": "read",
+      "since": "0.12.0",
+      "stability": "beta",
+      "summary": "**把课件正文变成复习手册骨架**：读 `--download --extract` 产出的 `_text/*.txt`，按页切、按章归，抽出老师课件里的题（选择/判断/计算/问答）并给出题目密度排序。**它不写手册**——写手册要讲原理、押题，那是模型的事；工具只负责把「老师自己给过的题」一道不漏地摆出来。",
+      "inputs": {
+        "required": ["dir（_text 目录）"],
+        "optional": ["course（标题用）", "out（写 markdown 到文件，不给就打到 stdout）", "json（输出结构化数据）"],
+        "onMissing": "缺 --dir 或目录里没有 .txt 时退出码 2，并提示先跑 materials --download --extract"
+      },
+      "returns": {
+        "ok": "{ok, totalPages, questions:[{type,stem,options,answer,page,file}], density:[{chapter,questions,pages}], gaps:[{file,why}], stats:{choice,tf,calc,qa,unanswered}}",
+        "fail": "目录不存在/没有 txt → 退出 2；某份课件有「答案：」但一道都抽不出 → 进 gaps，不假装覆盖",
+        "caveat": "只读课件正文，**不含联网历年真题**，也不做图片 OCR。判断题靠答案是不是「正确/错误」来判，不是靠题型标签。"
       }
     }
   ],

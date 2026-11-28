@@ -555,5 +555,81 @@
         "caveat": "只能下单文件，不能 clone，不下 .git 历史"
       }
     ]
-  }
+  },
+  "workflows": [
+    {
+      "id": "W1",
+      "name": "刷任务点",
+      "writes": true,
+      "allowed": [
+        "cxa play",
+        "cx_play"
+      ],
+      "forbidden": [
+        "自己构造 enc 再发请求（进度会涨但任务点不变绿，且 authenticate 门会判红）",
+        "直接调 /ananas/job/* （文档任务点除外 —— 那条平台设计就是一次 GET）"
+      ],
+      "evidence": "cxa check 的 authentic 门：进度涨了但 .cxstudy-evidence/ 里没有对应播放记录 → 判红",
+      "note": "唯一允许写学习进度的路径。视频必须真浏览器真播；文档任务点一次 GET 是平台设计，不算绕过。"
+    },
+    {
+      "id": "W2",
+      "name": "取题",
+      "writes": false,
+      "allowed": [
+        "cxa quiz --dump",
+        "cx_quiz(action=dump)"
+      ],
+      "forbidden": [
+        "从 DOM 读题干（字体反爬，拿到的是私有区乱码）"
+      ],
+      "evidence": "题面只能看截图 → .cxstudy-questions/quiz-<kid>/q*.png + HELP.json",
+      "note": "写 HELP.json 与每题截图，不改平台状态。"
+    },
+    {
+      "id": "W3",
+      "name": "交答案",
+      "writes": true,
+      "allowed": [
+        "cxa quiz --answers",
+        "cx_quiz(action=submit)"
+      ],
+      "forbidden": [
+        "跳过 --yes / confirmSubmit 的隐式提交"
+      ],
+      "evidence": "CLI 的 --yes；MCP 的 confirmSubmit: true；缺一不提交",
+      "note": "mode=save 只暂存（不评分、可撤回）；mode=submit 真提交不可逆。"
+    },
+    {
+      "id": "W4",
+      "name": "查数据",
+      "writes": false,
+      "allowed": [
+        "cxa courses",
+        "cxa chapters",
+        "cxa notices",
+        "cxa exams",
+        "cxa materials",
+        "cxa schedule",
+        "cxa pan"
+      ],
+      "forbidden": [],
+      "evidence": "全部只读，无副作用",
+      "note": "课程 / 章节 / 通知 / 考试 / 资料 / 课表 / 云盘。"
+    },
+    {
+      "id": "W5",
+      "name": "判据与自检",
+      "writes": false,
+      "allowed": [
+        "cxa check",
+        "cxa audit",
+        "cxa heal",
+        "node scripts/selftest.mjs"
+      ],
+      "forbidden": [],
+      "evidence": "check 6 门 / audit 5 组 / selftest 16 项，红项必须带 evidence",
+      "note": "heal 会改文件，但只改确定性数字，且改完必须验证通过、否则自动回滚。"
+    }
+  ]
 }

@@ -299,6 +299,41 @@ const manifestCli = [
 }
 
 // (8h) 接口层：manifest 每条能力必须有 inputs 与 returns
+
+  // ===== 交付层第 9 条：工作流表的入口必须真实存在 =====
+  //
+  // 工作流表（manifest.workflows）是人读的约定，但它列的命令/工具如果
+  // 不存在，那条约定就是空话。这里机械比对：allowed 里每个 cxa <词> / cx_<名>
+  // 都必须能在 CLI case 或 MCP tools 里找到。
+  try {
+    const wfManifest = JSON.parse(fs.readFileSync(path.join(ROOT, "manifest.json"), "utf8"));
+    const wfs = Array.isArray(wfManifest.workflows) ? wfManifest.workflows : [];
+    const missing = [];
+    for (const wf of wfs) {
+      for (const entry of Array.isArray(wf.allowed) ? wf.allowed : []) {
+        const cli = String(entry).match(/^cxa\s+(\S+)/);
+        if (cli) {
+          if (!cliCases.includes(cli[1])) missing.push(`${wf.id}: ${entry}`);
+          continue;
+        }
+        const mcp = String(entry).match(/^(cx_\w+)/);
+        if (mcp) {
+          if (!toolNames.includes(mcp[1])) missing.push(`${wf.id}: ${entry}`);
+        }
+      }
+    }
+    if (!wfs.length) {
+      record("工作流表", false, "manifest.workflows 缺失或为空 —— 约定没落地");
+    } else if (missing.length) {
+      record("工作流表", false, `workflows 的入口不存在：${missing.join(" / ")}`);
+    } else {
+      const w = wfs.filter((x) => x.writes).length;
+      record("工作流表", true, `${wfs.length} 条工作流，allowed 里的入口都真实存在（${w} 条会写平台状态）`);
+    }
+  } catch (e) {
+    record("工作流表", false, "解析 manifest.workflows 失败：" + (e && e.message ? e.message : String(e)));
+  }
+
 {
   const manifestIo = JSON.parse(fs.readFileSync(path.join(ROOT, 'manifest.json'), 'utf8'));
   const missingIo = manifestIo.capabilities.filter((c) => !c.inputs || !c.returns);
@@ -356,7 +391,6 @@ const manifestCli = [
       : `通过 ${a.pass}，跳过 ${a.skip}${a.skip ? '（跳过的不算通过）' : ''}`,
   );
 }
-
 /* ---------------------------------------------------------------- 汇总 */
 console.log('\n' + '='.repeat(60));
 const failed = results.filter((r) => !r.ok);

@@ -19,7 +19,7 @@ src/
     heartbeat.mjs   真人属性心跳
   auth/       凭据（cookie 落盘、交互登录）
   browser/    CDP 客户端、播放器、Chrome 定位、静音
-  gates/      判据门（env / auth / target / progress / readonly）
+  gates/      判据门（env / auth / target / reachable / progress / authentic）
   audit/      交付面审计（数字/清单/版本/过时结论 vs 实现）
   evolve/     自我迭代：usage.mjs（使用观察）+ recipes.mjs（自愈配方）
   notify/     推送通道（5 个，零依赖）+ 配置读写
@@ -83,8 +83,13 @@ dsh/skills/cxstudy/SKILL.md            DSH 技能（操作手册）
 
 ## 判据门
 
-`cxa check` 跑 5 道门（env / auth / target / progress / readonly）。红项必须带 `evidence`，
-不允许只给布尔。`skip` 不等于通过。
+`cxa check` 跑 6 道门（env / auth / target / reachable / progress / authentic）。
+红项必须带 `evidence`，不允许只给布尔。`skip` 不等于通过。
+
+`progress` 说「计数变了没」，`authentic` 说「是不是我们的 `cxa play` 播的」——
+后者比对「平台数字」与「本机 `.cxstudy-evidence/play-*.json` 里的 currentTime 采样」。
+**两门要一起看**：单看 `progress` 会把「别人自己刷的进度」也算成成功。
+用法：`cxa check --before 0 --after 2 --total 117`。
 
 全量自检 `node scripts/selftest.mjs` 检查 **16 项**：
 
@@ -149,7 +154,7 @@ cxa heal --with-tests --apply --yes   连文档数字一起修
 
 | 坑 | 现象 | 解法 |
 |---|---|---|
-| `enc` 是客户端签名 | 直接跳转 cards 不记账 | 按 `md5([clazzId][userid][jobid][objectId][playingTime*1000][d_yHJ!$pdA~5][duration*1000][0_duration])` 算 |
+| `enc` 是客户端签名 | 直接跳转 cards 不记账 | **不可自行构造** —— 由页面下发，只能从真实页面取（见 `src/browser/player.mjs` 的 `startPlayback`）。**不要试图自己算**：算出来的能播，但不会记账，而且 `cxa check` 的 `authentic` 门会看出「进度涨了但没有本机播放证据」 |
 | 文档任务点 | 滚到底不记账 | 一个 GET 到 `/ananas/job/document` |
 | 字体反爬 | `innerText` 拿到私有区乱码 | 走截图，不给文本解析 |
 | 提交两步 | 只点 `btnBlueSubmit` 任务点不变 | 再点 `#popok` |

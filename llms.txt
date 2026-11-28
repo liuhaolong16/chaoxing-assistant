@@ -168,10 +168,16 @@ MCP 配置（stdio）：
 **记账需要四个条件同时成立**：
 
 1. **从 `studentcourse` 章节列表点击进入** —— 直接跳 `cards` 不记账
-2. **`enc` 是客户端 MD5 签名**，不是服务端发的：
-   `md5([clazzId][userid][jobid][objectId][playingTime*1000][_d_yHJ!$pdA~5][duration*1000][0_{duration}])`
+2. **`enc` 由平台页面在加载时下发，不可自行构造** —— 只能从真实页面取
+   （实现见 `src/browser/player.mjs` 的 `startPlayback`）
 3. **真实 Chrome profile + cookies**（无痕/临时 profile 的 cookie 不完整）
 4. **关掉后台节流**（`--disable-background-timer-throttling` 等四个 flag，否则后台标签页被降频到 1Hz）
+
+`cxa play` 已实现这四条。**少了任何一条，视频会播但任务点不变绿。**
+
+**自己刷的那部分查得出来**：每次真播会在 `.cxstudy-evidence/play-<jobid>.json`
+留一串递增的 `currentTime` 采样；`cxa check --before <n> --after <m> --total <t>`
+的 `authentic` 门会判「进度涨了但本机没有播放证据 → 不是 `cxa play` 播的」。
 
 **`cxa play` 已实现这四条，能记账。** 浏览器扩展（`extension/`）是另一条等价路径，
 **不是唯一路径**。

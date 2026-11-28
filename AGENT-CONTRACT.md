@@ -109,12 +109,21 @@ AI 能直接用的结构化材料；能后台播放视频过任务点；能按�
 
 ### 5. 播放要记账需要四个条件同时成立
 
-1. 从 `studentcourse` 章节列表点击进入（带对 `enc`）
-2. `enc` = `md5([clazzId][userid][jobid][objectId][playingTime*1000][_d_yHJ!$pdA~5][duration*1000][0_{duration}])`
+1. 从 `studentcourse` 章节列表点击进入
+2. `enc` 由平台页面在加载时下发，**不可自行构造**（实现见 `src/browser/player.mjs` 的 `startPlayback`）
 3. 真实 Chrome profile + cookies
 4. 关掉后台节流（`--disable-background-timer-throttling` 等）
 
 `cxa play` 已实现这四条。**少了任何一条，视频会播但任务点不变绿。**
+
+> **这一条的意义不是「让你知道怎么自己算」，而是「让你知道为什么必须用 `cxa play`」。**
+> 想复现的人读源码能拼出来，但**契约不该是一站式配方** —— 它要说「用什么工具」，
+> 不该说「怎么绕开它自己实现」。
+
+**而且你自己刷的那部分，本工具查得出来**：每次 `cxa play` 真播都会在
+`.cxstudy-evidence/play-<jobid>.json` 留一串递增的 `currentTime` 采样。
+`cxa check --before <n> --after <m> --total <t>` 会跑一门 `authentic` 判据：
+**进度涨了但本机没有播放证据 → 判红，并明说「不是 `cxa play` 播出来的」**。
 
 ---
 

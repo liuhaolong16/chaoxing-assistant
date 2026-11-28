@@ -372,9 +372,12 @@
       "summary": "推送到手机：企业微信 / 飞书 / 钉钉 / Server酱 / PushPlus。会向外部服务发请求。",
       "inputs": {
         "required": [
-          "<channels|set|status|test|brief>"
+          "<channels|set|status|test|brief|guide|setup>"
         ],
-        "optional": [],
+        "optional": [
+          "guide <通道>（分步指南：扫码地址 / 关注哪个公众号 / 排错码表）",
+          "setup --channel <通道> --key <token>（保存 + 立即真发一条 + 报服务端回执）"
+        ],
         "onMissing": "报错并列出可用子命令"
       },
       "returns": {

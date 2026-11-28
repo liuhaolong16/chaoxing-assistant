@@ -870,6 +870,52 @@ async function cmdNotify() {
     return 0;
   }
 
+  if (action === 'guide') {
+    const { pushGuide } = await import('./notify/guide.mjs');
+    log(pushGuide(arg('channel', '')));
+    return 0;
+  }
+
+  if (action === 'setup') {
+    // 一条命令走完「填 key → 立即真发一条 → 报告结果」，不让人在两条命令之间猜
+    const channel = arg('channel', 'pushplus');
+    const key = arg('key', '');
+    const { checkKeyShape } = await import('./notify/guide.mjs');
+    if (!CHANNELS[channel]) {
+      log(`✖ 未知通道「${channel}」。可用：${Object.keys(CHANNELS).join(' / ')}`);
+      return 2;
+    }
+    if (!key) {
+      log(`✖ 需要 --key <token>。先跑 cxa notify guide ${channel} 看怎么拿。`);
+      return 2;
+    }
+    const shape = checkKeyShape(channel, key);
+    if (!shape.ok) {
+      log(`✖ ${shape.reason}`);
+      log(`  先跑 cxa notify guide ${channel}`);
+      return 2;
+    }
+    const saved = saveConfig({ channel, key });
+    log(`✓ 已保存到 ${saved.path}`);
+    log('现在真发一条，验证能不能到你手机……');
+    const cfg = resolveConfig();
+    const r = await notify(cfg, '这是一条测试消息。\n\n如果你在微信里看到它，说明推送这条路通了。');
+    if (!r.ok) {
+      log(`✖ 发送失败：${r.reason}`);
+      log('');
+      log('排查：');
+      log('  1. token 是否复制完整（不要在中间加空格/换行）');
+      log('  2. PushPlus 是否已关注公众号「pushplus 推送加」——没关注收不到');
+      log('  3. 免费额度是否用完（code 里会写）');
+      log('  4. 换个网络再试（个别网络到 pushplus.plus 会慢）');
+      return 1;
+    }
+    log('✓ 服务端已受理');
+    log('');
+    log('**以你手机真的收到为准**：收到了才算这条路通。没收到就看上面的排查。');
+    return 0;
+  }
+
   if (action === 'set') {
     const patch = {};
     if (arg('channel')) patch.channel = arg('channel');

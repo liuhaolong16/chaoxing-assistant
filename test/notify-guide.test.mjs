@@ -1,0 +1,75 @@
+/**
+ * 推送接入路径（guide / setup / 业务码）的单测。
+ *
+ * 这里最要紧的一条：**PushPlus 的成功码是 200，不是 0**。
+ * 企微是 errcode=0、Server酱是 code=0、PushPlus 是 code=200——
+ * 抄错一个数字，"发失败"就会显示成 ✓，而且看起来一切正常。
+ * 所以必须有一条负控：code:0 必须判失败。
+ */
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+
+import { checkKeyShape, pushGuide } from '../src/notify/guide.mjs';
+import { judgePushplus, judgeServerchan } from '../src/notify/channels.mjs';
+
+test('checkKeyShape：PushPlus 32 位十六进制通过', () => {
+  assert.equal(checkKeyShape('pushplus', '0123456789abcdef0123456789abcdef').ok, true);
+});
+
+test('checkKeyShape：首尾空白自动剪掉（复制粘贴的常态），中间空白才挡', () => {
+  // 标准：能自动修的就修（首尾空格/换行），修不了的才报错（中间夹了空白）
+  assert.equal(checkKeyShape('pushplus', ' 0123456789abcdef0123456789abcdef\n').ok, true);
+  assert.match(checkKeyShape('pushplus', 'abc def').reason, /中间含空格或换行/);
+});
+
+test('checkKeyShape：Server酱 必须以 SCT 开头', () => {
+  assert.equal(checkKeyShape('serverchan', 'SCT123456abc').ok, true);
+  assert.equal(checkKeyShape('serverchan', '123456abc').ok, false);
+});
+
+test('checkKeyShape：群机器人要的是完整 https 网址', () => {
+  assert.equal(checkKeyShape('wecom', 'https://qyapi.weixin.qq.com/cgi-bin/webhook/send?key=x').ok, true);
+  assert.match(checkKeyShape('wecom', 'abc123').reason, /Webhook 网址/);
+});
+
+test('judgePushplus：200 才算成功（这是它的规矩，不是 0）', () => {
+  assert.equal(judgePushplus({ code: 200, msg: '请求成功' }).ok, true);
+});
+
+test('judgePushplus 负控：code=0 必须判失败——抄企微/Server酱的 0 就会假绿', () => {
+  const r = judgePushplus({ code: 0 });
+  assert.equal(r.ok, false);
+  assert.match(r.reason, /code-0/);
+});
+
+test('judgePushplus：真是实测到的失败码会如实带出来（903 Invalid user token）', () => {
+  const r = judgePushplus({ code: 903, msg: 'Invalid user token' });
+  assert.equal(r.ok, false);
+  assert.match(r.reason, /903/);
+  assert.match(r.reason, /Invalid user token/);
+});
+
+test('judgePushplus：响应里没 code 时要明说，不能当成成功', () => {
+  assert.match(judgePushplus({}).reason, /no-code/);
+});
+
+test('judgeServerchan：0 才是成功，与 PushPlus 相反', () => {
+  assert.equal(judgeServerchan({ code: 0 }).ok, true);
+  assert.equal(judgeServerchan({ code: 200 }).ok, false);
+});
+
+test('guide：PushPlus 指南要含扫码地址、关注公众号、一条命令验证、排错表', () => {
+  const g = pushGuide('pushplus');
+  assert.match(g, /https:\/\/www\.pushplus\.plus/);
+  assert.match(g, /pushplus 推送加/, '没关注公众号收不到，这条必须写');
+  assert.match(g, /cxa notify setup --channel pushplus --key/);
+  assert.match(g, /以你微信真的收到为准/);
+  assert.match(g, /常见失败/);
+});
+
+test('guide：不传通道时给总览，不是默认某一条', () => {
+  const g = pushGuide('');
+  assert.match(g, /cxa notify guide <通道>/);
+  assert.match(g, /pushplus/);
+  assert.match(g, /file/);
+});

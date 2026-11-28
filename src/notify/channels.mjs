@@ -129,11 +129,34 @@ export const CHANNELS = {
       });
       const body = await res.json().catch(() => ({}));
       if (!res.ok) return { ok: false, reason: `http-${res.status}` };
-      if (body.code !== 200) return { ok: false, reason: `code-${body.code}: ${body.msg || ''}` };
-      return { ok: true };
+      return judgePushplus(body);
     },
   },
 };
+
+/**
+ * PushPlus 的业务码判定（纯函数，方便单测与排错）。
+ *
+ * **这个 API 的成功码是 200，不是 0**——它和企微的 errcode=0、Server酱的 code=0
+ * 都不一样。写错判定会让"发失败"显示成 ✓。
+ */
+export function judgePushplus(body) {
+  const code = body && body.code;
+  if (code === 200) return { ok: true };
+  if (code == null) return { ok: false, reason: 'no-code（响应里没有 code 字段，可能不是 PushPlus 的响应）' };
+  return { ok: false, reason: `code-${code}: ${(body && (body.msg || body.message)) || ''}` };
+}
+
+/**
+ * Server酱的业务码判定（成功 code === 0）。
+ * 与 PushPlus 的成功码不同，别混用。
+ */
+export function judgeServerchan(body) {
+  const code = body && body.code;
+  if (code === 0) return { ok: true };
+  if (code == null) return { ok: false, reason: 'no-code（响应里没有 code 字段）' };
+  return { ok: false, reason: `code-${code}: ${(body && (body.message || body.msg)) || ''}` };
+}
 
 /**
  * 按配置发一条通知。

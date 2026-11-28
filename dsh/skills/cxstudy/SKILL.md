@@ -139,6 +139,20 @@ cxa library rediscover     # 带上次记录对比，先确认哪项变了
 `.ics` 是**唯一离线也会响**的提醒方式。每个事件带提前 20 分钟 `VALARM`，
 `--alarm N` 改提前量、`--no-alarm` 关掉。
 
+### 推到手机（`cxa notify`）—— 用户要「手机弹一下」时走这条
+
+```
+cxa notify guide pushplus                        # 分步指南（扫码地址、关注哪个公众号、排错表）
+cxa notify setup --channel pushplus --key <token> # 保存 + 立即真发一条 + 报服务端回执
+```
+
+- **成功码陷阱**：PushPlus 是 `code === 200`，企微是 `errcode === 0`，Server酱是 `code === 0`。
+  抄错一个数字，"发失败"会显示成 ✓。已抽成纯函数 `judgePushplus` / `judgeServerchan` 并有负控测试。
+- **判据是接收方签发物**：命令返回 ✓ 只代表服务端受理，**以用户手机真的收到为准**。
+- 本机实测过：假 token → `code-903: Invalid user token`（证明请求格式对、业务码被解析）。
+- 零凭据的替代：`--channel file` 写 `~/.cxstudy-toolkit/outbox.jsonl`，任何 AI 客户端都能读，但不会响。
+- 完整手册：`docs/PUSH-GUIDE.md`。
+
 ### 复习手册骨架（`cxa digest`）
 
 ```

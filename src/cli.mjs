@@ -11,6 +11,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 import { loadCookies, saveCookies, readCookieFile, homeDir, maskCookieNames } from './auth/cookies.mjs';
+import { buildEvents, renderEvents, eventsToICS, diffInbox } from './remind/events.mjs';
 import { loginInteractive } from './auth/login.mjs';
 import { listCourses, matchCourse } from './api/courses.mjs';
 import { listChapters } from './api/chapters.mjs';
@@ -134,6 +135,9 @@ const USAGE = `
   cxa heal [--apply --yes] [--commit]     自愈：按配方自动改代码（默认预演，不碰文件）
       --with-tests                        连文档数字一起修（跑单测 + 自检，约 60 秒）
   cxa feedback ok|bad [理由]              标记这次用得对不对（Skill 健康统计用）
+  cxa remind [--days 7] [--sync] [--ics <目录>]
+                                          未来几天要做什么：上课/作业截止/考试/老师消息
+                                          （默认只读；--sync 记台账；--ics 导出手机日历）
   cxa library <子命令>                    图书馆检索：CLC 分类法 → 每校一张表 → 落区
       where --class TP242                 这本书在几楼哪个区（纯查表，永不联网）
       discover --school <名> / set --file / zones / search --title / rediscover
@@ -419,6 +423,117 @@ async function cmdSchedule() {
   } else {
     log('');
     log('提示：--today / --tomorrow 看今天明天；--ics <目录> 导出日历（带提醒）');
+  }
+  return 0;
+}
+
+/**
+ * cxa remind —— 把四个来源合成一张「接下来该干什么」的清单。
+ *
+ * 四件事分别是：上课（时间+地点）、作业截止、考试、老师发来的消息。
+ * 前三个靠时间点提醒；消息没有时间点，只进当日清单并被 `--sync` 记进本地台账。
+ *
+ * 默认**只读**：不写任何文件、不发任何消息。
+ * 只有显式 `--sync`（落本地台账）和 `--ics <目录>`（导出日历）才写盘，
+ * 而且都写在本机配置目录，不碰学习通平台。
+ *
+ * 为什么要 .ics 而不是常驻进程：手机日历自带推送，用户不用为了"提醒"开一个后台。
+ * 真要定时推送，那属于持久副作用，得由用户拍板后再单独做（`cxa remind --tick` 还没实现）。
+ */
+async function cmdRemind() {
+  const days = num('days', 7);
+  const now = Date.now();
+  const problems = [];
+  let occurrences = [];
+  let exams = [];
+  let notices = [];
+
+  if (!has('no-schedule')) {
+    const r = await fetchSchedule(request, null);
+    if (r.ok) occurrences = expandOccurrences(r.meta, r.lessons);
+    else problems.push(`课表：${r.reason}`);
+  }
+  if (!has('no-exams')) {
+    const r = await listExams({ now: new Date(now) });
+    if (r.ok) exams = r.exams || [];
+    else problems.push(`考试：${r.reason}`);
+  }
+  if (!has('no-notices')) {
+    const r = await fetchAllNotices(request, { maxPages: num('pages', 3) });
+    if (r.ok) notices = r.notices || [];
+    else problems.push(`通知：${r.reason}`);
+  }
+
+  const { events, undated, stats } = buildEvents({ occurrences, exams, notices, now, days });
+
+  if (has('json')) {
+    log(JSON.stringify({ ok: true, days, stats, events, undated, problems }, null, 2));
+    return 0;
+  }
+
+  log(renderEvents(events, { now, days }));
+
+  if (problems.length) {
+    log('');
+    for (const p of problems) log(`  ⚠ ${p}（这部分没参与合成，不是"没有"）`);
+  }
+  if (undated.length) {
+    log('');
+    log(`⚠ ${undated.length} 条读到了但没有可用时间，未进清单（不是丢弃）：`);
+    for (const u of undated.slice(0, 5)) log(`  - [${u.source}] ${u.title || u.id}：${u.why}`);
+  }
+
+  if (has('sync')) {
+    const dir = homeDir();
+    const file = path.join(dir, 'inbox.jsonl');
+    fs.mkdirSync(dir, { recursive: true });
+    let seen = [];
+    if (fs.existsSync(file)) {
+      seen = fs
+        .readFileSync(file, 'utf8')
+        .split(/\r?\n/)
+        .filter(Boolean)
+        .map((l) => {
+          try {
+            return JSON.parse(l).id;
+          } catch {
+            return null;
+          }
+        })
+        .filter(Boolean);
+    }
+    const fresh = diffInbox(seen, notices);
+    if (fresh.length) {
+      const lines = fresh
+        .map((n) =>
+          JSON.stringify({
+            syncedAt: new Date().toISOString(),
+            id: n.id,
+            courseName: n.courseName,
+            title: n.title,
+            sender: n.sender,
+            insertTime: n.insertTime,
+            isRead: n.isRead,
+            content: n.content,
+          }),
+        )
+        .join('\n');
+      fs.appendFileSync(file, `${lines}\n`, 'utf8');
+    }
+    log('');
+    log(`✓ 收件箱：新增 ${fresh.length} 条，累计 ${seen.length + fresh.length} 条 → ${file}`);
+  }
+
+  const icsDir = arg('ics');
+  if (icsDir) {
+    fs.mkdirSync(icsDir, { recursive: true });
+    const dest = path.join(icsDir, `提醒-${days}天.ics`);
+    const alarmOverride = has('alarm') ? num('alarm') : null;
+    fs.writeFileSync(dest, eventsToICS(events, { name: `学习通提醒·${days}天`, alarmOverride }), 'utf8');
+    log(`✓ 已导出 ${events.length} 个事件 → ${dest}`);
+  } else {
+    log('');
+    log('提示：--sync 把老师消息记进本地台账；--ics <目录> 导出 .ics（手机日历自己会提醒）');
   }
   return 0;
 }
@@ -2421,6 +2536,8 @@ async function main() {
       return cmdMaterials();
     case 'schedule':
       return cmdSchedule();
+    case 'remind':
+      return cmdRemind();
     case 'plan':
       return cmdPlan();
     case 'brief':

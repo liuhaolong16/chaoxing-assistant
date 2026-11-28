@@ -44,7 +44,7 @@ cxa courses          # 输出 courseId / clazzId / cpi —— 后面几乎所有
 
 ---
 
-## 二、21 条命令，按场景分
+## 二、22 条命令，按场景分
 
 ### 查数据（只读，直接跑）
 
@@ -138,6 +138,22 @@ cxa library rediscover     # 带上次记录对比，先确认哪项变了
 
 `.ics` 是**唯一离线也会响**的提醒方式。每个事件带提前 20 分钟 `VALARM`，
 `--alarm N` 改提前量、`--no-alarm` 关掉。
+
+### 提醒（`cxa remind`）—— 学生真正会漏的那件事
+
+```
+cxa remind                      未来 7 天：上课（几点、哪个楼）、作业截止、考试、老师消息
+cxa remind --days 30            看远一点（作业 DDL 常常隔几天才到）
+cxa remind --sync               把老师消息记进本地台账 inbox.jsonl（按 id 去重，append-only）
+cxa remind --ics ./日历         导出 .ics → 手机日历导入后自己弹提醒，不用开后台
+```
+
+- **默认只读**：不写文件、不发消息。只有 `--sync` 与 `--ics` 会写盘，且都写在本机配置目录。
+- **作业三态都处理**：有截止 → 提前 3 小时提醒；只有开始时间 → 也提醒，并标「未标注截止时间」；
+  两个都没有 → 末尾列进 `undated` 明细，**不会静默消失**。
+- 不想看某一路就关掉：`--no-schedule` / `--no-exams` / `--no-notices`。
+- **它不是常驻进程，也不会自己推到微信**。要「到点弹到手机」，走 `--ics` 导入手机日历；
+  要定时推送属于持久副作用，需用户明确同意后另做（目前没做）。
 
 ### 备考（本项目最想做的事）
 
@@ -320,7 +336,7 @@ cxa quiz ... --answers .cxstudy-questions/quiz-<kid>/ANSWERS.json --save-only
   `cx_exams`（考试）、`cx_notices`（通知与作业）、`cx_materials`（资料区）、
   `cx_schedule`（课表）、`cx_play`（后台播放，**会改进度**）、`cx_quiz`（作业取题/交答案）、
   `cx_library`（**图书馆：分类号 → 借阅区，纯查表零网络**）、`cx_gates`（判据门）
-- **有 shell** → `cxa <子命令> --json`（21 个命令，`--json` 出机器可读）
+- **有 shell** → `cxa <子命令> --json`（22 个命令，`--json` 出机器可读）
 - **只能读写文件** → `.captcha-tmp/`、`.cxstudy-questions/` 里的 JSON
 - **只能读文档** → `llms.txt`（一份自包含的完整说明）
 

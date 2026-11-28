@@ -2,7 +2,7 @@
   "$comment": "本文件是「机器可读层」：任何 AI 客户端可以不读 Markdown，直接解析这里拿到能力清单。改命令时**必须同步这里**，否则 scripts/selftest.mjs 的一致性门会红。",
   "schemaVersion": "1",
   "contractVersion": "1.5.0",
-  "pkgVersion": "0.9.0",
+  "pkgVersion": "0.11.0",
   "entrypoints": {
     "cli": "cxa",
     "cliAlias": "cxstudy",
@@ -495,6 +495,32 @@
         "ok": "{ok:true, zone:{floor,side,name,ranges}, by, school}",
         "fail": "未命中/配置缺失时 ok:false + reason（不猜「大概在三楼」）",
         "caveat": "**`where` 永不联网、永不因网络失败**；`search` 依赖 OPAC 可达性，校内网不可达时如实报「需要连校园网」，不假装查过。每条 where 结果都带 `layoutSource` 来源，数据过时也能追溯。"
+      }
+    },
+    {
+      "id": "remind",
+      "cli": "cxa remind",
+      "kind": "read",
+      "since": "0.11.0",
+      "stability": "beta",
+      "summary": "**把四件事合成一张清单**：上课（时间+地点）、作业截止、考试、老师消息。默认只读；`--sync` 把消息记进本地台账（按 id 去重、append-only），`--ics <目录>` 导出可导入手机日历的 .ics（每条带 VALARM，手机自己推）。**不是常驻进程**——要定时推送属于持久副作用，需用户拍板后另做。",
+      "inputs": {
+        "required": [],
+        "optional": [
+          "days（向后看几天，默认 7）",
+          "pages（通知翻几页，默认 3）",
+          "ics（导出目录）",
+          "sync（把消息落进本地台账）",
+          "alarm（覆盖提前分钟数）",
+          "no-schedule / no-exams / no-notices（只合成其中几路）",
+          "json"
+        ],
+        "onMissing": "无必填参数；某一路失败时其余照常合成，失败原因列在末尾「⚠ 这部分没参与合成」，不静默返回空清单"
+      },
+      "returns": {
+        "ok": "{ok:true, days, stats:{class,work,exam,message,undated}, events:[{id,kind,title,course,start,end,location,who,url,alarmMin,note}], undated:[{source,id,title,why}], problems:[]}",
+        "fail": "单路失败不影响其余；三路全失败时 events 为空且 problems 非空（不把「读不到」当「没有事」）",
+        "caveat": "**作业三态**：正文有「结束时间」→ 截止提醒（提前 3 小时）；只有「开始时间」→ 仍然提醒并标注「未标注截止时间」；两者都没有 → 进 undated 明细。时间按**本地时区**解析。事件 id 确定性，同一条作业多次运行 UID 不变。"
       }
     }
   ],

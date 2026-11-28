@@ -25,6 +25,9 @@
 | `heal`（预演） | ✓ | 3 个配方，0 处可自动修 |
 | `library where --class TP242` | ✓ | 3 楼东·工业技术借阅Ⅱ区，来源 lib.ustl.edu.cn |
 | `library zones` | ✓ | 见「数据缺口」第 3 条 |
+| `remind --days 7` | ✓ | 7 天内 1 条作业截止（12-02 22:23）+ 每天的上课时间与楼栋；3 条无时间作业进 undated 明细 |
+| `remind --sync`（连跑两次） | ✓ | 第一次新增 20 条、第二次新增 0 条（按 id 去重生效） |
+| `remind --ics --days 30` | ✓ | 85 个事件 / **85 个 VEVENT / 85 个 UID / 85 个互不相同**；超 75 字节的行 0 条 |
 
 ## 二、未在本轮复跑（B 级：历史有成功记录）
 
@@ -61,9 +64,7 @@
    「大区间+细分区间」需要复核 `exclude`（否则「T 类」会看上去也覆盖 TP）。
    这是数据完整性问题，`where` 对这些类会给出错误落区——目前应是「查不到」而不是「猜」。
 
-## 六、下一轮的扩展候选（来自外部资料，待排序）
-
-参考：[Yatori](https://yatori-dev.github.io/yatori-docs/yatori-go-core/v3/capabilities.html) 的能力位设计
+## 六、下一轮的扩展候选（来自外部资料，待排序）参考：[Yatori](https://yatori-dev.github.io/yatori-docs/yatori-go-core/v3/capabilities.html) 的能力位设计
 （CapLogin/CapCookieLogin/CapCourses/CapTree/CapStudy/CapWorks/CapExams/CapSignIn/CapQRCodeLogin），
 以及 [MiXue-ChaoXing](https://github.com/MiXue-Lo/MiXue-ChaoXing)、
 [Razewang/chaoxing-web](https://github.com/Razewang/chaoxing-web)、
@@ -79,3 +80,20 @@
 
 **纪律**：候选进实现前先做**探针**（一次真实请求 + 存 fixture），探针失败就写「平台不支持」，
 不要用空数组假装「没有数据」。
+
+## 七、0.11.0 落地：`cxa remind`（上课 / 作业 / 考试 / 老师消息）
+
+需求来自用户原话：「提醒签到、提醒上课（时间和地点）、提醒作业、提醒考试、提醒并记录老师发的信息」。
+
+**怎么落地的**：不新增任何平台接口，而是把已有的三路只读数据（课表 / 通知 / 考试）合成为事件表。
+- 上课 → 课表 occurrence（时间 + 楼栋 + 老师），提前 10 分钟
+- 作业 → 通知正文里的「结束时间」，提前 3 小时；只有开始时间的也提醒；都没有的进 undated
+- 考试 → exams 里未结束的，提前一天
+- 老师消息 → 没有时间点的通知，进当日清单并可按 `--sync` 记进本地台账
+
+**签到提醒的降级做法**：不依赖「待签到」接口（Yatori 矩阵里学习通签到是「不支持」，
+我们也没探过），而是**按课表在课前提醒**——学生看到「08:00 明德楼C205」就不会漏签。
+这是有意的降级，不是遗漏；真要「老师发起签到时弹一下」，得先探 `/work/` 侧有没有可读的签到状态。
+
+**明确没做的**：常驻进程 / Windows 计划任务 / 自动推送。这三样都是持久副作用，需用户拍板。
+现在的替代是 `--ics` 导出 → 手机日历自己提醒，零后台、零权限。

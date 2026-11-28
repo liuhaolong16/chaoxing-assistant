@@ -1,8 +1,8 @@
 /**
  * `cxa library` 的判据 —— 两层：CLC 解析、where 落区。
  *
- * 这些测试用的是**辽宁科技大学真实的馆藏分布表**（2026-11-28 从
- * https://lib.ustl.edu.cn/info/1094/1823.htm 抽的），所以不是「编一个理想输入」。
+ * 这些测试用的是**示例高校真实的馆藏分布表**（2026-11-28 从
+ * https://lib.example.edu.cn/info/1094/1823.htm 抽的），所以不是「编一个理想输入」。
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -65,12 +65,12 @@ test('CLC：clcTopLetters 取一级字母', () => {
 
 /* ---------------- where 落区 ---------------- */
 
-/** 辽宁科技大学真实馆藏分布（2026-11-28 抽） */
+/** 示例高校真实馆藏分布（2026-11-28 抽） */
 const USTL = {
-  school: '辽宁科技大学',
-  libUrl: 'https://lib.ustl.edu.cn',
-  opac: 'http://opac.ustl.edu.cn:8080/opac/search.php',
-  layoutSource: 'https://lib.ustl.edu.cn/info/1094/1823.htm',
+  school: '示例大学',
+  libUrl: 'https://lib.example.edu.cn',
+  opac: 'http://opac.example.edu.cn:8080/opac/search.php',
+  layoutSource: 'https://lib.example.edu.cn/info/1094/1823.htm',
   zones: [
     { floor: 2, side: '东', name: '自然科学借阅Ⅱ区', ranges: ['U', 'V', 'X', 'Z'] },
     { floor: 2, side: '西', name: '自然科学借阅Ⅰ区', ranges: ['N', 'O', 'P', 'Q', 'R', 'S'] },

@@ -44,7 +44,7 @@ cxa courses          # 输出 courseId / clazzId / cpi —— 后面几乎所有
 
 ---
 
-## 二、20 条命令，按场景分
+## 二、21 条命令，按场景分
 
 ### 查数据（只读，直接跑）
 
@@ -59,6 +59,71 @@ cxa courses          # 输出 courseId / clazzId / cpi —— 后面几乎所有
 | 交答案（命令行直给） | `cxa quiz ... --submit '{"1":"B"}' --save-only` / `--yes` |
 | 找课件 / 下载资料 | `cxa materials --course <名> --find <词>` |
 | 云盘根目录 | `cxa pan` |
+| **查一本书在哪个借阅区** | `cxa library where --class TP242`（中图分类号 → 楼层/方位/区名） |
+| **第一次配图书馆** | `cxa library discover --school <学校名>`（输出搜索计划，**它不搜索**） |
+| 图书馆地址变了 | `cxa library rediscover`（带上次记录对比，先确认再重抽） |
+
+### 图书馆检索（`cxa library`）—— **自进化：一次贵，之后免费**
+
+**它解决什么**：测验/作业里问「这本书在哪个借阅区」「共几卷」「过刊在哪室」——
+这些答案在**学校图书馆网站**，不在超星里。`cxa` 原来的搜索只覆盖超星平台内部。
+
+**三层，只有中间那层是每校一份**：
+
+```
+CLC 分类法  国标，内建（198 条：一级 22 类 + T 类二级 + TP 三级 + TP3 四级）
+    ↓
+library.json 每校一份（~/.cxstudy-toolkit/library.json，搬馆才改）
+    ↓
+guide        教你怎么从任意学校抽这张表
+```
+
+**完整生命周期**：
+
+```bash
+# 第一次（贵，但只做一次）
+cxa library discover --school 某大学
+  → 输出「搜这五条 / 认这三种页面 / 抽完这三道检查 / 落盘」
+  → **它不搜索**（没有 web_search，那是调用方的活）
+# AI 搜完、抽完，写 json，然后：
+cxa library set --file school.json
+
+# 之后每次（毫秒级，零网络）
+cxa library where --class TP242
+
+# 失效时
+cxa library rediscover     # 带上次记录对比，先确认哪项变了
+```
+
+**`where` 的三条硬规矩**：
+
+1. **最长前缀优先** —— `TP242` 同时命中 `T` 与 `TP` 时取 `TP`
+2. **歧义必须报** —— 同一号命中两个区时**不静默取第一个**
+3. **没命中就说没命中** —— 不猜「大概在三楼」
+
+**输出必带来源**，因为**没有来源的配置就是「不知道哪来的数字」**：
+
+```
+「TP242」= 工业技术 › 自动化技术、计算机技术 › 自动化技术及设备
+✓ 3楼东 · 工业技术借阅Ⅱ区　（依据 TP）
+  来源：https://lib.example.edu.cn/info/...（2026-11-28 抽取）
+```
+
+**三种常见写法怎么处理**（`guide` 里有详述）：
+
+| 馆藏页写的 | 转成 |
+|---|---|
+| 「TP—TV 类」 | `["TP","TQ","TS","TT","TU","TV"]`（**TU 在 TP 之后，别漏**） |
+| 「T 类除外」 | 给那个区加 `"exclude": [...]` |
+| 「A、B、D、E、F、G 类」 | 直接是数组 |
+
+**诚实边界**（必须主动告诉用户）：
+
+- **OPAC 常在校内网**，外网打不开 → 明说「需要连校园网」，**不假装查过**
+- 楼层示意图如果是**图片**，如实说「需要人工看那张图」，不猜
+- 过刊/特藏常在另一个室（如「311室-过刊2001」= 2001 年前的过刊），写进 zone 的 `note`
+
+**`set` 会拒绝真重叠**（同一分类号落在两个区）—— 一份错的数据比没有数据更危险。
 
 ### 课表与时间
 
@@ -101,7 +166,7 @@ cxa exam --course <课程名> [--out <目录>] [--json] [--no-video]
 
 | 命令 | 做什么 |
 |---|---|
-| `cxa check` | 5 道判据门（env/auth/target/reachable/progress），红项带 `evidence`。**查运行时环境** |
+| `cxa check` | **6 道判据门**（env/auth/target/reachable/progress/authentic），红项带 `evidence`。**查运行时环境** |
 | `cxa audit` | **交付面审计**：文档数字/清单/过时结论 vs 实现 + **Skill 健康**。**查仓库自洽性** |
 | `cxa heal` | **自愈**：按配方改自己代码（默认预演）。`--apply --yes` 才真改，验证不过自动回滚 |
 | `cxa feedback ok\|bad [理由]` | 标记这次用得对不对。**Skill 健康的唯一半自动数据源**——不调就永远「样本不足」 |
@@ -255,7 +320,7 @@ cxa quiz ... --answers .cxstudy-questions/quiz-<kid>/ANSWERS.json --save-only
   `cx_exams`（考试）、`cx_notices`（通知与作业）、`cx_materials`（资料区）、
   `cx_schedule`（课表）、`cx_play`（后台播放，**会改进度**）、`cx_quiz`（作业取题/交答案）、
   `cx_gates`（判据门）
-- **有 shell** → `cxa <子命令> --json`（20 个命令，`--json` 出机器可读）
+- **有 shell** → `cxa <子命令> --json`（21 个命令，`--json` 出机器可读）
 - **只能读写文件** → `.captcha-tmp/`、`.cxstudy-questions/` 里的 JSON
 - **只能读文档** → `llms.txt`（一份自包含的完整说明）
 

@@ -471,6 +471,31 @@
         "fail": "抓不到题 / JSON 非法 / 空对象 / 点选失败 → 退出码 1，**不进入保存或提交**",
         "caveat": "作业 iframe 的 DOM 与独立作答页不同（input[type=radio] 而非 .num_option）。点选只认 input/label/a，li.click() 不生效。真提交不可逆，必须 --yes；验证链路请用 --save-only。缺题不会自动补，只提交你写的那几题"
       }
+    },
+    {
+      "id": "library",
+      "cli": "cxa library",
+      "mcp": null,
+      "kind": "read",
+      "since": "0.10.0",
+      "stability": "beta",
+      "summary": "**学校图书馆检索**（自进化：第一次搜一次，之后纯查表不联网）。六个子命令：`discover`（输出搜索计划，不搜索）/ `rediscover`（带上次记录重新发现）/ `set` / `show` / `zones`（校验区间重叠·空洞）/ `where`（中图分类号 → 借阅区）/ `search`（打 OPAC，不可达时明说需要校园网）。**核心是分层**：CLC 分类法国标内建 → `library.json` 每校一份 → `guide` 教你怎么抽。换学校只换 JSON，代码一行不改。",
+      "inputs": {
+        "required": [],
+        "optional": [
+          "school（discover/rediscover 用，如「示例大学」）",
+          "file（set 用，school.json 路径）",
+          "class（where 用，如 TP242）",
+          "title（search 用）",
+          "lib / opac / source（set 单字段改）"
+        ],
+        "onMissing": "where 缺 --class 报错退出；discover 缺 --school 时报错并提示可省略（已建过配置时）"
+      },
+      "returns": {
+        "ok": "{ok:true, zone:{floor,side,name,ranges}, by, school}",
+        "fail": "未命中/配置缺失时 ok:false + reason（不猜「大概在三楼」）",
+        "caveat": "**`where` 永不联网、永不因网络失败**；`search` 依赖 OPAC 可达性，校内网不可达时如实报「需要连校园网」，不假装查过。每条 where 结果都带 `layoutSource` 来源，数据过时也能追溯。"
+      }
     }
   ],
   "kindMeaning": {

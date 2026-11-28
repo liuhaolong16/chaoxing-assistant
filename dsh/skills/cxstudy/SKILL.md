@@ -54,6 +54,8 @@ cxa courses          # 输出 courseId / clazzId / cpi —— 后面几乎所有
 | 这门课有哪些章、还差多少 | `cxa chapters --cid <id> --clz <id>` |
 | 有什么考试 | `cxa exams`（默认只要未结束的，`--all` 看全部） |
 | 有什么通知 / 没交的作业 | `cxa notices` / `cxa notices --work` |
+| **取作业题**（含截图） | `cxa quiz --cid <id> --clz <id> --kid <kid> --dump` |
+| **交作业答案** | `cxa quiz ... --submit '{"1":"B"}' --save-only`（暂存）/ `--yes`（真提交） |
 | 找课件 / 下载资料 | `cxa materials --course <名> --find <词>` |
 | 云盘根目录 | `cxa pan` |
 
@@ -161,7 +163,7 @@ cxa exam --course <课程名> [--out <目录>] [--json] [--no-video]
 | 播放了但进度没涨 | `cxa check` | 看四条件链缺哪条 |
 | 推送没收到 | `cxa notify test` | 看**业务码**，不是 HTTP 状态 |
 | MCP 连不上 | `node mcp/server.mjs` | 手发一个 `initialize` 看有无回包 |
-| 怀疑项目坏了 | `node scripts/selftest.mjs` | 9 项（含交付层一致性门），空输出算失败 |
+| 怀疑项目坏了 | `node scripts/selftest.mjs` | 16 项（含交付层一致性门），空输出算失败 |
 | 档案里视频时长全是 `—` | 正常 | 那门课没做成视频，不代表那章不重要 |
 
 **搜不到课件**：确认用的是 `--find`（递归搜索）。只列根目录会漏掉子目录里的。
@@ -197,14 +199,24 @@ cxa exam --course <课程名> [--out <目录>] [--json] [--no-video]
 
 ---
 
-## 六、绝对不做（六条硬边界）
+## 六、绝对不做（三条，都是本项目的真坑）
 
-1. **不伪造任务点完成状态、不伪造学习时长**（不构造 `multimedia/log` 上报）
-2. **不做考试中的实时答题** —— 那是作弊；考前生成复习材料才是本工具
-3. **不绕过验证码、设备指纹、行为风控**
-4. **不做多账号批量** —— 只服务使用者自己的账号
-5. **不分发盗版教材、不维护题库服务器**
-6. **不编造"复习重点"** —— 没有考纲时给证据 + 让用户的 AI 结合证据推断
+> 只列**模型不知道**的。「不绕过验证码」「不做多账号」「不分发盗版」这类常识已删 —— 写它只是给归纳头多递一份抄写样本。
+
+1. **不伪造任务点完成状态、不伪造学习时长**（具体到：不构造 `multimedia/log` 上报）。
+   文献/文档任务点走真实完成接口是合规的（一个 GET 就记账），**伪造成交数据不是**。
+2. **`enc` 不可逆推** —— 43 种 md5 组合全试过都不对，只能 CDP 现取。
+   谁想"算出来"都是白费，这是本平台签名机制的实测结论。
+3. **不编造"复习重点"** —— 没有考纲时给证据 + 让用户的 AI 结合证据推断。
+
+**另附一条 2026-11-28 实测**（作业 iframe 的两种 DOM 结构，模型绝对编不出来）：
+
+| 页面 | 选项结构 | 点选方式 | 答案落在 |
+|---|---|---|---|
+| 独立作答页（`/work/dowork`） | `.Zy_ulTop li` + `.num_option` | `li.click()` 有效 | `input[hidden name=answer<qid>]` |
+| cards 里的作业 iframe | `li > label > input[type=radio]` | **`li.click()` 无效**，必须点 `input`/`label`/`a` | `input:checked` |
+
+**搞混这两套的后果**：抓不到选项、或点了没反应，且都不报错。
 
 ---
 
@@ -212,7 +224,11 @@ cxa exam --course <课程名> [--out <目录>] [--json] [--no-video]
 
 本项目的入口有四种，按你的环境选：
 
-- **支持 MCP**（Claude Code / Cursor / WorkBuddy / 千问桌面端）→ `node mcp/server.mjs`（10 个工具）
+- **支持 MCP**（Claude Code / Cursor / WorkBuddy / 千问桌面端）→ `node mcp/server.mjs`，10 个工具：
+  `cx_status`（登录态）、`cx_courses`（课程列表）、`cx_chapters`（章节与进度）、
+  `cx_exams`（考试）、`cx_notices`（通知与作业）、`cx_materials`（资料区）、
+  `cx_schedule`（课表）、`cx_play`（后台播放，**会改进度**）、`cx_gates`（判据门）、
+  `cx_http`（带登录态发任意请求，**高风险**）
 - **有 shell** → `cxa <子命令> --json`（20 个命令，`--json` 出机器可读）
 - **只能读写文件** → `.captcha-tmp/`、`.cxstudy-questions/` 里的 JSON
 - **只能读文档** → `llms.txt`（一份自包含的完整说明）

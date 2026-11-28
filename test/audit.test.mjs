@@ -269,11 +269,15 @@ test('auditVersions：拿不到 package.json 版本 = skip', () => {
 /* 汇总与渲染                                                          */
 /* ------------------------------------------------------------------ */
 
-test('auditAll：四组都在，且总数等于四组之和', () => {
-  // ⚠️ 这条断言的标准在 2026-11-28 变了：从 3 组变 4 组。
-  // 原因：新增「版本一致性」独立成组（manifest.pkgVersion ↔ package.json）。
-  // 之前它散在 selftest 里、没进 auditAll，导致 `cxa audit` 完全看不到版本漂移，
-  // `--fix` 也从未触发过 —— 这是实现缺了一块，不是测试写错。
+test('auditAll：五组都在，且总数等于五组之和', () => {
+  // ⚠️ 这条断言的标准变过两次：
+  //   2026-11-28 早期：3 组 → 4 组，新增「版本一致性」独立成组
+  //                    （之前它散在 selftest 里，`cxa audit` 看不到版本漂移）
+  //   2026-11-28 晚期：4 组 → 5 组，新增「Skill 覆盖」
+  //                    原因：`quiz` 作为第 20 个命令上线后 SKILL.md 一个字没写，
+  //                    而「数字一致性」只比总数（20 个命令都写对了）→ 照样报 ✓。
+  //                    **总数对掩盖缺项**，需要一组按集合查覆盖的判据。
+  // 两次都是「实现缺了一块」，不是测试写错。
   const a = auditAll({
     docs: [{ file: 'a.md', text: '17 个命令，277 条单测。' }],
     manifest: OK_MANIFEST,
@@ -282,10 +286,10 @@ test('auditAll：四组都在，且总数等于四组之和', () => {
     pkgVersion: '0.5.0',
     actual: { cliCommands: 17, unitTests: 277, mcpTools: 2, selftestItems: 13 },
   });
-  assert.equal(a.groups.length, 4, '数字 / 清单 / 版本 / 过时结论');
+  assert.equal(a.groups.length, 5, '数字 / 清单 / Skill 覆盖 / 版本 / 过时结论');
   assert.deepEqual(
     a.groups.map((g) => g.name),
-    ['数字一致性', '清单一致性', '版本一致性', '过时结论'],
+    ['数字一致性', '清单一致性', 'Skill 覆盖', '版本一致性', '过时结论'],
   );
   const sum = a.groups.reduce(
     (acc, g) => ({ pass: acc.pass + g.pass, fail: acc.fail + g.fail, skip: acc.skip + g.skip }),

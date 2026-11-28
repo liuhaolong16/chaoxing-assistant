@@ -276,6 +276,82 @@ export function auditManifest(manifest, cliCases, mcpTools) {
 }
 
 /* ------------------------------------------------------------------ */
+/* 集合覆盖：Skill 文档有没有把每个能力都写上                          */
+/* ------------------------------------------------------------------ */
+
+/**
+ * 「总数对」不等于「每个都对」。
+ *
+ * 2026-11-28 实测：`quiz` 作为第 20 个命令上线后，`SKILL.md` 里**一个字都没有**，
+ * 而「数字一致性」那组只比「20 个命令」这个总数，照样报 ✓ ——
+ * 这叫「总数掩盖缺项」，和「装了等于白装」同族。
+ *
+ * 这两条查的是**集合覆盖**：manifest 登记的每个命令 / 工具，
+ * 都必须在操作手册里出现过（否则 AI 根本不知道有这个能力）。
+ */
+function auditSkillCoverage(docs, manifest) {
+  const results = [];
+  const caps = (manifest && Array.isArray(manifest.capabilities) ? manifest.capabilities : []).filter(Boolean);
+
+  const skillDoc = (docs || []).find((d) => /SKILL\.md$/i.test(String(d.file || '')));
+  if (!skillDoc) {
+    for (const [ruleId, label] of [
+      ['skill-covers-commands', 'SKILL.md 提到每个 CLI 命令'],
+      ['skill-covers-mcp', 'SKILL.md 提到每个 MCP 工具'],
+    ]) {
+      results.push({ ruleId, label, verdict: 'skip', detail: '文档集里找不到 SKILL.md' });
+    }
+    return summarizeVerdicts(results);
+  }
+
+  const text = String(skillDoc.text || '');
+
+  // ---- CLI 命令 ----
+  const cliNames = [
+    ...new Set(
+      caps
+        .map((c) => c.cli)
+        .filter(Boolean)
+        .map((s) => String(s).replace(/^cxa\s+/, '').trim().split(/\s+/)[0])
+        .filter(Boolean),
+    ),
+  ];
+  // 词边界：避免 `cxa courses` 误命中 `cxa course`
+  const missingCli = cliNames.filter((n) => !new RegExp(`cxa\\s+${n}(?![\\w-])`).test(text));
+  results.push({
+    ruleId: 'skill-covers-commands',
+    label: 'SKILL.md 提到每个 CLI 命令',
+    verdict: missingCli.length ? 'fail' : 'pass',
+    detail: missingCli.length
+      ? `SKILL.md 没提到：${missingCli.join(', ')}（命令存在但手册没写，AI 不会用）`
+      : `${cliNames.length} 个命令都在 SKILL.md 出现过`,
+  });
+
+  // ---- MCP 工具 ----
+  const mcpNames = [...new Set(caps.map((c) => c.mcp).filter(Boolean))];
+  if (!mcpNames.length) {
+    results.push({
+      ruleId: 'skill-covers-mcp',
+      label: 'SKILL.md 提到每个 MCP 工具',
+      verdict: 'skip',
+      detail: 'manifest 没登记任何 MCP 工具',
+    });
+  } else {
+    const missingMcp = mcpNames.filter((n) => !new RegExp(`\\b${n}(?![\\w-])`).test(text));
+    results.push({
+      ruleId: 'skill-covers-mcp',
+      label: 'SKILL.md 提到每个 MCP 工具',
+      verdict: missingMcp.length ? 'fail' : 'pass',
+      detail: missingMcp.length
+        ? `SKILL.md 没提到：${missingMcp.join(', ')}`
+        : `${mcpNames.length} 个 MCP 工具都在 SKILL.md 出现过`,
+    });
+  }
+
+  return summarizeVerdicts(results);
+}
+
+/* ------------------------------------------------------------------ */
 /* 过时结论                                                            */
 /* ------------------------------------------------------------------ */
 
@@ -435,6 +511,7 @@ export function auditAll(input) {
   const groups = [
     { name: '数字一致性', ...auditNumbers(docs, actual) },
     { name: '清单一致性', ...auditManifest(manifest, cliCases, mcpTools) },
+    { name: 'Skill 覆盖', ...auditSkillCoverage(docs, manifest) },
     { name: '版本一致性', ...auditVersions(manifest, pkgVersion) },
     { name: '过时结论', ...auditStaleClaims(docs) },
   ];

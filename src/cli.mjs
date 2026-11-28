@@ -1535,9 +1535,20 @@ async function collectActualFromTests(cwd) {
     cwd, encoding: 'utf8', timeout: 300_000,
   });
   const sOut = (s.stdout || '') + (s.stderr || '');
-  const sm = sOut.match(/自检全绿[（(](\d+)\s*项[）)]/);
+  // **两种汇总行都要认**（2026-11-28 修）。
+  //
+  // 原来只匹配 `自检全绿（N 项）`，于是：
+  //   自检有一项红 → 拿不到 N → `selftestItems` 永远是 undefined → audit 永远 skip
+  //   → 文档里写错的项数（比如「9 项」实际 16 项）**永远不会被发现**。
+  //
+  // 而 `selftest.mjs:363` 失败时输出 `✗ 自检失败 1/16 项：`，**分母就是总项数**，
+  // 本来就在，只是没被读出来。这是个死锁：要修文档得先拿到项数，
+  // 要拿项数得先让自检全绿，而文档写错恰恰可能让自检红。
+  const sm =
+    sOut.match(/自检全绿[（(](\d+)\s*项[）)]/) ||
+    sOut.match(/自检失败\s*\d+\s*\/\s*(\d+)\s*项/);
   if (sm) out.selftestItems = Number(sm[1]);
-  else log('  ! 自检未全绿或汇总行解析失败：自检项数保持「跳过」');
+  else log('  ! 两种汇总行都没解析出来：自检项数保持「跳过」');
   return out;
 }
 

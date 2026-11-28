@@ -263,7 +263,21 @@ const NUMBER_RULES = [
   { id: 'cli-commands', pattern: /(\d{1,3})\s*(?:个|条)\s*(?:子)?命令/g, actualKey: 'cliCommands' },
   { id: 'mcp-tools', pattern: /(\d{1,3})\s*个\s*MCP\s*工具/gi, actualKey: 'mcpTools' },
   { id: 'unit-tests', pattern: /(\d{1,4})\s*(?:条|个)\s*(?:单测|单元测试|测试)/g, actualKey: 'unitTests' },
-  { id: 'selftest-items', pattern: /(\d{1,3})\s*项\s*自检/g, actualKey: 'selftestItems' },
+  // 自检项数有**两种常见写法**，都要认（2026-11-28 修）：
+  //   「16 项自检」
+  //   「9 项（含交付层一致性门）」   ← 括号里补充说明，旧 pattern 匹配不到
+  //
+  // 旧 pattern `(\d+)\s*项\s*自检` 要求「项」后紧跟「自检」，
+  // 于是 SKILL.md:164 的「9 项（含…）」永远匹配不到，
+  // 配合 cli.mjs 那个「只认全绿」的死锁，这个错项数可以一直活着。
+  {
+    id: 'selftest-items',
+    // 两种写法都认：
+    //   「16 项自检」                      → \s*自检
+    //   「9 项（含交付层一致性门），…」    → 括号紧跟「项」
+    pattern: /(\d{1,3})\s*项(?:\s*自检|[（(][^）)]{0,30}[）)])/g,
+    actualKey: 'selftestItems',
+  },
 ];
 
 /* ------------------------------------------------------------------ */

@@ -537,7 +537,7 @@
       "summary": "**把课件正文变成复习手册骨架**：读 `--download --extract` 产出的 `_text/*.txt`，按页切、按章归，抽出老师课件里的题（选择/判断/计算/问答）并给出题目密度排序。**它不写手册**——写手册要讲原理、押题，那是模型的事；工具只负责把「老师自己给过的题」一道不漏地摆出来。",
       "inputs": {
         "required": ["dir（_text 目录）"],
-        "optional": ["course（标题用）", "out（写 markdown 到文件，不给就打到 stdout）", "json（输出结构化数据）"],
+        "optional": ["course（标题用）", "out（写 markdown 到文件，不给就打到 stdout）", "docx（写 Word 文档，给学生的那份）", "json（输出结构化数据）"],
         "onMissing": "缺 --dir 或目录里没有 .txt 时退出码 2，并提示先跑 materials --download --extract"
       },
       "returns": {

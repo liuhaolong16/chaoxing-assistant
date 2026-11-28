@@ -142,10 +142,13 @@ cxa library rediscover     # 带上次记录对比，先确认哪项变了
 ### 复习手册骨架（`cxa digest`）
 
 ```
-cxa digest --dir <_text 目录> --course "课名" --out 手册骨架.md
+cxa digest --dir <_text 目录> --course "课名" --out 手册骨架.md --docx 手册.docx
 ```
 
 前置：`cxa materials --course <课名> --download <目录> --extract` 会产出 `<目录>\_text\*.txt`。
+
+- **`--docx` 是给学生的那份**：markdown 是给机器/终端看的，学生不会开终端。
+  .docx 用自己拼的 OOXML + 自己写的 ZIP 生成（零依赖），实测 python-docx 可读回。
 
 - 做的是**可判定的部分**：按页切、按章归、抽题（选择/判断/计算/问答）、按题数排复习顺序。
 - **它不写手册**。写手册要讲原理、补例子、押题，交给模型；它只保证「老师自己给过的题」一道不漏地摆出来。

@@ -466,6 +466,7 @@ async function cmdDigest() {
 
   const md = renderDigest(d);
   const out = arg('out');
+  const docxPath = arg('docx');
   log(
     `扫了 ${files.length} 份课件 → ${d.totalPages} 页 / ${d.stats.questions} 道题` +
       `（选择 ${d.stats.choice} / 判断 ${d.stats.tf} / 计算 ${d.stats.calc} / 问答 ${d.stats.qa}）`,
@@ -474,8 +475,17 @@ async function cmdDigest() {
   if (out) {
     fs.mkdirSync(path.dirname(out), { recursive: true });
     fs.writeFileSync(out, md, 'utf8');
-    log(`✓ 骨架已写 ${out}（${Buffer.byteLength(md, 'utf8')} 字节）`);
-  } else {
+    log(`✓ markdown 已写 ${out}（${Buffer.byteLength(md, 'utf8')} 字节）`);
+  }
+  if (docxPath) {
+    // 交给学生的东西必须是能直接打开的文件，不是终端里的 markdown
+    const { renderDigestDocx } = await import('./export/docx.mjs');
+    fs.mkdirSync(path.dirname(docxPath), { recursive: true });
+    const buf = renderDigestDocx(d, { author: '超星学习通小助手' });
+    fs.writeFileSync(docxPath, buf);
+    log(`✓ Word 已写 ${docxPath}（${buf.length} 字节）`);
+  }
+  if (!out && !docxPath) {
     log('');
     log(md);
   }

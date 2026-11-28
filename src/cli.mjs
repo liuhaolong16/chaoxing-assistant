@@ -40,6 +40,7 @@ import {
 } from './api/quiz.mjs';
 import { locateWorkFrame, quizByKid, quizByKidSubmit } from './api/quiz-flow.mjs';
 import { recordPlayEvidence } from './evidence/play.mjs';
+import { cmdLibrary } from './commands/library.mjs';
 import { aggregateVideoMinutes } from './study/exam-focus.mjs';
 import { ChromeSession } from './browser/cdp.mjs';
 import { playKnowledge, inspectKnowledge } from './browser/player.mjs';
@@ -2429,6 +2430,8 @@ async function main() {
       return cmdInfo();
     case 'pan':
       return cmdPan();
+    case 'library':
+      return cmdLibrary({ log, has, arg, num });
     case 'play':
       return cmdPlay();
     case 'check':

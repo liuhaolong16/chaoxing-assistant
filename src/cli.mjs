@@ -11,7 +11,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 import { loadCookies, saveCookies, readCookieFile, homeDir, maskCookieNames } from './auth/cookies.mjs';
-import { buildEvents, renderEvents, eventsToICS, diffInbox } from './remind/events.mjs';
+import { buildEvents, renderEvents, eventsToICS, diffInbox, fmt } from './remind/events.mjs';
 import { extractFile } from './dig/extract.mjs';
 import { loginInteractive } from './auth/login.mjs';
 import { listCourses, matchCourse } from './api/courses.mjs';
@@ -466,6 +466,44 @@ async function cmdRemind() {
   }
 
   const { events, undated, stats } = buildEvents({ occurrences, exams, notices, now, days });
+
+  // ---- --tick：一次性、幂等。给计划任务 / 常驻调用，不自己建任何东西 ----
+  if (has('tick')) {
+    const { pickDue, loadState, saveState } = await import('./remind/tick.mjs');
+    const windowMin = num('window', 30);
+    const stateFile = path.join(homeDir(), 'remind-state.json');
+    const state = loadState(stateFile);
+    const { due, skipped } = pickDue(events, { now, windowMin, pushed: state.pushed });
+    if (!due.length) {
+      log(`本次没有要提醒的（窗口 ${windowMin} 分钟，已推过 ${skipped} 条）。`);
+      return 0;
+    }
+    const cfg = (await import('./notify/config.mjs')).resolveConfig();
+    const lines = due.map(
+      (e) =>
+        `${fmt(e.start)} [${e.kind === 'class' ? '上课' : e.kind === 'work' ? '作业' : e.kind === 'exam' ? '考试' : '消息'}] ${e.title}` +
+        `${e.location ? ` · ${e.location}` : ''}`,
+    );
+    const text = `接下来 ${windowMin} 分钟有 ${due.length} 件事：\n\n${lines.join('\n')}`;
+    const r = await notify(cfg, text);
+    if (!r.ok) {
+      log(`✖ 推送失败：${r.reason}（本次不记账，下次还会再试）`);
+      return 1;
+    }
+    for (const e of due) state.pushed[e.id] = new Date(now).toISOString();
+    saveState(stateFile, state);
+    log(`✓ 推送 ${due.length} 条 → ${cfg.channel}${r.path ? ` (${r.path})` : ''}；跳过 ${skipped} 条已推过的`);
+    for (const l of lines) log(`  ${l}`);
+    return 0;
+  }
+
+  // ---- --schedule：只打印怎么装，不装 ----
+  if (arg('schedule')) {
+    const { schedulerRecipes } = await import('./remind/tick.mjs');
+    log(schedulerRecipes({ kind: arg('schedule'), self: process.argv[1] }));
+    return 0;
+  }
+
 
   if (has('json')) {
     log(JSON.stringify({ ok: true, days, stats, events, undated, problems }, null, 2));

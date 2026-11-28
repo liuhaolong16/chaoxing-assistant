@@ -514,6 +514,9 @@
           "ics（导出目录）",
           "sync（把消息落进本地台账）",
           "alarm（覆盖提前分钟数）",
+          "tick（**一次性到点推送**：幂等、按 id 记账、不建任何计划任务）",
+          "window（tick 的窗口分钟数，默认 30）",
+          "schedule（windows|macos|linux：**只打印**安装命令，不执行）",
           "no-schedule / no-exams / no-notices（只合成其中几路）",
           "json"
         ],

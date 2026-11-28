@@ -1997,6 +1997,52 @@ async function quizByKid({ courseId, classId, personId, kid, session }) {
   return { ok: true, num: loc.num, jobid: loc.jobid, questions: out, shotDir };
 }
 
+/**
+ * 交答案。mode="save" 只点「暂时保存」（不评分，可撤回）；mode="submit" 真提交（不可逆）。
+ */
+async function quizByKidSubmit({ courseId, classId, personId, kid, answers, mode, session }) {
+  const loc = await locateWorkFrame({ courseId, classId, personId, kid, session });
+  if (!loc.ok) return loc;
+
+  const results = [];
+  let bad = 0;
+  for (const [no, letters] of Object.entries(answers)) {
+    const arr = Array.isArray(letters) ? letters : String(letters).split('');
+    const r = await session.evaluate(buildChooseJsWork(Number(no), arr));
+    let pr = null;
+    try { pr = JSON.parse(r); } catch { /* skip */ }
+    if (pr && pr.ok) {
+      results.push({ no: Number(no), want: arr.join(''), got: (pr.checked || []).join(''), ok: true });
+    } else {
+      bad += 1;
+      results.push({ no: Number(no), want: arr.join(''), got: pr ? (pr.checked || []).join('') : '', ok: false });
+    }
+  }
+
+  const readback = JSON.parse(await session.evaluate(WORK_READ_ANSWERS_JS));
+
+  if (bad > 0) {
+    return { ok: false, reason: bad + ' 题点选失败，已停止（不进入保存/提交）', results, readback };
+  }
+
+  const pat = mode === 'save' ? '保存' : '提交';
+  const btn = JSON.parse(await session.evaluate(buildWorkButtonJs(pat)));
+  if (!btn.ok) {
+    return { ok: false, reason: '没找到按钮：' + JSON.stringify(btn.seen), results, readback };
+  }
+
+  await session.evaluate(buildWorkButtonJs(pat));
+  await new Promise((s) => setTimeout(s, 2500));
+
+  let confirmClicked = null;
+  if (mode === 'submit') {
+    const cf = await session.evaluate("JSON.stringify((() => { const f = document.querySelector('iframe[jobid]'); const d = f && f.contentWindow ? f.contentWindow.document : null; if (!d) return { ok: false }; const bs = d.querySelectorAll('button, a, input[type=button]'); for (const b of bs) { const tx = (b.textContent || b.value || '').trim(); if (/^(确定|确认|是)$/.test(tx)) { b.click(); return { ok: true, clicked: tx }; } } return { ok: false }; })())");
+    try { confirmClicked = JSON.parse(cf); } catch { confirmClicked = null; }
+  }
+
+  return { ok: true, mode, button: btn.clicked, confirm: confirmClicked, results, readback };
+}
+
 async function cmdQuiz() {
   // ===== 模式 A：--kid（走 cards 里的作业 iframe）=====
   const kidNum = num('kid', 0);
@@ -2014,6 +2060,50 @@ async function cmdQuiz() {
     log(`课程: ${course?.name ?? courseId}  kid=${kidNum}`);
     const session = await ChromeSession.launch({ headless: !has('headed'), cookies: loadCookies() });
     try {
+      const submitRaw = arg('submit');
+      const saveOnly = has('save-only');
+      if (submitRaw || saveOnly) {
+        let answers = {};
+        if (submitRaw) {
+          try { answers = JSON.parse(submitRaw); } catch (e) { fail('--submit 不是合法 JSON：' + e.message); }
+        }
+        const mode = saveOnly ? 'save' : 'submit';
+        const entries = Object.entries(answers);
+        if (!entries.length && !saveOnly) fail('--submit 传了空对象');
+
+        if (mode === 'submit' && !has('yes')) {
+          log('');
+          log('将要提交（未提交，因为没带 --yes）：');
+          for (const [no, l] of entries) log('  第 ' + no + ' 题 → ' + l);
+          log('');
+          log('确认无误后加 --yes 重新执行。**提交不可逆。**');
+          log('想先存草稿不评分：用 --save-only 代替 --submit（不需要 --yes，可撤回）');
+          return 0;
+        }
+
+        log('模式: ' + (mode === 'save' ? '暂时保存（不评分，可撤回）' : '提交（不可逆）'));
+        const r = await quizByKidSubmit({ courseId, classId, personId, kid: kidNum, answers, mode, session });
+        if (!r.ok) {
+          log('✗ ' + r.reason);
+          if (r.results) for (const x of r.results) log('    第 ' + x.no + ' 题 想要 ' + x.want + ' 实际 ' + x.got + (x.ok ? ' ✓' : ' ✗'));
+          return 1;
+        }
+        log('');
+        log('点选 ' + r.results.filter((x) => x.ok).length + '/' + r.results.length + ' 题成功');
+        for (const x of r.results) log('  第 ' + x.no + ' 题 想要 ' + x.want + ' 实际 ' + x.got);
+        log('');
+        log('按钮: ' + r.button);
+        if (r.confirm) log('确认框: ' + JSON.stringify(r.confirm));
+        log('');
+        log('★ 点选后的真实读回（以平台 input:checked 为准）：');
+        for (const a of r.readback.slice(0, 8)) log('  第 ' + a.no + ' 题 qid=' + a.qid + ' 已选=' + JSON.stringify(a.selected));
+        log('');
+        log('⚠ 已点「' + (mode === 'save' ? '暂时保存' : '提交') + '」，但平台是否真收下要看作业状态：');
+        log('  cxa notices --work  → 看这条作业状态变了没');
+        log('  **不要只看「点了按钮」就以为成功了。**');
+        return 0;
+      }
+
       const r = await quizByKid({ courseId, classId, personId, kid: kidNum, session });
       if (!r.ok) {
         log('✗ ' + r.reason);

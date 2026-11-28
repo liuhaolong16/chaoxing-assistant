@@ -475,11 +475,11 @@
     {
       "id": "library",
       "cli": "cxa library",
-      "mcp": null,
+      "mcp": "cx_library",
       "kind": "read",
       "since": "0.10.0",
       "stability": "beta",
-      "summary": "**学校图书馆检索**（自进化：第一次搜一次，之后纯查表不联网）。六个子命令：`discover`（输出搜索计划，不搜索）/ `rediscover`（带上次记录重新发现）/ `set` / `show` / `zones`（校验区间重叠·空洞）/ `where`（中图分类号 → 借阅区）/ `search`（打 OPAC，不可达时明说需要校园网）。**核心是分层**：CLC 分类法国标内建 → `library.json` 每校一份 → `guide` 教你怎么抽。换学校只换 JSON，代码一行不改。",
+      "summary": "**学校图书馆检索**（自进化：第一次搜一次，之后纯查表不联网）。六个 CLI 子命令 + MCP `cx_library`（7 个 action）。**核心是分层**：CLC 分类法国标内建 → `library.json` 每校一份 → `guide` 教你怎么抽。换学校只换 JSON，代码一行不改。",
       "inputs": {
         "required": [],
         "optional": [

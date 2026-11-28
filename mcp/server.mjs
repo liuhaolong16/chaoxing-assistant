@@ -506,6 +506,158 @@ const tools = {
       return { results, summary: summarize(results) };
     },
   },
+
+  cx_library: {
+    description:
+      '查「一本书在图书馆哪个借阅区」—— 中图分类号(CLC) → 楼层/方位/区域名。' +
+      '**纯查表、零网络**：读本机 library.json，不联网，永不因网络失败。' +
+      '**自进化**：第一次用 `action=plan` 拿到搜索计划（它会告诉你搜什么、认哪几种页面、抽完怎么验），' +
+      '搜完写成 library.json 通过 `action=save` 落盘；之后每次 `action=where` 都是毫秒级。' +
+      '不用于：查书的内容/摘要（那是全文检索）；查 opac 里有没有这本书（`action=search`，且常需校园网）；' +
+      '学校名不是「校名」而是「学校图书馆的站内搜索词」—— 先确认用户指的是哪所学校。',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        action: {
+          type: 'string',
+          enum: ['where', 'plan', 'save', 'show', 'zones', 'staleness', 'search'],
+          description:
+            'where=分类号→借阅区（最常用）/ plan=输出建库计划 / save=落盘 / show=看配置 / zones=列区+校验 / staleness=判有没有失效 / search=打 OPAC',
+        },
+        clc: { type: 'string', description: 'action=where 用：中图分类号，如 TP242 / I512.44 / X703' },
+        school: { type: 'string', description: 'action=plan 用：学校名' },
+        layout: {
+          type: 'object',
+          description:
+            'action=save 用：{school, libUrl, opac, layoutSource, layoutFetchedAt, zones:[{floor,side,name,ranges,exclude?}]}',
+        },
+        title: { type: 'string', description: 'action=search 用：书名' },
+        missedClasses: {
+          type: 'array',
+          items: { type: 'string' },
+          description: 'action=staleness 用：最近没命中的分类号（≥3 个会判「可能要重抽」）',
+        },
+      },
+      required: ['action'],
+      additionalProperties: false,
+    },
+    async run(args) {
+      const libMod = await import('../src/library/school.mjs');
+      const whereMod = await import('../src/library/where.mjs');
+      const clcMod = await import('../src/library/clc.mjs');
+      const discMod = await import('../src/library/discover.mjs');
+
+      const action = args.action;
+
+      if (action === 'where') {
+        const lib = libMod.readLibrary();
+        if (!lib) {
+          return {
+            ok: false,
+            reason: '还没有 library.json。先用 action=plan 拿建库计划。',
+            where: libMod.libraryPath(),
+          };
+        }
+        if (!args.clc) return { ok: false, reason: 'action=where 需要 clc 参数，如 TP242' };
+        const r = whereMod.whereByClc(args.clc, lib);
+        const chain = clcMod.resolveClc(args.clc);
+        const out = {
+          ok: r.matched,
+          clc: args.clc,
+          meaning: chain ? chain.chain.map((x) => `${x.code}=${x.name}`) : null,
+          matched: r.matched,
+        };
+        if (r.matched) {
+          out.zone = {
+            floor: r.zone.floor,
+            side: r.zone.side || '',
+            name: r.zone.name || '',
+            note: r.zone.note || null,
+          };
+          out.basis = r.by;
+          out.source = lib.layoutSource || null;
+          out.fetchedAt = lib.layoutFetchedAt || null;
+        } else {
+          out.reason = r.reason;
+        }
+        return out;
+      }
+
+      if (action === 'plan') {
+        if (!args.school) return { ok: false, reason: 'action=plan 需要 school 参数（学校名）' };
+        const prev = libMod.readLibrary();
+        return { ok: true, plan: discMod.discover(args.school, prev) };
+      }
+
+      if (action === 'save') {
+        if (!args.layout) return { ok: false, reason: 'action=save 需要 layout 对象' };
+        const r = libMod.writeLibrary(args.layout, { force: false });
+        return r.ok
+          ? { ok: true, path: r.path, zones: (args.layout.zones || []).length }
+          : { ok: false, reason: r.reason, validation: r.validation };
+      }
+
+      if (action === 'show') {
+        const lib = libMod.readLibrary();
+        return lib
+          ? { ok: true, path: libMod.libraryPath(), library: lib }
+          : { ok: false, reason: '还没有 library.json', where: libMod.libraryPath() };
+      }
+
+      if (action === 'zones') {
+        const lib = libMod.readLibrary();
+        if (!lib) return { ok: false, reason: '还没有 library.json' };
+        const zones = whereMod.listZones(lib);
+        const v = whereMod.validateZones(lib);
+        return { ok: v.ok, school: lib.school, zones, validation: v };
+      }
+
+      if (action === 'staleness') {
+        const lib = libMod.readLibrary();
+        return { ok: true, ...discMod.staleness(lib, { missedClasses: args.missedClasses }) };
+      }
+
+      if (action === 'search') {
+        const lib = libMod.readLibrary();
+        if (!lib || !lib.opac) return { ok: false, reason: '还没有配置 opac 地址' };
+        if (!args.title) return { ok: false, reason: 'action=search 需要 title 参数' };
+        const u = new URL(lib.opac);
+        u.searchParams.set('q', args.title);
+        u.searchParams.set('searchType', 'standard');
+        try {
+          const ctrl = new AbortController();
+          const timer = setTimeout(() => ctrl.abort(), 12000);
+          const res = await fetch(u, {
+            signal: ctrl.signal,
+            headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)' },
+          });
+          clearTimeout(timer);
+          const text = await res.text();
+          return {
+            ok: true,
+            status: res.status,
+            bytes: text.length,
+            url: u.toString(),
+            // **不解析** —— OPAC 结构各校不同，硬解析会静默出错
+            htmlHead: text.slice(0, 800),
+            note:
+              '只报了「打通」，没解析。不同学校 OPAC 的查询参数名不同，' +
+              '若返回是首页或空结果，请手动在浏览器里搜一次。',
+          };
+        } catch (e) {
+          return {
+            ok: false,
+            reason: `打不通：${e.message}`,
+            likely:
+              '**最可能的原因：OPAC 在校内网。** 请连校园网/学校 VPN/CARSI 后重试；' +
+              '若确认在校内网还打不通，那就是地址变了 —— 跑 action=plan 重新发现。',
+          };
+        }
+      }
+
+      return { ok: false, reason: `未知 action：${action}` };
+    },
+  },
 };
 
 /* ----------------------------- MCP 协议 ----------------------------- */

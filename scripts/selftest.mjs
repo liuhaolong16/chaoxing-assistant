@@ -97,9 +97,22 @@ record('USAGE 有命令', declared.length > 0, `${declared.length} 个：${decla
 
 // 每个命令用一个不可能成功的调用探一下：能进到命令自己的逻辑（而不是落到 default 分支打印 USAGE）
 // 就能证明路由接上了。用 --help 这类不存在的参数不会触发网络。
-const KNOWN_HANDLERS = new Set(['auth', 'courses', 'chapters', 'exams', 'schedule', 'plan', 'brief', 'notify', 'notices', 'exam', 'info', 'pan', 'materials', 'play', 'check', 'audit', 'heal', 'feedback', 'quiz', 'mcp']);
+// 命令名的单一真源是 manifest.json —— 不要在脚本里手抄第二份（手抄的那份已经漂过一次：
+// 0.10.0 加了 library，这里的白名单没跟上，于是「有处理器」和「USAGE 里有没有」都不查它）。
+const manifestForCmds = JSON.parse(fs.readFileSync(path.join(ROOT, 'manifest.json'), 'utf8'));
+const capIds = manifestForCmds.capabilities.map((c) => c.id).sort();
+const KNOWN_HANDLERS = new Set(capIds);
 const missingRoute = declared.filter((c) => !KNOWN_HANDLERS.has(c));
 record('命令都有处理器', missingRoute.length === 0, missingRoute.length ? `未接路由：${missingRoute.join(', ')}` : '全部接上');
+
+// USAGE 是 `cxa --help` 的全部内容。manifest 里有、USAGE 里没有 = 用户看不见这个能力，
+// 等于没交付（0.10.0 的 library 就是这样藏了三天的）。
+const invisible = capIds.filter((c) => !declared.includes(c));
+record(
+  'USAGE 覆盖全部命令',
+  invisible.length === 0,
+  invisible.length ? `cxa --help 里看不到：${invisible.join(', ')}` : `${capIds.length} 个命令都在`,
+);
 
 /* ---------------------------------------------------------------- 5. MCP */
 console.log('\n[5/8] MCP 工具');

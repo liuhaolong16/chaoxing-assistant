@@ -99,6 +99,7 @@ const USAGE = `
   「挂后台播 / 刷完课 / 过任务点」    → cxa play（**写类：先告诉用户要播多少、约几分钟**）
   「四六级 / 考研 / 考公的官方入口」   → cxa info
   「云盘里有什么」                    → cxa pan
+  「这本书在几楼 / 图书馆怎么找」     → cxa library where --class <中图法号>（纯查表）
   「播放了但进度没涨 / 报错了」       → cxa check（先跑这个，别猜）
   「文档说的对不对 / 版本号」         → cxa audit
 
@@ -133,6 +134,9 @@ const USAGE = `
   cxa heal [--apply --yes] [--commit]     自愈：按配方自动改代码（默认预演，不碰文件）
       --with-tests                        连文档数字一起修（跑单测 + 自检，约 60 秒）
   cxa feedback ok|bad [理由]              标记这次用得对不对（Skill 健康统计用）
+  cxa library <子命令>                    图书馆检索：CLC 分类法 → 每校一张表 → 落区
+      where --class TP242                 这本书在几楼哪个区（纯查表，永不联网）
+      discover --school <名> / set --file / zones / search --title / rediscover
   cxa quiz --url <入口> --dump            取题（截图 + 题号 + 选项字母，答案交给 AI 答）
   cxa quiz --url <入口> --submit '{...}' --yes   提交答案（不可逆，必须 --yes）
   cxa mcp                                 以 MCP server 方式运行（stdio）
@@ -1217,13 +1221,14 @@ async function cmdMaterials() {
 }
 
 async function cmdChapters() {
-  const courseId = num('cid');
-  const classId = num('clz');
-  if (!courseId || !classId) fail('需要 --cid 与 --clz');
-
-  const { authenticated, courses } = await listCourses();
-  if (!authenticated) fail('会话失效，先跑 `cxstudy auth login`');
-  const personId = num('cpi', resolvePersonId(courses, courseId));
+  // 和 exam / materials 共用同一个解析器：`--course <课程名>` 与 `--cid/--clz` 两种写法都认。
+  // 2026-11-29 修：此前这里只认 --cid/--clz，学生照其它命令的习惯写 --course 会被硬拒
+  // （实测 `cxa chapters --course 大学计算机基础2024` → exit 2「需要 --cid 与 --clz」）。
+  const rc = await resolveCourseArg();
+  if (!rc.ok) fail(rc.reason);
+  const courseId = rc.course.courseId;
+  const classId = rc.course.clazzId;
+  const personId = rc.course.cpi || num('cpi');
   if (!personId) fail('无法确定 personId，请显式传 --cpi');
 
   const session = await ChromeSession.launch({ headless: !has('headed'), cookies: loadCookies() });

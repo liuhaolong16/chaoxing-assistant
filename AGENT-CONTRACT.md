@@ -148,7 +148,7 @@ AI 能直接用的结构化材料；能后台播放视频过任务点；能按�
 | 播放了但进度没涨 | `cxa check` | 四条件链缺哪条（见第五节） |
 | 推送没收到 | `cxa notify test` | 看返回的业务码，不是 HTTP 状态 |
 | MCP 连不上 | `node mcp/server.mjs` | 手工发一个 `initialize` 看有没有回包 |
-| 怀疑项目坏了 | `node scripts/selftest.mjs` | 17 项（含交付层一致性门） |
+| 怀疑项目坏了 | `node scripts/selftest.mjs` | 18 项（含交付层一致性门） |
 | **根本装不上** | 读 `docs/INSTALL-WITHOUT-GH.md` | 三条路：离线包 / 镜像站 / jsDelivr（**只能下单文件，不能 clone**） |
 
 **「装不上」是必须单独处理的一类**，不是「失败了看哪里」的子项：

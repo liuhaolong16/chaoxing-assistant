@@ -1,0 +1,81 @@
+# 实跑覆盖表（21 条命令 × 真账号）
+
+> 这张表的唯一用途：回答「哪些链路**真的在学生账号上跑过**」。
+> 判据来源分三级，表里逐条标注，不混算：
+> **A = 今天在真账号上跑过（本轮实测）** · **B = 历史 usage.jsonl 有成功记录** · **C = 从未实跑**
+
+生成依据：`~/.cxstudy-toolkit/usage.jsonl`（158 条）+ 本轮 live 复跑。
+最近更新：2026-11-29（本轮）。
+
+## 一、本轮实跑结果（A 级，2026-11-29）
+
+| 命令 | 结果 | 证据 |
+|---|---|---|
+| `auth status` | ✓ | 19 个 cookie，`✓ 会话可用` |
+| `courses` | ✓ | 12 行（11 门课，思想道德与法治 两个班） |
+| `brief` | ✓ exit 0 | 12-04 周五 4 节，含教室「博学楼B区b401」 |
+| `info` | ✓ exit 0 | 6 个子项（cet/ncre/kaoyan/gongkao/school…） |
+| `schedule --next` | ✓ | 4 节，教师名与课表一致 |
+| `notices` | ✓ | 作业通知带课程名与时间 |
+| `exams` | ✓ | 「没有未结束的考试」（该账号确无） |
+| `materials --course 大学计算机基础2024` | ✓ | 实验 8-2 海报制作.docx 等 8 件 |
+| `chapters --course 大学计算机基础2024` | ✓（修复后） | 15 个知识点，kid 908958411… |
+| `exam --course 高等数学（下）2024级` | ✓ exit 0 | 输出备考档案模板五段（未写盘，需 `--out`） |
+| `audit` | ✓ | 通过 14，跳过 2（跳过不算通过） |
+| `heal`（预演） | ✓ | 3 个配方，0 处可自动修 |
+| `library where --class TP242` | ✓ | 3 楼东·工业技术借阅Ⅱ区，来源 lib.ustl.edu.cn |
+| `library zones` | ✓ | 见「数据缺口」第 3 条 |
+
+## 二、未在本轮复跑（B 级：历史有成功记录）
+
+`play`（10 次成功，2026-11-28）· `quiz`（10 次成功 / 11 次失败，失败均是「已批改」正确拒绝）·
+`check`（19 次，2 成功）· `library` 其余子命令 · `feedback` · `heal --apply`
+
+## 三、从未实跑（C 级）—— 下一轮必须补
+
+| 命令 | 为什么没跑 | 补跑方式 |
+|---|---|---|
+| `notify` | 会向外部通道真发消息，需用户给一个接收端 | `cxa notify test --channel <name>`，先 `notify config` |
+| `mcp` | 只在自检里握过手（`tools/list` = 11），11 个工具没有逐个真调用 | 起 stdio，逐个 `tools/call` |
+| `play --dry-run` | 只读、安全，本轮未跑 | `cxa play --cid 246352580 --clz 106386732 --dry-run` |
+
+## 四、本轮找到并修掉的三个缺陷
+
+1. **`cxa library` 不在 `cxa --help` 里**（0.10.0 起就藏了）。加了第 18 项判据
+   「USAGE 覆盖全部命令」，先证红（`cxa --help 里看不到：library`）再修绿。
+2. **`command 白名单在 selftest 里手抄了第二份**，`library` 没进白名单 → 「有处理器」这项
+   永远不会查它。改为从 `manifest.json` 派生，单一真源。
+3. **`cxa chapters` 不认 `--course`**，而 `exam` / `materials` 都认。同一类操作三种写法的
+   链路不一致，实测 `chapters --course 大学计算机基础2024` → exit 2。改用同一个
+   `resolveCourseArg()`；修复后 exit 0、15 个知识点。
+   - `play` 仍只认 `--cid/--clz`，这是**有意的**：写类命令要求显式目标，不许按名字猜。
+
+## 五、数据缺口（平台侧真实数据的问题，不是解析失败）
+
+1. **`chapters` 的课程进度显示「(页面未给出，可能该课无任务点)」**——该课确实可能没有
+   任务点，但这一句是**猜测**。要拿一门有任务点的课复核，否则「进度为空」与「解析失败」
+   分不清（三态：无数据 / 值为 0 / 解析失败）。
+2. **备考档案 `exam` 只出模板**，把「要读哪几章」留给模型填。模板本身不构成交付物，
+   下一轮要验证 `--out` 写盘后的文件是否可读、章节识别是否命中。
+3. **`library zones` 自报：L / M / W / Y 四个一级类没有任何区间覆盖**，且 6 处
+   「大区间+细分区间」需要复核 `exclude`（否则「T 类」会看上去也覆盖 TP）。
+   这是数据完整性问题，`where` 对这些类会给出错误落区——目前应是「查不到」而不是「猜」。
+
+## 六、下一轮的扩展候选（来自外部资料，待排序）
+
+参考：[Yatori](https://yatori-dev.github.io/yatori-docs/yatori-go-core/v3/capabilities.html) 的能力位设计
+（CapLogin/CapCookieLogin/CapCourses/CapTree/CapStudy/CapWorks/CapExams/CapSignIn/CapQRCodeLogin），
+以及 [MiXue-ChaoXing](https://github.com/MiXue-Lo/MiXue-ChaoXing)、
+[Razewang/chaoxing-web](https://github.com/Razewang/chaoxing-web)、
+[dsh-chaoxing-assistant](https://github.com/weichen704/dsh-chaoxing-assistant) 的功能面。
+
+| 候选 | 为什么 | 状态 |
+|---|---|---|
+| 签到（位置/二维码/手势） | Yatori 矩阵里 XUEXITONG **签到为「不支持」** → 说明这条不是「没做」，而是**接口形态不同**，必须先探针再决定 | 探针未做 |
+| 讨论区 / 话题回帖 | 同上，Yatori 归到 ErrUnsupported；我们连能力声明都没有 | 探针未做 |
+| 直播 / 回放任务点 | 与视频任务点不同源，`play` 可能记账失败 | 探针未做 |
+| 成绩 / 绩点 | 学生最高频诉求之一，且**纯只读**，风险最低 | 探针未做 |
+| 能力位（capability bits） | 借 Yatori 的三段区分：**能力位 ≠ 当前账号有数据 ≠ 已登录**。我们目前用「返回空数组」表达其中两种 | 设计未做 |
+
+**纪律**：候选进实现前先做**探针**（一次真实请求 + 存 fixture），探针失败就写「平台不支持」，
+不要用空数组假装「没有数据」。

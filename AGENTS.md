@@ -91,7 +91,7 @@ dsh/skills/cxstudy/SKILL.md            DSH 技能（操作手册）
 **两门要一起看**：单看 `progress` 会把「别人自己刷的进度」也算成成功。
 用法：`cxa check --before 0 --after 2 --total 117`。
 
-全量自检 `node scripts/selftest.mjs` 检查 **16 项**：
+全量自检 `node scripts/selftest.mjs` 检查 **18 项**：
 
 | 阶段 | 查什么 |
 |---|---|
@@ -172,7 +172,7 @@ cxa heal --with-tests --apply --yes   连文档数字一起修
 ## 提交前
 
 ```bash
-node scripts/selftest.mjs   # 16 项全绿（含交付层一致性门）
+node scripts/selftest.mjs   # 18 项全绿（含交付层一致性门）
 ```
 
 **改了命令/工具/版本号，`manifest.json` 必须同步**，否则第 8 阶段会红。

@@ -83,6 +83,47 @@ export async function quizByKid({ courseId, classId, personId, kid, session, out
   }
   if (!Array.isArray(qs)) return { ok: false, reason: JSON.stringify(qs).slice(0, 160) };
 
+  // ---- 拒绝「已批改 / 已提交」的作业（2026-11-28 实测踩到）----
+  //
+  // 作业交过之后，平台给的是**批改详情页**：`.TiMu` 还在、题目文字还在，
+  // 但**没有 `input[type=radio]`**（只剩「我的答案：C」「得分：0.0分」）。
+  //
+  // `WORK_LIST_JS` 会照抓不误：题数对、qid 全空、选项全空。
+  // 如果不拦住，用户会以为「取到 9 题」，实际交上去的是空答案。
+  //
+  // 判据：**没有任何一题抓到 qid** → 这不是可作答的页面。
+  if (qs.length === 0) {
+    return { ok: false, reason: '没抓到题目（页面里没有 .TiMu）' };
+  }
+  const withQid = qs.filter((q) => q && q.qid).length;
+  if (withQid === 0) {
+    // 再确认一次：是不是页面里根本没有可点的选项
+    const probe = await session.evaluate(
+      "JSON.stringify((() => { try { const f = document.querySelector('iframe[jobid]'); const d = f && f.contentDocument; if (!d) return { inputs: 0, graded: false }; const inputs = d.querySelectorAll('input[type=radio], input[type=checkbox]').length; const txt = d.body ? d.body.innerText : ''; return { inputs, graded: /我的答案|得分[:：]|正确答案/.test(txt) }; } catch (e) { return { inputs: -1, graded: false }; } })())",
+    );
+    let pr = {};
+    try {
+      pr = JSON.parse(probe);
+    } catch {
+      pr = {};
+    }
+    if (pr.graded || pr.inputs === 0) {
+      return {
+        ok: false,
+        reason:
+          `这个作业看起来**已经交过并批改**了（页面里 ${pr.inputs} 个可点选项，` +
+          `并且出现了「我的答案／得分」字样）。已交的作业不能再作答。` +
+          `换一个未完成的作业试：cxa notices --work，或扫一遍课程里的 workid 任务点。`,
+        graded: true,
+      };
+    }
+    return {
+      ok: false,
+      reason: `抓到了 ${qs.length} 题但**没有一个 qid** —— 页面结构不认识（可能是新题型，或不是作业页）`,
+    };
+  }
+
+
   // 协议目录：.cxstudy-questions/quiz-<kid>/（docs/QUIZ-AI-HELP.md）
   const shotDir = outDir || path.join(process.cwd(), '.cxstudy-questions', 'quiz-' + kid);
   fs.mkdirSync(shotDir, { recursive: true });

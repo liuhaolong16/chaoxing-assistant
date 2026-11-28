@@ -15,7 +15,17 @@ export const SELECTORS = {
   moduleRegex: /modules\/([a-zA-Z0-9_]+)\//,
   /** 任务点图标 */
   jobIcon: '[class*="ans-job-icon"]',
-  jobClear: '[class*="ans-job-icon-clear"]',
+  /**
+   * 任务点「已完成」标记。**平台有两种写法，必须都认**（2026-11-28 实测）：
+   *
+   *   ans-job-icon-clear   —— 视频类任务点（挂在图标上）
+   *   ans-job-finished     —— 文档类任务点（挂在容器 ans-attach-ct 上，
+   *                           且**同时**有一个空的 `ans-job-icon ` 图标）
+   *
+   * 只写前者时，电化学原理（全是文档）的 clear 永远是 0，
+   * 看起来像「一个都没完成」，实际上 7 个都完成了。
+   */
+  jobClear: '[class*="ans-job-icon-clear"], [class*="ans-job-finished"]',
   jobFinish: '[class*="ans-job-icon-finish"]',
   /** 需要点掉的弹窗按钮文案 */
   modalButtonText: /^(确定|继续学习|继续|知道了|是的|好)$/,

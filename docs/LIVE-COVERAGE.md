@@ -34,13 +34,14 @@
 `play`（10 次成功，2026-11-28）· `quiz`（10 次成功 / 11 次失败，失败均是「已批改」正确拒绝）·
 `check`（19 次，2 成功）· `library` 其余子命令 · `feedback` · `heal --apply`
 
-## 三、从未实跑（C 级）—— 下一轮必须补
+## 三、从未实跑（C 级）—— 只剩 1 条
 
 | 命令 | 为什么没跑 | 补跑方式 |
 |---|---|---|
-| `notify` | 会向外部通道真发消息，需用户给一个接收端 | `cxa notify test --channel <name>`，先 `notify config` |
-| `mcp` | 只在自检里握过手（`tools/list` = 11），11 个工具没有逐个真调用 | 起 stdio，逐个 `tools/call` |
-| `play --dry-run` | 只读、安全，本轮未跑 | `cxa play --cid 246352580 --clz 106386732 --dry-run` |
+| `notify` | 会向外部通道真发消息，**需用户给一个接收端** | `cxa notify test --channel <name>`，先 `cxa notify config` |
+
+**2026-11-29 02:0x 补掉的**：`play --dry-run`（exit 0，扫了 15 个知识点）、
+`mcp` 的 11 个工具（见第九节，10 个真调用 + 1 个结构化拒绝）。
 
 ## 四、本轮找到并修掉的三个缺陷
 
@@ -116,3 +117,28 @@
 | 明确不支持 | 4 个 `.zip` 素材包、`.doc/.ppt/.xls`、图片；PDF 依赖本机 `pdftotext` |
 
 **这一步是「出速记手册」的前置条件**：只有文件名和章号拼不出复习手册，必须读得到正文。
+
+## 九、MCP 11 个工具的 tools/call 探针（2026-11-29 02:0x）
+
+之前只有自检握过手（`tools/list == 11`）——那只证明**注册了**，不证明**能跑**。
+真发一次 `tools/call`，结果：
+
+| 工具 | 耗时 | 结果 |
+|---|---|---|
+| `cx_status` | 289ms | ✓ |
+| `cx_courses` | 184ms | ✓ 16.5 KB |
+| `cx_exams` | 282ms | ✓ |
+| `cx_notices` | 251ms | ✓ 4 KB |
+| `cx_schedule` | 284ms | ✓ |
+| `cx_gates` | 308ms | ✓ |
+| `cx_materials` | 516ms | ✓（courseId=246352580） |
+| `cx_library` | **17ms** | ✓ 纯查表，零网络 |
+| `cx_chapters` | 8.4s | ✓（开浏览器） |
+| `cx_play` | 8.4s | ✓ `dryRun:true, limit:1`（**没真播**） |
+| `cx_quiz` | 47s | ✓ 结构化 `{ok:false, reason:"遍历 num=0..12 没找到作业 iframe"}` —— kid 908958411 是 Word 练习不是测验，**拒得对** |
+
+**负控**（证明校验真的在跑）：给 `cx_quiz` 传 `action:"__probe__"` →
+`rpc_error: action 只能是 dump 或 submit`，1.2s。说明入参校验不是摆设。
+
+**工具**：`node scripts/mcp-probe.mjs list` / `call <工具> @args.json`。
+⚠️ 内联 JSON 会被 PowerShell 吃掉引号（`'{"a":1}'` 到 node 变成 `{a:1}`），**一律走 `@文件`**。

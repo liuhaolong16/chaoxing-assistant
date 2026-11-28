@@ -59,7 +59,11 @@ WorkBuddy 的连接器面板在对话输入框的 `+` 里。配 stdio MCP：
 
 配好后能用 11 个工具：`cx_status` / `cx_courses` / `cx_exams` / `cx_materials` /
 `cx_quiz` /
-`cx_schedule` / `cx_chapters` / `cx_notices` / `cx_play` / `cx_http` / `cx_gates`。
+`cx_schedule` / `cx_chapters` / `cx_notices` / `cx_play` / `cx_quiz` / `cx_gates`。
+
+> **`cx_http` 已移除**（0.9.1）。它曾是唯一一个「能发任意请求」的通道 ——
+> 模型拿到后可以绕过封装好的工具直接改平台状态，而用户完全看不见。
+> 真需要兜底时读 `mcp/server.mjs` 的历史版本自己写十几行，比长期挂着这个口子安全。
 
 **③ 电脑端开「允许移动端连接此设备」**
 

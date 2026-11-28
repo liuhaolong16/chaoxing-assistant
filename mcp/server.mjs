@@ -488,47 +488,6 @@ const tools = {
     },
   },
 
-  cx_http: {
-    description:
-      '带登录 cookie 的只读请求（万能兜底）。用于调用未封装的接口。不要用它做写操作。' +
-      '**只在下述情况用：已知要打的接口地址，且上面 9 个工具都没封装它。**' +
-      '不用于：任何已封装的读取（课程/章节/考试/资料/课表/通知/判据门都有专门工具，用它们更稳）；' +
-      '任何 POST/写操作；探测「网站通不通」（那用 cx_status）。',
-    inputSchema: {
-      type: 'object',
-      properties: {
-        url: { type: 'string' },
-        method: { type: 'string', enum: ['GET', 'POST'] },
-        query: { type: 'object' },
-        body: { type: 'string' },
-        headers: { type: 'object' },
-      },
-      required: ['url'],
-      additionalProperties: false,
-    },
-    async run(args) {
-      let url = args.url;
-      if (args.query) {
-        const sp = new URLSearchParams();
-        for (const [k, v] of Object.entries(args.query)) sp.append(k, String(v));
-        const extra = sp.toString();
-        if (extra) url += (url.includes('?') ? '&' : '?') + extra;
-      }
-      const res = await request(url, {
-        method: args.method || 'GET',
-        body: args.body,
-        headers: args.headers,
-      });
-      return {
-        status: res.status,
-        location: res.location,
-        authenticated: res.authenticated,
-        json: res.json,
-        text: res.json ? null : String(res.text || '').slice(0, 4000),
-      };
-    },
-  },
-
   cx_gates: {
     description: '跑判据门（env / auth / target / progress），返回逐条红绿与证据。',
     inputSchema: {

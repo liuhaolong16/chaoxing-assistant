@@ -400,27 +400,6 @@
       }
     },
     {
-      "id": "http",
-      "cli": null,
-      "mcp": "cx_http",
-      "kind": "write",
-      "since": "0.1.0",
-      "stability": "beta",
-      "summary": "带登录态发任意学习通请求（万能兜底）。没有对应 CLI 命令，只能通过 MCP 用。",
-      "inputs": {
-        "required": [
-          "url"
-        ],
-        "optional": [],
-        "onMissing": "报错退出"
-      },
-      "returns": {
-        "ok": "{ok, status, body}",
-        "fail": "网络/鉴权失败时 ok:false",
-        "caveat": "**只读兜底**，不做写操作"
-      }
-    },
-    {
       "id": "heal",
       "cli": "cxa heal",
       "mcp": null,

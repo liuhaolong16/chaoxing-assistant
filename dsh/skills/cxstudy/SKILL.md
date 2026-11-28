@@ -250,11 +250,11 @@ cxa quiz ... --answers .cxstudy-questions/quiz-<kid>/ANSWERS.json --save-only
 
 本项目的入口有四种，按你的环境选：
 
-- **支持 MCP**（Claude Code / Cursor / WorkBuddy / 千问桌面端）→ `node mcp/server.mjs`，11 个工具：
+- **支持 MCP**（Claude Code / Cursor / WorkBuddy / 千问桌面端）→ `node mcp/server.mjs`， 10 个工具：
   `cx_status`（登录态）、`cx_courses`（课程列表）、`cx_chapters`（章节与进度）、
   `cx_exams`（考试）、`cx_notices`（通知与作业）、`cx_materials`（资料区）、
   `cx_schedule`（课表）、`cx_play`（后台播放，**会改进度**）、`cx_quiz`（作业取题/交答案）、
-  `cx_gates`（判据门）、`cx_http`（带登录态发任意请求，**高风险**）
+  `cx_gates`（判据门）
 - **有 shell** → `cxa <子命令> --json`（20 个命令，`--json` 出机器可读）
 - **只能读写文件** → `.captcha-tmp/`、`.cxstudy-questions/` 里的 JSON
 - **只能读文档** → `llms.txt`（一份自包含的完整说明）

@@ -27,7 +27,7 @@ src/
   paths.mjs   配置目录解析（CXA_HOME，默认 ~/.cxstudy-toolkit）
   cli.mjs     CLI 入口（bin: cxa / cxstudy）
   index.mjs   对外导出
-mcp/server.mjs  MCP server（stdio，newline-delimited JSON-RPC， 11 个工具）
+mcp/server.mjs  MCP server（stdio，newline-delimited JSON-RPC，10 个工具）
 scripts/        独立脚本：selftest / scan-secrets / snapshot-* / 播放器 / 探测
 test/           单测 + fixtures（真实响应裁剪，不是手写理想 HTML）
 docs/           架构、接口、实测发现、AI 接入
@@ -99,7 +99,7 @@ dsh/skills/cxstudy/SKILL.md            DSH 技能（操作手册）
 | 2 | 单测（**空输出算失败**，不能"没 FAIL 就算过"） |
 | 3 | 密钥扫描 |
 | 4 | USAGE 里的命令都能路由到处理器 |
-| 5 | MCP 工具数 == 11（真跑一次 `tools/list`） |
+| 5 | MCP 工具数 == 10（真跑一次 `tools/list`） |
 | 6 | 关键文档都在且非空 |
 | 7 | 配置目录可解析 |
 | 8 | **交付层一致性门（8 条）** |
@@ -112,7 +112,7 @@ dsh/skills/cxstudy/SKILL.md            DSH 技能（操作手册）
 4. `manifest.pkgVersion` **==** `package.json` 的 `version`
 5. **交付面审计**（调 `src/audit/rules.mjs` 的 `auditAll`）：文档数字 vs 实际、
    清单一致性、版本一致性、过时结论
-6. **MCP 层反向约束**（0.9.0 加）：`cx_play` / `cx_http` / `cx_materials` 的 description
+6. **MCP 层反向约束**（0.9.0 加）：`cx_play` / `cx_materials` 的 description
    必须写「什么时候别用」—— **A 档宿主只看得到这个，看不到 SKILL.md**
 7. **Skill 层反例**（0.9.0 加）：`SKILL.md` 的 **frontmatter** 必须含「不用于」
    （router 只看 frontmatter，正文里的反例对它无效）

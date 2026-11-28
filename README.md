@@ -19,13 +19,13 @@
 | 看作业 | 通知里的作业入口，每条都带可直接打开的链接 | `cxa notices --work` |
 | 看老师通知 | 未读、按课程分 | `cxa notices` |
 | 刷课过任务点 | 后台静默连播视频 | `cxa play` |
-| 让 AI 帮你干 | 11 个 MCP 工具，或把简报粘给手机 AI | `cxa mcp` / `cxa brief` |
+| 让 AI 帮你干 | 10 个 MCP 工具，或把简报粘给手机 AI | `cxa mcp` / `cxa brief` |
 | 推到手机 | 企业微信 / 飞书 / 钉钉 / Server酱 / PushPlus | `cxa notify brief` |
 | 查升学资讯 | 四六级 / 计算机等级 / 考研 / 考公 的官方入口与一般规律 | `cxa info cet` |
 | 加自己学校的源 | 给模板 + 提示词，让**你的 AI** 去拆解并复刻 | `cxa info sources` |
 | 看云盘 | 根目录列表（需浏览器，约 8 秒） | `cxa pan` |
 
-**20 个命令，11 个 MCP 工具，361 条单测，16 项自检。**
+**20 个命令，10 个 MCP 工具，361 条单测，16 项自检。**
 
 > **拉不下 GitHub？**（没有加速工具 / 公司网络 / 只想要个 zip）
 > 看 [`docs/INSTALL-WITHOUT-GH.md`](docs/INSTALL-WITHOUT-GH.md) —— 三条路：离线包 / 镜像站 / jsDelivr 单文件。
@@ -211,7 +211,7 @@ cxa notify brief       # 每天推简报
 | `cx_materials` | 资料区（列 / 搜 / 下载） |
 | `cx_chapters` | 章节与任务点进度 |
 | `cx_play` | 后台播放 |
-| `cx_http` | 带登录态的只读请求（兜底） |
+| ~~`cx_http`~~ | **已移除**（0.9.1）。它曾是唯一一个「能发任意请求」的通道 —— 模型拿到后可以绕过封装好的工具直接改平台状态，而用户看不见。<br>真需要兜底时读源码自己写十几行，比长期挂着这个口子安全 |
 | `cx_gates` | 判据门 |
 
 建议顺序：`cx_status` → `cx_schedule` → `cx_exams` → `cx_notices` → `cx_materials`。
@@ -392,7 +392,7 @@ src/
   study/      备考档案（聚合 + 章节识别 + 证据分级）
   paths.mjs   配置目录解析（CXA_HOME）
   cli.mjs     CLI 入口（20 个子命令）
-mcp/server.mjs  MCP server（stdio，11 个工具）
+mcp/server.mjs  MCP server（stdio， 10 个工具）
 scripts/        独立脚本（自检 / 夹具生成 / 播放器 / 探测）
 test/           单测 + fixtures（真实响应裁剪，不是手写理想 HTML）
 docs/           文档

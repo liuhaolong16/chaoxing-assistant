@@ -118,7 +118,7 @@ for (const line of mcpOut) {
 }
 // 加 MCP 工具时必须改这里（2026-11-28 从 10 加到 11，加的 cx_quiz）
 // 不改成动态长度：期望值写死才能抓到「工具被误删」—— 动态取的话少一个也看不出来。
-const EXPECTED_TOOLS = 11;
+const EXPECTED_TOOLS = 10;
 record(
   'MCP 工具',
   toolNames.length === EXPECTED_TOOLS,
@@ -259,7 +259,6 @@ const manifestCli = [
   const mcpSrcBoundary = fs.readFileSync(path.join(ROOT, 'mcp/server.mjs'), 'utf8');
   const mustHaveBoundary = [
     ['cx_play', '写类：会真实播放并写学习记录'],
-    ['cx_http', '万能兜底：最易被滥用'],
     ['cx_materials', '下载会写磁盘'],
   ];
   const bad = [];

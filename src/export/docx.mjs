@@ -203,6 +203,27 @@ export function renderDigestDocx(d, { author = '学习通小助手' } = {}) {
     para(run('要注意：它是「骨架」，不是「手册」——讲原理、串知识、押题，需要你自己或你的 AI 助手来做。', { color: 'C00000' }), { ind: 420 }),
   );
 
+  // 信源优先级（用户 2026-11-29 定的主线：老师资料为主，网上为辅）
+  body.push(para(run('信源优先级（为什么先做这一份）', { b: true, sz: 28 }), { before: 160, after: 60 }));
+  body.push(
+    table(
+      [
+        ['优先级', '来源', '为什么'],
+        ['① 最高', '老师课件 / 复习课', '考什么由老师决定；课件里出现过的题，就是他自己练过的'],
+        ['② 高', '老师布置的作业、课堂练习', '同上，且批改过，标准答案更可信'],
+        ['③ 中', '本校往年卷（能拿到的话）', '同一出题人，风格与范围最接近'],
+        ['④ 低', '外校 / 网上题库', '别校别年，只能补漏；常有错题、旧版本、答案错位'],
+      ],
+      [1200, 3200, 4600],
+    ),
+  );
+  body.push(
+    para(
+      run('所以：先保证①一题不漏，再用④补漏。网上能找到的题再多，也不能反过来说明老师考什么。'),
+      { ind: 420 },
+    ),
+  );
+
   // 一、概况
   body.push(para(run('一、总体概况', { b: true, sz: 28 }), { before: 200, after: 80 }));
   body.push(
@@ -242,7 +263,7 @@ export function renderDigestDocx(d, { author = '学习通小助手' } = {}) {
   }
 
   // 三、原题
-  body.push(para(run('三、原题汇编（带课件给的答案）', { b: true, sz: 28 }), { before: 200, after: 60 }));
+  body.push(para(run('三、老师课件原题（主线）', { b: true, sz: 28 }), { before: 200, after: 60 }));
   let sectionNo = 1;
   for (const type of TYPE_ORDER) {
     const qs = d.questions.filter((q) => q.type === type);

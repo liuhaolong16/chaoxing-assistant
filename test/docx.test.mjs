@@ -55,7 +55,7 @@ test('renderDigestDocx：产出的是合法 ZIP，含三份 OOXML', () => {
   }
 });
 
-test('document.xml：标题、题目、答案、缺口都在，且表格有两张', () => {
+test('document.xml：标题、题目、答案、缺口都在，且表格有三张', () => {
   const xml = readZip(renderDigestDocx(sampleDigest())).files.get('word/document.xml').toString('utf8');
   assert.match(xml, /测试课/);
   assert.match(xml, /3 道题/);
@@ -63,7 +63,8 @@ test('document.xml：标题、题目、答案、缺口都在，且表格有两�
   assert.match(xml, /答案：/);
   assert.match(xml, /1000/);
   assert.match(xml, /这份材料的缺口/);
-  assert.equal((xml.match(/<w:tbl>/g) || []).length, 2, '概况表 + 密度表');
+  // 三张表：信源优先级 / 概况 / 密度（2026-11-29 加优先级表后由两张变三张）
+  assert.equal((xml.match(/<w:tbl>/g) || []).length, 3);
   assert.match(xml, /<w:sectPr>/, '要有页面设置，否则打印版式会乱');
 });
 
@@ -79,4 +80,12 @@ test('答案数量与题目数一致（不能少题，也不能重复写）', ()
   const d = sampleDigest();
   const xml = readZip(renderDigestDocx(d)).files.get('word/document.xml').toString('utf8');
   assert.equal((xml.match(/答案：/g) || []).length, d.questions.length);
+});
+
+test('版面要写明「老师资料是主线」，否则学生不知道先做哪份', () => {
+  const xml = readZip(renderDigestDocx(sampleDigest())).files.get('word/document.xml').toString('utf8');
+  assert.match(xml, /信源优先级/);
+  assert.match(xml, /老师课件原题（主线）/);
+  assert.match(xml, /外校 \/ 网上题库/);
+  assert.ok(!xml.includes('三、原题汇编'), '旧的「原题汇编」标题说明优先级没体现出来');
 });

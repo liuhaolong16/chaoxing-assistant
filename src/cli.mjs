@@ -472,6 +472,36 @@ async function cmdDigest() {
       `（选择 ${d.stats.choice} / 判断 ${d.stats.tf} / 计算 ${d.stats.calc} / 问答 ${d.stats.qa}）`,
   );
   for (const g of d.gaps) log(`  ⚠ ${g.file}：${g.why}`);
+
+  // ---- --extra：外部题库（网上抓的）先跟老师题库去重，再谈"补充" ----
+  const extraPath = arg('extra');
+  if (extraPath) {
+    if (!fs.existsSync(extraPath)) {
+      log(`✖ --extra 的文件不存在：${extraPath}`);
+      return 2;
+    }
+    const { parseInlineQuestions, mergeExtra } = await import('./study/digest.mjs');
+    const extraQs = parseInlineQuestions(fs.readFileSync(extraPath, 'utf8'));
+    if (!extraQs.length) {
+      log(`✖ ${extraPath} 里没解析出题（要「题号．题干（答案）」这种行式格式）`);
+      return 2;
+    }
+    // 只拿"老师给过的题"当对照池：外部题 vs 老师题，而不是外部题互相比
+    const m = mergeExtra(extraQs, d.questions);
+    log('');
+    log(`外部题库 ${path.basename(extraPath)}：解析 ${m.stats.extra} 道（有答案 ${extraQs.length} 道）`);
+    log(
+      `与老师 ${d.stats.questions} 题比对（阈值 ${m.stats.threshold}）：` +
+        `重复 ${m.stats.dup} 道 / 新增 ${m.stats.fresh} 道` +
+        `｜最高相似度 ${m.stats.maxScore}${m.stats.dup === 0 ? '（说明这批题确实不重复，不是判据没跑）' : ''}`,
+    );
+    for (const x of m.dup.slice(0, 8)) {
+      log(`  重 min ${x.score}｜${x.stem.slice(0, 28)}… ↔ 老师：${String(x.matchedTo).slice(0, 24)}…`);
+    }
+    if (m.dup.length > 8) log(`  ……另有 ${m.dup.length - 8} 道重复`);
+    log('提示：重复的不用再练；新增的只在①做完之后才看。');
+  }
+
   if (out) {
     fs.mkdirSync(path.dirname(out), { recursive: true });
     fs.writeFileSync(out, md, 'utf8');

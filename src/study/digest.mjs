@@ -270,6 +270,99 @@ export function buildDigest({ files = [], course = '' } = {}) {
 
 const TYPE_LABEL = { choice: '选择', tf: '判断', calc: '计算', qa: '问答' };
 
+// ---------------------------------------------------------------- 外部题库：解析 + 去重
+//
+// 用途：网上抓到的题只能当「补充」。补充之前必须回答一个问题——
+// **这道题老师已经给过了吗？** 重复的题补进来只会浪费复习时间，
+// 而且会让人误以为"覆盖更广"。所以去重要可判定，不能靠眼看。
+
+/** 归一化题干：去题号、去括号（含里面的答案）、去空白与标点、统一小写 */
+export function normalizeStem(s) {
+  return String(s || '')
+    .replace(/[（(][^）)]*[)）]/g, '')
+    .replace(/^\s*\d{1,3}\s*[.．、]\s*/, '')
+    .replace(/[\s\p{P}\p{S}]/gu, '')
+    .toLowerCase();
+}
+
+/** 字符二元组集合（中文按两字一组，避免分词依赖） */
+function bigrams(s) {
+  const out = new Set();
+  for (let i = 0; i < s.length - 1; i++) out.add(s.slice(i, i + 2));
+  return out;
+}
+
+/** Dice 系数：2|A∩B| / (|A|+|B|)。纯确定性，同输入同输出。 */
+export function dice(a, b) {
+  if (!a || !b) return 0;
+  if (a === b) return 1;
+  const A = bigrams(a);
+  const B = bigrams(b);
+  if (!A.size || !B.size) return 0;
+  let hit = 0;
+  for (const g of A) if (B.has(g)) hit++;
+  return (2 * hit) / (A.size + B.size);
+}
+
+/**
+ * 解析「题号．题干（答案）」这种行式题库（CSDN 那类）。
+ * 只取题干与答案——去重不需要选项，别把解析做复杂。
+ */
+export function parseInlineQuestions(text) {
+  const out = [];
+  const lines = String(text || '').split(/\r?\n/);
+  for (const line of lines) {
+    const m = line.match(/^\s*(\d{1,3})\s*[.．、]\s*(\S.*)$/);
+    if (!m) continue;
+    const body = m[2];
+    // 答案：题干里第一个括号内的内容（A-E 或 正确/错误）
+    const am = body.match(/[（(]\s*([A-Ea-e]|正确|错误)\s*[）)]/);
+    if (!am) continue;
+    const stem = body.replace(/[（(][^）)]*[)）]/, '').trim();
+    if (stem.length < 6) continue;
+    out.push({ no: Number(m[1]), stem, answer: am[1].toUpperCase() });
+  }
+  return out;
+}
+
+/**
+ * 外部题 vs 老师题：哪些是重复、哪些是真新增。
+ * @param {Array<{stem:string,answer:string}>} extra
+ * @param {Array<{stem:string}>} teacher
+ * @param {{threshold?:number}} opt 相似度阈值，默认 0.8（同一题换个标点仍算重；换问法就算新）
+ */
+export function mergeExtra(extra, teacher, { threshold = 0.8 } = {}) {
+  const pool = (teacher || []).map((q) => ({ stem: q.stem, norm: normalizeStem(q.stem) })).filter((x) => x.norm);
+  const fresh = [];
+  const dup = [];
+  let maxScore = 0;
+  for (const q of extra || []) {
+    const norm = normalizeStem(q.stem);
+    let best = { score: 0, to: null };
+    for (const t of pool) {
+      const score = dice(norm, t.norm);
+      if (score > best.score) best = { score, to: t.stem };
+      if (score >= threshold) break;
+    }
+    if (best.score > maxScore) maxScore = best.score;
+    if (best.score >= threshold) dup.push({ ...q, matchedTo: best.to, score: Number(best.score.toFixed(3)) });
+    else fresh.push(q);
+  }
+  return {
+    fresh,
+    dup,
+    stats: {
+      extra: (extra || []).length,
+      fresh: fresh.length,
+      dup: dup.length,
+      threshold,
+      // 「0 重复」可能是真的不重，也可能是判据坏了——把最高相似度也报出来，便于分辨
+      maxScore: Number(maxScore.toFixed(3)),
+    },
+  };
+}
+
+
 /** 渲染成人读的 markdown 骨架。 */
 export function renderDigest(d, { topChapters = 5, maxQuestions = 200 } = {}) {
   const out = [];

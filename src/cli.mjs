@@ -38,6 +38,7 @@ import {
   WORK_READ_ANSWERS_JS,
   buildWorkButtonJs,
 } from './api/quiz.mjs';
+import { locateWorkFrame, quizByKid, quizByKidSubmit } from './api/quiz-flow.mjs';
 import { aggregateVideoMinutes } from './study/exam-focus.mjs';
 import { ChromeSession } from './browser/cdp.mjs';
 import { playKnowledge, inspectKnowledge } from './browser/player.mjs';
@@ -1942,156 +1943,6 @@ async function cmdFeedback() {
  * 作业任务点在 cards 页面里是 iframe（jobid 形如 work-<guid>），
  * 它的 _src 才是真接口。直接 goto _src 会 403 —— 必须在页面里把 _src 赋给 src。
  */
-async function locateWorkFrame({ courseId, classId, personId, kid, session }) {
-  for (let n = 0; n <= 12; n++) {
-    const url = 'https://mooc1.chaoxing.com/mooc-ans/knowledge/cards?clazzid=' + classId +
-      '&courseid=' + courseId + '&knowledgeid=' + kid + '&num=' + n + '&ut=s&cpi=' + personId + '&mooc2=0';
-    await session.goto(url, 3500);
-    const probe = await session.evaluate("JSON.stringify((() => { const f = document.querySelector('iframe[jobid]'); if (!f) return { found: false }; return { found: true, jobid: f.getAttribute('jobid') || '' }; })())");
-    let pr;
-    try { pr = JSON.parse(probe); } catch { continue; }
-    if (pr.found && /^work-/.test(pr.jobid)) {
-      await session.evaluate("(() => { const f = document.querySelector('iframe[jobid]'); if (f) { const s = f.getAttribute('_src'); if (s) f.setAttribute('src', s); } return true; })()");
-      for (let i = 0; i < 20; i++) {
-        await new Promise((r) => setTimeout(r, 1000));
-        const cnt = await session.evaluate("(() => { try { const f = document.querySelector('iframe[jobid]'); if (!f || !f.contentDocument) return 0; return f.contentDocument.querySelectorAll('.TiMu').length; } catch (e) { return -1; } })()");
-        if (Number(cnt) > 0) return { ok: true, num: n, jobid: pr.jobid };
-      }
-      return { ok: false, reason: '触发懒加载后 iframe 里一直没出现题目' };
-    }
-  }
-  return { ok: false, reason: '遍历 num=0..12 没找到作业 iframe' };
-}
-
-/** 取题：抓 qid / 选项字母 / 题型，并逐题截图 */
-async function quizByKid({ courseId, classId, personId, kid, session }) {
-  const loc = await locateWorkFrame({ courseId, classId, personId, kid, session });
-  if (!loc.ok) return loc;
-  log('找到作业 iframe：num=' + loc.num + '  jobid=' + loc.jobid);
-
-  const raw = await session.evaluate(WORK_LIST_JS);
-  let qs;
-  try { qs = JSON.parse(raw); } catch {
-    return { ok: false, reason: '抓题返回非 JSON: ' + String(raw).slice(0, 120) };
-  }
-  if (!Array.isArray(qs)) return { ok: false, reason: JSON.stringify(qs).slice(0, 160) };
-
-  // 用 docs/QUIZ-AI-HELP.md 约定的协议目录，这样 workbuddy/quiz-helper.template.mjs
-  // 能直接发现它、读它、写 ANSWERS.json —— 不用再让人手工拼 JSON。
-  const shotDir = path.join(process.cwd(), '.cxstudy-questions', 'quiz-' + kid);
-  fs.mkdirSync(shotDir, { recursive: true });
-
-  const rects = await session.evaluate("JSON.stringify((() => { const f = document.querySelector('iframe[jobid]'); if (!f) return null; const fr = f.getBoundingClientRect(); const d = f.contentDocument; const out = []; d.querySelectorAll('.TiMu').forEach((tm) => { const r = tm.getBoundingClientRect(); out.push({ iframeTop: fr.top, innerTop: r.top, left: fr.left + r.left, w: r.width, h: Math.min(r.height, 1600) }); }); return out; })())");
-  let rectList = [];
-  try { rectList = JSON.parse(rects) || []; } catch { rectList = []; }
-
-  const out = [];
-  for (const q of qs) {
-    let shotPath = null;
-    const r = rectList[q.no - 1];
-    if (r && r.w > 10 && r.h > 10) {
-      try {
-        const s0 = Number(await session.evaluate('window.scrollY || 0'));
-        const absY = r.iframeTop + r.innerTop + s0;
-        await session.evaluate('window.scrollTo(0, ' + Math.max(0, Math.round(absY - 80)) + ')');
-        await new Promise((s) => setTimeout(s, 220));
-        const s1 = Number(await session.evaluate('window.scrollY || 0'));
-        const clipY = Math.max(0, absY - s1);
-        const b64 = await session.screenshot({ clip: { x: r.left, y: clipY, width: r.w, height: r.h } });
-        shotPath = path.join(shotDir, 'q' + q.no + '.png');
-        fs.writeFileSync(shotPath, Buffer.from(b64, 'base64'));
-      } catch (e) {
-        log('  第 ' + q.no + ' 题截图失败：' + e.message);
-      }
-    }
-    out.push({ no: q.no, qid: q.qid, qtype: q.qtype, letters: q.letters, screenshot: shotPath });
-  }
-
-  // ---- 写出协议里的 HELP.json（docs/QUIZ-AI-HELP.md）----
-  //
-  // 这是「打通代答链路」的关键一步：把求助写成**任何客户端都能读**的文件，
-  // 而不是只打印到 stdout。
-  //
-  // 约定（与 workbuddy/quiz-helper.template.mjs 一致）：
-  //   .cxstudy-questions/quiz-<kid>/
-  //   ├── q1.png …       每题一张（比旧协议的 page.png 更好：不会缺题）
-  //   ├── HELP.json      求助（本函数写，AI 读）
-  //   └── ANSWERS.json   答案（AI 写，--submit --answers 读）
-  const help = {
-    type: 'quiz',
-    courseId: String(courseId),
-    classId: String(classId),
-    kid: String(kid),
-    jobid: loc.jobid,
-    shotDir,
-    questions: out.map((q) => ({
-      no: q.no,
-      qid: q.qid,
-      qtype: q.qtype,
-      options: q.letters,
-      screenshot: q.screenshot,
-    })),
-    answersSchema: {
-      by: 'your-client-name',
-      answers: [{ no: 1, letters: ['B'] }],
-    },
-    note:
-      '题目文字经平台私有字体混淆，只能看截图。' +
-      '每题一张 png（不是整页截图），不会缺题。' +
-      '把答案写进同目录的 ANSWERS.json，然后跑 cxa quiz --submit --answers <该文件> --yes',
-  };
-  const helpPath = path.join(shotDir, 'HELP.json');
-  fs.writeFileSync(helpPath, JSON.stringify(help, null, 2) + '\n', 'utf8');
-
-  return { ok: true, num: loc.num, jobid: loc.jobid, questions: out, shotDir, helpPath };
-}
-
-/**
- * 交答案。mode="save" 只点「暂时保存」（不评分，可撤回）；mode="submit" 真提交（不可逆）。
- */
-async function quizByKidSubmit({ courseId, classId, personId, kid, answers, mode, session }) {
-  const loc = await locateWorkFrame({ courseId, classId, personId, kid, session });
-  if (!loc.ok) return loc;
-
-  const results = [];
-  let bad = 0;
-  for (const [no, letters] of Object.entries(answers)) {
-    const arr = Array.isArray(letters) ? letters : String(letters).split('');
-    const r = await session.evaluate(buildChooseJsWork(Number(no), arr));
-    let pr = null;
-    try { pr = JSON.parse(r); } catch { /* skip */ }
-    if (pr && pr.ok) {
-      results.push({ no: Number(no), want: arr.join(''), got: (pr.checked || []).join(''), ok: true });
-    } else {
-      bad += 1;
-      results.push({ no: Number(no), want: arr.join(''), got: pr ? (pr.checked || []).join('') : '', ok: false });
-    }
-  }
-
-  const readback = JSON.parse(await session.evaluate(WORK_READ_ANSWERS_JS));
-
-  if (bad > 0) {
-    return { ok: false, reason: bad + ' 题点选失败，已停止（不进入保存/提交）', results, readback };
-  }
-
-  const pat = mode === 'save' ? '保存' : '提交';
-  const btn = JSON.parse(await session.evaluate(buildWorkButtonJs(pat)));
-  if (!btn.ok) {
-    return { ok: false, reason: '没找到按钮：' + JSON.stringify(btn.seen), results, readback };
-  }
-
-  await session.evaluate(buildWorkButtonJs(pat));
-  await new Promise((s) => setTimeout(s, 2500));
-
-  let confirmClicked = null;
-  if (mode === 'submit') {
-    const cf = await session.evaluate("JSON.stringify((() => { const f = document.querySelector('iframe[jobid]'); const d = f && f.contentWindow ? f.contentWindow.document : null; if (!d) return { ok: false }; const bs = d.querySelectorAll('button, a, input[type=button]'); for (const b of bs) { const tx = (b.textContent || b.value || '').trim(); if (/^(确定|确认|是)$/.test(tx)) { b.click(); return { ok: true, clicked: tx }; } } return { ok: false }; })())");
-    try { confirmClicked = JSON.parse(cf); } catch { confirmClicked = null; }
-  }
-
-  return { ok: true, mode, button: btn.clicked, confirm: confirmClicked, results, readback };
-}
-
 async function cmdQuiz() {
   // ===== 模式 A：--kid（走 cards 里的作业 iframe）=====
   const kidNum = num('kid', 0);
@@ -2204,6 +2055,49 @@ async function cmdQuiz() {
         log('✗ ' + r.reason);
         return 1;
       }
+      // ---- --md：输出带 ![]() 的 markdown，让能读图的宿主一次看到全部题面 ----
+      //
+      // 为什么需要：纯 JSON 里只有截图**路径**，宿主得自己再读 N 次文件。
+      // markdown 内嵌图之后，读图能力强的客户端一次调用就能看到全部 20 题。
+      // 不能读图的客户端无视图片、仍能用下面的 JSON 与 HELP.json。
+      if (has('md')) {
+        const md = [];
+        md.push(`# 作业题目 · kid=${kidNum}`);
+        md.push('');
+        md.push(`共 ${r.questions.length} 题，截图目录 \`${r.shotDir}\``);
+        md.push('');
+        md.push('把答案写成：`' + path.join(r.shotDir, 'ANSWERS.json') + '`');
+        md.push('');
+        md.push('```json');
+        // 每题一行，不然 20 题会把 markdown 撑爆（第一版试过，100 行全是空壳）
+        md.push('{');
+        md.push('  "by": "your-client",');
+        md.push('  "answers": [');
+        md.push(r.questions.map((q) => `    { "no": ${q.no}, "letters": ["?"] }`).join(',\n'));
+        md.push('  ]');
+        md.push('}');
+        md.push('```');
+        md.push('');
+        for (const q of r.questions) {
+          const tag = q.qtype ? '多选' : '单选';
+          md.push(`## 第 ${q.no} 题（${tag}，选项 ${q.letters.join('/')}，qid=${q.qid}）`);
+          md.push('');
+          if (q.screenshot) {
+            // 用正斜杠的相对路径，markdown 渲染更稳（Windows 反斜杠在部分渲染器里会断）
+            const rel = path.relative(process.cwd(), q.screenshot).split(path.sep).join('/');
+            md.push(`![第 ${q.no} 题](${rel})`);
+          } else {
+            md.push('_（这一题截图失败，需自己打开页面看）_');
+          }
+          md.push('');
+        }
+        log(md.join('\n'));
+        log('');
+        log('下一步：把上面的答案 JSON 写进 ' + path.join(r.shotDir, 'ANSWERS.json') + '，然后');
+        log(`  cxa quiz --cid ${courseId} --clz ${classId} --kid ${kidNum} --answers <那个文件> --save-only`);
+        return 0;
+      }
+
       log('');
       log(`共 ${r.questions.length} 题（num=${r.num}）`);
       log('');
@@ -2215,7 +2109,7 @@ async function cmdQuiz() {
       log('json:');
       log(JSON.stringify({ ok: true, num: r.num, jobid: r.jobid, shotDir: r.shotDir, questions: r.questions }, null, 2));
       log('');
-      log('下一步：把截图交给 AI 答题。');
+      log('下一步：把截图交给 AI 答题（加 --md 可一次看到全部题面）。');
       return 0;
     } finally {
       await session.close();

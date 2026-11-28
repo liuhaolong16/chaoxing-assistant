@@ -468,7 +468,7 @@
     {
       "id": "quiz",
       "cli": "cxa quiz",
-      "mcp": null,
+      "mcp": "cx_quiz",
       "kind": "write",
       "since": "0.10.0",
       "stability": "beta",

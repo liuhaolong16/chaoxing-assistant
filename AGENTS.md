@@ -27,7 +27,7 @@ src/
   paths.mjs   配置目录解析（CXA_HOME，默认 ~/.cxstudy-toolkit）
   cli.mjs     CLI 入口（bin: cxa / cxstudy）
   index.mjs   对外导出
-mcp/server.mjs  MCP server（stdio，newline-delimited JSON-RPC，10 个工具）
+mcp/server.mjs  MCP server（stdio，newline-delimited JSON-RPC， 11 个工具）
 scripts/        独立脚本：selftest / scan-secrets / snapshot-* / 播放器 / 探测
 test/           单测 + fixtures（真实响应裁剪，不是手写理想 HTML）
 docs/           架构、接口、实测发现、AI 接入
@@ -94,7 +94,7 @@ dsh/skills/cxstudy/SKILL.md            DSH 技能（操作手册）
 | 2 | 单测（**空输出算失败**，不能"没 FAIL 就算过"） |
 | 3 | 密钥扫描 |
 | 4 | USAGE 里的命令都能路由到处理器 |
-| 5 | MCP 工具数 == 10（真跑一次 `tools/list`） |
+| 5 | MCP 工具数 == 11（真跑一次 `tools/list`） |
 | 6 | 关键文档都在且非空 |
 | 7 | 配置目录可解析 |
 | 8 | **交付层一致性门（8 条）** |

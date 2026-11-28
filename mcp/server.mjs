@@ -20,6 +20,7 @@ import { listExams, pendingExams } from '../src/api/exams.mjs';
 import { listMaterials, findMaterials, downloadMaterial } from '../src/api/materials.mjs';
 import { fetchSchedule, expandOccurrences, toICS, formatWeek } from '../src/api/schedule.mjs';
 import { fetchNoticesPage, fetchAllNotices, pickWorkItems } from '../src/api/notices.mjs';
+import { quizByKid, quizByKidSubmit } from '../src/api/quiz-flow.mjs';
 import { ChromeSession } from '../src/browser/cdp.mjs';
 import { playKnowledge, inspectKnowledge } from '../src/browser/player.mjs';
 import { runGates, summarize } from '../src/gates/index.mjs';
@@ -399,6 +400,88 @@ const tools = {
           failed,
           note: '播放完成不代表平台会记入进度；请自行在 App 里核对。',
         };
+      } finally {
+        await session.close();
+      }
+    },
+  },
+
+  cx_quiz: {
+    description:
+      '作业/测验取题与交答案。题目文字被平台私有字体混淆，**取到的是每题一张截图**，不是题干文本。' +
+      'action=dump 会把题抓下来、截图、并写 `HELP.json` 到 .cxstudy-questions/quiz-<kid>/；' +
+      '你的 AI 读图后把答案写进同目录的 `ANSWERS.json`，再用 action=submit 交回去。' +
+      '`mode=save` 只点「暂时保存」（不评分、可撤回）；`mode=submit` 才真提交（不可逆）。' +
+      '**写类工具：mode=submit 会真实提交作业，执行前必须先向用户确认答案内容。**' +
+      '不用于：想看题目文字（没有，只有图）；想自动答题（本工具不内置 LLM，实测这类图题正确率 60-70%，成绩敏感的课别全自动）。',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        action: { type: 'string', enum: ['dump', 'submit'], description: 'dump 取题 / submit 交答案' },
+        courseId: { type: 'number' },
+        classId: { type: 'number' },
+        personId: { type: 'number', description: '可选，不给则从课程列表查' },
+        kid: { type: 'number', description: '知识点 id（章节里的 knowledgeId）' },
+        answers: {
+          type: 'object',
+          description: '仅 submit：{ "1": "B", "2": "AC" } 题号→字母串',
+          additionalProperties: { type: 'string' },
+        },
+        mode: { type: 'string', enum: ['save', 'submit'], description: '默认 save' },
+        headed: { type: 'boolean', description: '显示浏览器窗口（调试用）' },
+      },
+      required: ['action', 'courseId', 'classId', 'kid'],
+    },
+    async run(args) {
+      const kid = Number(args.kid);
+      if (!Number.isFinite(kid) || kid <= 0) throw new Error('kid 必填且必须是正整数');
+
+      // personId：显式给了就用，否则从课程列表查
+      let personId = Number(args.personId);
+      if (!Number.isFinite(personId) || personId <= 0) {
+        const { courses } = await listCourses();
+        const c = courses.find((x) => String(x.courseId) === String(args.courseId));
+        personId = Number(c && c.personId);
+      }
+      if (!Number.isFinite(personId) || personId <= 0) {
+        throw new Error('无法确定 personId：请在参数里显式给 personId');
+      }
+
+      const session = await ChromeSession.launch({ headless: !args.headed, cookies: loadCookies() });
+      try {
+        if (args.action === 'dump') {
+          const r = await quizByKid({
+            courseId: Number(args.courseId),
+            classId: Number(args.classId),
+            personId,
+            kid,
+            session,
+          });
+          return r; // {ok, num, jobid, questions[], shotDir, helpPath, warnings?}
+        }
+
+        if (args.action === 'submit') {
+          const answers = args.answers && typeof args.answers === 'object' ? args.answers : {};
+          const entries = Object.entries(answers);
+          const mode = args.mode === 'submit' ? 'submit' : 'save';
+          if (!entries.length) throw new Error('submit 需要 answers，形如 { "1": "B" }');
+          if (mode === 'submit' && !args.confirmSubmit) {
+            throw new Error(
+              '真提交必须显式传 confirmSubmit: true。想先验链路请用 mode="save"（只暂存，不评分、可撤回）。',
+            );
+          }
+          return await quizByKidSubmit({
+            courseId: Number(args.courseId),
+            classId: Number(args.classId),
+            personId,
+            kid,
+            answers,
+            mode,
+            session,
+          });
+        }
+
+        throw new Error('action 只能是 dump 或 submit');
       } finally {
         await session.close();
       }

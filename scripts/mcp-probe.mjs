@@ -109,7 +109,9 @@ if (res.error) {
   const isErr = res.result?.isError === true;
   const text = (res.result?.content || []).map((c) => c.text || '').join('\n');
   console.log(`${isErr ? '✗' : '✓'} ${name}  ${ms}ms  bytes=${text.length}  isError=${!!isErr}`);
-  console.log(text.slice(0, 800));
+  // 默认截到 800 字符（人读够用）；契约探针要解析完整 JSON，传 --full
+  const limit = process.argv.includes('--full') ? 200000 : 800;
+  console.log(text.slice(0, limit));
 }
 child.kill();
 process.exit(0);

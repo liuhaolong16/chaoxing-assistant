@@ -48,7 +48,8 @@
     "setup": "node scripts/setup.mjs",
     "live:matrix": "node scripts/probe-commands.mjs",
     "live:matrix:write": "node scripts/probe-commands.mjs --write",
-    "json:contract": "node scripts/probe-json-contract.mjs"
+    "json:contract": "node scripts/probe-json-contract.mjs",
+    "mcp:contract": "node scripts/probe-mcp-contract.mjs"
   },
   "keywords": [
     "chaoxing",

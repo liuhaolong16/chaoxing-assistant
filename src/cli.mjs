@@ -56,6 +56,7 @@ import { fetchCourseStats } from './api/stats.mjs';
 import { fetchSignin } from './api/signin.mjs';
 import { fetchWorkList } from './api/work.mjs';
 import { fetchExamList } from './api/examlist.mjs';
+import { fetchScoreSummary } from './api/score.mjs';
 import { runGates, summarize } from './gates/index.mjs';
 import { auditAll, renderAuditReport, AUDIT_DOC_FILES } from './audit/rules.mjs';
 import {
@@ -147,6 +148,7 @@ const USAGE = `
   cxa today [--cid --clz] [--json]      今日聚合：今天课表 + 最近考试 + 待办/作业 +（可选）签到状态
   cxa work --cid <id> --clz <id>          作业列表（只读）：状态/分数/开始截止时间
   cxa examlist --cid <id> --clz <id>      课程考试列表（只读）：状态/时间/分数
+  cxa score --cid <id> --clz <id>         成绩汇总（只读）：作业分 + 考试分（均值/最值；不编绩点）
   cxa doctor [--cid --clz]                能力自检：登录/课程/章节/统计/签到各跑一次真实请求
   cxa check [--cid --clz]                 跑判据门
   cxa audit [--json] [--fix] [--with-tests]   交付面审计：文档数字/清单/过时结论 vs 实现
@@ -2888,7 +2890,16 @@ async function cmdToday() {
     if (n.ok) {
       out.work = pickWorkItems(n.notices)
         .slice(0, 8)
-        .map((w) => ({ kind: w.kind, course: w.courseName, title: w.title, url: w.url || '' }));
+        .map((w) => {
+          const m = String(w.url || '').match(/courseId=(\d+)/);
+          return {
+            kind: w.kind,
+            course: w.courseName || null,
+            courseId: m ? Number(m[1]) : null,
+            title: w.title,
+            url: w.url || '',
+          };
+        });
     }
   } catch (e) {
     out.warnings.push('通知读取异常：' + e.message);
@@ -2937,7 +2948,7 @@ async function cmdToday() {
   }
   if (out.work.length) {
     log('待办 / 作业：');
-    for (const w of out.work) log(`  [${w.course}] ${w.title}`);
+    for (const w of out.work) log(`  [${w.course || '课程' + (w.courseId || '?')}] ${w.title}`);
     log('');
   }
   if (out.signin) {
@@ -3014,6 +3025,45 @@ async function cmdExamList() {
       log(`      ${e.startAt} 至 ${e.endAt}`);
     }
     log('（只读列表，不代考）');
+    return 0;
+  } finally {
+    await session.close();
+  }
+}
+
+/** 成绩汇总（只读）：作业分 + 考试分（均值/最值）；不编加权/绩点。 */
+async function cmdScore() {
+  const rc = await resolveCourseArg();
+  if (!rc.ok) fail(rc.reason);
+  const courseId = rc.course.courseId;
+  const classId = rc.course.clazzId;
+  const personId = rc.course.cpi || num('cpi');
+
+  const session = await ChromeSession.launch({ headless: !has('headed'), cookies: loadCookies() });
+  try {
+    const r = await fetchScoreSummary(session, { courseId, classId, personId });
+    if (!r.ok) {
+      log('✖ ' + r.reason);
+      return 1;
+    }
+    if (has('json')) {
+      log(JSON.stringify(r));
+      return 0;
+    }
+    const fmt = (v) => (v == null ? '-' : String(Math.round(v * 10) / 10));
+    log(`课程: ${rc.course.name || courseId}`);
+    log(
+      `作业 ${r.work.total} 条（有分 ${r.work.scored}）：平均 ${fmt(r.work.avg)} · 最高 ${fmt(r.work.max)} · 最低 ${fmt(r.work.min)}`,
+    );
+    if (r.work.todo || r.work.pending || r.work.expired) {
+      log(`  待做 ${r.work.todo} · 待批 ${r.work.pending} · 过期 ${r.work.expired}`);
+    }
+    log(
+      `考试 ${r.exam.total} 条（有分 ${r.exam.scored}）：平均 ${fmt(r.exam.avg)} · 最高 ${fmt(r.exam.max)} · 最低 ${fmt(r.exam.min)}`,
+    );
+    log('（只含已发布到学生会话的分数；加权/绩点不在此页，不编）');
+    if (r.workError) log('⚠ 作业页：' + r.workError);
+    if (r.examError) log('⚠ 考试页：' + r.examError);
     return 0;
   } finally {
     await session.close();
@@ -3252,6 +3302,8 @@ async function main() {
       return cmdWork();
     case 'examlist':
       return cmdExamList();
+    case 'score':
+      return cmdScore();
     case 'doctor':
       return cmdDoctor();
     case 'check':

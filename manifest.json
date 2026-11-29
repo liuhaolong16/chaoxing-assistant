@@ -177,6 +177,24 @@
       }
     },
     {
+      "id": "score",
+      "cli": "cxa score",
+      "mcp": null,
+      "kind": "read",
+      "since": "0.13.0",
+      "stability": "beta",
+      "summary": "成绩汇总（只读）：作业分 + 考试分（条数/有分数/均值/最高/最低 + 待做/待批/过期）。只含已发布到学生会话的分数，不编加权/绩点。",
+      "inputs": {
+        "required": ["--cid", "--clz"],
+        "optional": ["--cpi", "--json"],
+        "onMissing": "报错退出"
+      },
+      "returns": {
+        "ok": "{ok, work:{total,scored,scores,avg,max,min,todo,pending,expired}, exam:{...}}",
+        "caveat": "加权/绩点不在页面里，不编；单侧失败只降级该侧。"
+      }
+    },
+    {
       "id": "exams",
       "cli": "cxa exams",
       "mcp": "cx_exams",

@@ -149,6 +149,7 @@ const USAGE = `
   cxa work --cid <id> --clz <id> [--ics <目录>]  作业列表（只读）：状态/分数/截止；--ics 导出手机日历提醒
   cxa work --all [--limit N]             跨课汇总待处理作业（默认 5 门，优先有作业通知的课）
   cxa examlist --cid <id> --clz <id> [--ics <目录>]  课程考试列表（只读）：状态/时间/分数；--ics 导出手机日历
+  cxa examlist --all [--limit N]          跨课汇总待处理考试（默认 5 门，优先有考试通知的课）
   cxa score --cid <id> --clz <id>         成绩汇总（只读）：作业分 + 考试分（均值/最值；不编绩点）
   cxa doctor [--cid --clz]                能力自检：登录/课程/章节/统计/签到各跑一次真实请求
   cxa check [--cid --clz]                 跑判据门
@@ -3075,6 +3076,62 @@ async function cmdWork() {
 
 /** 课程考试列表（只读）：状态/时间/分数。不代考。 */
 async function cmdExamList() {
+  // --all：跨课汇总考试（优先挑「通知里带考试」的课，省得遍历 54 门）
+  if (has('all')) {
+    const limit = Math.max(1, Number(arg('limit') || 5));
+    const { courses } = await listCourses({ cookies: loadCookies() });
+    let targets = courses;
+    try {
+      const { notices } = await fetchAllNotices(request, { maxPages: 2 });
+      const ids = [
+        ...new Set(
+          pickWorkItems(notices || [])
+            .filter((w) => w.kind === 'exam')
+            .map((w) => w.courseId)
+            .filter(Boolean),
+        ),
+      ];
+      const byId = new Map(courses.map((c) => [String(c.courseId), c]));
+      const picked = ids.map((id) => byId.get(String(id))).filter(Boolean);
+      if (picked.length) targets = picked;
+    } catch {
+      /* 通知失败就退回全部课程 */
+    }
+    targets = targets.slice(0, limit);
+    log(`遍历 ${targets.length} 门课（每门约 10-30 秒）…`);
+    const session = await ChromeSession.launch({ headless: true, cookies: loadCookies() });
+    const summary = [];
+    try {
+      for (const c of targets) {
+        const r = await fetchExamList(session, {
+          courseId: c.courseId,
+          classId: c.classId,
+          personId: c.personId,
+        });
+        summary.push(
+          r.ok
+            ? { course: c.name, courseId: c.courseId, exams: r.exams }
+            : { course: c.name, courseId: c.courseId, error: r.reason },
+        );
+      }
+    } finally {
+      await session.close();
+    }
+    if (has('json')) {
+      log(JSON.stringify({ ok: true, courses: summary }));
+      return 0;
+    }
+    for (const s of summary) {
+      if (s.error) {
+        log(`\n【${s.course}】读取失败：${s.error}`);
+        continue;
+      }
+      const pending = s.exams.filter((e) => e.status !== '已完成' && e.status !== '已过期');
+      log(`\n【${s.course}】考试 ${s.exams.length} 条，待处理 ${pending.length} 条`);
+      for (const e of pending) log(`  [${e.status}] ${e.title} · ${e.startAt} 至 ${e.endAt}`);
+    }
+    return 0;
+  }
   const rc = await resolveCourseArg();
   if (!rc.ok) fail(rc.reason);
   const courseId = rc.course.courseId;

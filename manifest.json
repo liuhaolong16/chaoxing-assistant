@@ -179,7 +179,7 @@
     {
       "id": "score",
       "cli": "cxa score",
-      "mcp": null,
+      "mcp": "cx_score",
       "kind": "read",
       "since": "0.13.0",
       "stability": "beta",

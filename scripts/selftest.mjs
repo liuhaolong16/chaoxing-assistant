@@ -129,9 +129,9 @@ for (const line of mcpOut) {
     /* 非 JSON 行（比如 ready 提示）跳过 */
   }
 }
-// 加 MCP 工具时必须改这里（2026-11-29 从 14 加到 17，加的 cx_today / cx_work / cx_examlist）
+// 加 MCP 工具时必须改这里（2026-11-29 从 17 加到 18，加的 cx_score）
 // 不改成动态长度：期望值写死才能抓到「工具被误删」—— 动态取的话少一个也看不出来。
-const EXPECTED_TOOLS = 17;
+const EXPECTED_TOOLS = 18;
 record(
   'MCP 工具',
   toolNames.length === EXPECTED_TOOLS,

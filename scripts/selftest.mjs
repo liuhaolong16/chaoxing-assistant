@@ -79,13 +79,22 @@ const t = run(process.execPath, ['--test', ...testFiles.map((f) => `test/${f}`)]
 const out = (t.stdout || '') + (t.stderr || '');
 const passMatch = out.match(/# pass (\d+)/);
 const failMatch = out.match(/# fail (\d+)/);
+const testsMatch = out.match(/# tests (\d+)/);
+const skipMatch = out.match(/# skipped (\d+)/);
 const passN = passMatch ? Number(passMatch[1]) : 0;
 const failN = failMatch ? Number(failMatch[1]) : -1;
+const skipN = skipMatch ? Number(skipMatch[1]) : 0;
+// 文档里的「N 条单测」指的是**测试条数**，不是「通过数」。
+// 登录态 / 本机样本这类集成检查在 CI 上会显形为 skip（跳过不算通过），
+// 但条数不变——所以审计比的是 testsN，不是 passN。
+const testsN = testsMatch ? Number(testsMatch[1]) : passN;
 // 空输出 = 失败（不能"没 FAIL 就算过"）
 record(
   '单测',
   t.status === 0 && failN === 0 && passN > 0,
-  failN < 0 ? '**拿不到结果（空输出或崩溃）**' : `${passN} 通过 / ${failN} 失败`,
+  failN < 0
+    ? '**拿不到结果（空输出或崩溃）**'
+    : `${passN} 通过 / ${failN} 失败${skipN ? ` / ${skipN} 跳过（跳过的不算通过）` : ''}`,
 );
 
 /* ---------------------------------------------------------------- 3. 密钥 */
@@ -449,7 +458,7 @@ const manifestCli = [
     actual: {
       cliCommands: cliCases.length,
       mcpTools: mcpToolNames.length,
-      unitTests: passN, // 第 2 阶段真跑出来的
+      unitTests: testsN, // 第 2 阶段真跑出来的**条数**（skip 不影响条数）
       selftestItems: results.length + 1, // +1 是正在记的这一条
     },
   });

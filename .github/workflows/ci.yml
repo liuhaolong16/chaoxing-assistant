@@ -7,6 +7,10 @@ on:
 jobs:
   verify:
     runs-on: ubuntu-latest
+    # runner 默认 UTC，而这批测试断言的是**北京时间语义**（如「8:00 → UTC 0 点」、
+    # 平台自带的 wholeDay 换算）。不钉 TZ 会在 CI 上出现「本机绿、CI 红」的假红。
+    env:
+      TZ: Asia/Shanghai
     steps:
       - uses: actions/checkout@v4
 

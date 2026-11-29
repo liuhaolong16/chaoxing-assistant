@@ -65,16 +65,27 @@ test('mergeExtra：同题不同标点算重复，不同题算新增', () => {
   assert.equal(m.dup[0].score, 1);
 });
 
-test('负控：阈值调到 0.4，真补充题库必须出现重复——否则说明匹配逻辑是死的', () => {
-  const extraText = fs.readFileSync('E:\\DeepSeek\\cxstudy-digest\\补充题库-CSDN.md', 'utf8');
-  const extra = parseInlineQuestions(extraText);
-  assert.equal(extra.length, 40, '真补充题库应解析出 40 道');
-  const strict = mergeExtra(extra, TEACHER);
-  const loose = mergeExtra(extra, TEACHER, { threshold: 0.4 });
-  assert.equal(strict.stats.dup, 0, '0.8 阈值下这批题确实不重复');
-  assert.ok(loose.stats.dup > 0, '阈值一降就必须能匹配上，否则判重是死的');
-  assert.ok(loose.stats.maxScore >= 0.4);
-});
+// 这份是**本机真实样本**（CSDN 补充题库，40 道），不进仓库；CI 上没有。
+// 它是「负控」：证明判重逻辑不是死的。样本缺失时**显形为 skip**，不假装通过。
+const REAL_EXTRA_PATH = 'E:\\DeepSeek\\cxstudy-digest\\补充题库-CSDN.md';
+const REAL_EXTRA_SKIP = fs.existsSync(REAL_EXTRA_PATH)
+  ? false
+  : `需要本机样本 ${REAL_EXTRA_PATH}（CI 上没有这个文件；这条是本机集成负控）`;
+
+test(
+  '负控：阈值调到 0.4，真补充题库必须出现重复——否则说明匹配逻辑是死的',
+  { skip: REAL_EXTRA_SKIP },
+  () => {
+    const extraText = fs.readFileSync(REAL_EXTRA_PATH, 'utf8');
+    const extra = parseInlineQuestions(extraText);
+    assert.equal(extra.length, 40, '真补充题库应解析出 40 道');
+    const strict = mergeExtra(extra, TEACHER);
+    const loose = mergeExtra(extra, TEACHER, { threshold: 0.4 });
+    assert.equal(strict.stats.dup, 0, '0.8 阈值下这批题确实不重复');
+    assert.ok(loose.stats.dup > 0, '阈值一降就必须能匹配上，否则判重是死的');
+    assert.ok(loose.stats.maxScore >= 0.4);
+  },
+);
 
 test('mergeExtra：0 重复时必须报出最高相似度，便于分辨「真不重」与「判据坏了」', () => {
   const extra = [{ stem: '以太网拓扑结构是总线型', answer: 'B' }];

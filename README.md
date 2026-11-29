@@ -59,7 +59,7 @@ node src/cli.mjs play --cid <id> --clz <id> --rate 2  # 有头真实浏览器、
 | 考试时间进手机日历 | 每场开始前 1h 提醒（单课或跨课） | `cxa examlist --ics <目录>` |
 | 自检 | 登录/课程/章节/统计/签到 各跑一次真实请求 | `cxa doctor` |
 
-**33 个命令，20 个 MCP 工具，541 条单测，18 项自检。**
+**33 个命令，20 个 MCP 工具，547 条单测，18 项自检。**
 
 > **拉不下 GitHub？**（没有加速工具 / 公司网络 / 只想要个 zip）
 > 看 [`docs/INSTALL-WITHOUT-GH.md`](docs/INSTALL-WITHOUT-GH.md) —— 三条路：离线包 / 镜像站 / jsDelivr 单文件。

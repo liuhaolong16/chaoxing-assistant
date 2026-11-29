@@ -11,6 +11,7 @@
  * 边界：只读列表，不代考、不提交答卷。
  */
 import { ENDPOINTS } from './client.mjs';
+import { icsEsc, icsLocal, simpleHash, icsStamp, icsHeader } from './ics.mjs';
 
 /** 纯函数：考试页正文 → 条目数组。 */
 export function parseExamList(text) {
@@ -77,4 +78,49 @@ export async function fetchExamList(session, { courseId, classId, personId, wait
     };
   }
   return { ok: true, exams, title: data.title };
+}
+
+/**
+ * 把考试时间写进 ICS（考试开始前提醒）。
+ * @param {Array} exams  parseExamList 的结果
+ * @param {{name?:string, alarmHours?:number}} [opts] alarmHours 默认 1；传 0 不加提醒
+ * @returns {string}
+ */
+export function examToICS(exams, opts = {}) {
+  const alarmHours = opts.alarmHours == null ? 1 : Number(opts.alarmHours);
+  const lines = icsHeader({
+    name: opts.name || '考试',
+    prodId: 'exam schedule',
+    stamp: icsStamp(),
+  });
+
+  for (const e of exams || []) {
+    const start = icsLocal(e.startAt);
+    if (!start) continue; // 没有开始时间的不进日历（不编时刻）
+    const end = icsLocal(e.endAt);
+    lines.push(
+      'BEGIN:VEVENT',
+      `UID:${icsEsc(`cx-exam-${simpleHash(e.title)}-${start}`)}@chaoxing-assistant`,
+      `DTSTAMP:${icsStamp()}`,
+      `DTSTART:${start}`,
+      ...(end ? [`DTEND:${end}`] : []),
+      `SUMMARY:${icsEsc('考试：' + e.title)}`,
+      `DESCRIPTION:${icsEsc(
+        [e.status, e.score != null ? e.score + '分' : ''].filter(Boolean).join(' / '),
+      )}`,
+    );
+    if (alarmHours > 0) {
+      lines.push(
+        'BEGIN:VALARM',
+        'ACTION:DISPLAY',
+        `DESCRIPTION:${icsEsc('考试即将开始：' + e.title)}`,
+        `TRIGGER:-PT${alarmHours}H`,
+        'END:VALARM',
+      );
+    }
+    lines.push('END:VEVENT');
+  }
+
+  lines.push('END:VCALENDAR');
+  return lines.join('\r\n') + '\r\n';
 }

@@ -11,6 +11,7 @@
  * 边界：只读列表，不代做作业、不提交。
  */
 import { ENDPOINTS } from './client.mjs';
+import { icsEsc, icsLocal, simpleHash, icsStamp, icsHeader } from './ics.mjs';
 
 /** 纯函数：作业页正文 → 条目数组。 */
 export function parseWorkList(text) {
@@ -80,27 +81,6 @@ export async function fetchWorkList(session, { courseId, classId, personId, wait
   return { ok: true, works, title: data.title };
 }
 
-/** ICS 文本转义（RFC 5545：反斜杠、分号、逗号、换行）。 */
-function icsEsc(s) {
-  return String(s == null ? '' : s)
-    .replace(/\\/g, '\\\\')
-    .replace(/;/g, '\\;')
-    .replace(/,/g, '\\,')
-    .replace(/\r?\n/g, '\\n');
-}
-
-/** 'YYYY-MM-DD HH:mm' → 'YYYYMMDDTHHmmSS'（本地时间，不加 Z） */
-function icsLocal(ts) {
-  const m = String(ts || '').match(/(\d{4})-(\d{2})-(\d{2})\s+(\d{2}):(\d{2})/);
-  return m ? `${m[1]}${m[2]}${m[3]}T${m[4]}${m[5]}00` : '';
-}
-
-function simpleHash(s) {
-  let h = 0;
-  for (let i = 0; i < String(s).length; i++) h = (h * 31 + String(s).charCodeAt(i)) | 0;
-  return Math.abs(h).toString(36);
-}
-
 /**
  * 把作业截止写进 ICS（手机日历导入后按时提醒）。
  * @param {Array} works  parseWorkList 的结果
@@ -108,18 +88,13 @@ function simpleHash(s) {
  * @returns {string}
  */
 export function workToICS(works, opts = {}) {
-  const pad2 = (n) => String(n).padStart(2, '0');
-  const now = new Date();
-  const stamp = `${now.getUTCFullYear()}${pad2(now.getUTCMonth() + 1)}${pad2(now.getUTCDate())}T${pad2(now.getUTCHours())}${pad2(now.getUTCMinutes())}${pad2(now.getUTCSeconds())}Z`;
   const alarmHours = opts.alarmHours == null ? 24 : Number(opts.alarmHours);
-  const lines = [
-    'BEGIN:VCALENDAR',
-    'VERSION:2.0',
-    'PRODID:-//chaoxing-assistant//work deadlines//CN',
-    'CALSCALE:GREGORIAN',
-    'METHOD:PUBLISH',
-    `X-WR-CALNAME:${icsEsc(opts.name || '作业截止')}`,
-  ];
+  const stamp = icsStamp();
+  const lines = icsHeader({
+    name: opts.name || '作业截止',
+    prodId: 'work deadlines',
+    stamp,
+  });
 
   for (const w of works || []) {
     const dt = icsLocal(w.endAt);

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { parseExamList } from '../src/api/examlist.mjs';
+import { parseExamList, examToICS } from '../src/api/examlist.mjs';
 
 /** 夹具取自 2026-11-29 真实考试页（戏曲身段，已脱敏校名/姓名）。 */
 const REAL =
@@ -35,4 +35,36 @@ test('parseExamList 空页返回空数组、null 安全', () => {
 test('parseExamList 不把页头当标题', () => {
   const list = parseExamList(REAL);
   assert.ok(list.every((e) => !e.title.includes('某大学') && !e.title.includes('我的考试')));
+});
+
+/* ---------------- examToICS（考试时间 → 手机日历） ---------------- */
+
+const icsExams = [
+  {
+    title: '新建试卷20261102215416',
+    startAt: '2026-11-03 18:00',
+    endAt: '2026-11-10 18:00',
+    status: '待批阅',
+    score: null,
+  },
+  { title: '没有时间的考试', startAt: '', endAt: '', status: '已完成', score: 90 },
+];
+
+test('examToICS 每场有时间的考试一个 VEVENT，含起止时间', () => {
+  const ics = examToICS(icsExams, { name: '戏曲身段' });
+  assert.equal((ics.match(/BEGIN:VEVENT/g) || []).length, 1);
+  assert.ok(ics.includes('DTSTART:20261103T180000'));
+  assert.ok(ics.includes('DTEND:20261110T180000'));
+  assert.ok(ics.includes('SUMMARY:考试：新建试卷20261102215416'));
+  assert.ok(!ics.includes('没有时间的考试'));
+});
+
+test('examToICS 默认提前 1 小时提醒；alarmHours=0 不带', () => {
+  assert.ok(examToICS(icsExams).includes('TRIGGER:-PT1H'));
+  assert.equal((examToICS(icsExams, { alarmHours: 0 }).match(/BEGIN:VALARM/g) || []).length, 0);
+});
+
+test('examToICS 空输入安全', () => {
+  assert.doesNotThrow(() => examToICS([]));
+  assert.ok(examToICS([]).includes('BEGIN:VCALENDAR'));
 });

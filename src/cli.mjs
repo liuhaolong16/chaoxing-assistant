@@ -55,7 +55,7 @@ import { playKnowledge, inspectKnowledge } from './browser/player.mjs';
 import { fetchCourseStats } from './api/stats.mjs';
 import { fetchSignin } from './api/signin.mjs';
 import { fetchWorkList, workToICS } from './api/work.mjs';
-import { fetchExamList } from './api/examlist.mjs';
+import { fetchExamList, examToICS } from './api/examlist.mjs';
 import { fetchScoreSummary } from './api/score.mjs';
 import { runGates, summarize } from './gates/index.mjs';
 import { auditAll, renderAuditReport, AUDIT_DOC_FILES } from './audit/rules.mjs';
@@ -147,7 +147,7 @@ const USAGE = `
   cxa play --cid <id> --clz <id>          后台连播视频（题目/文档跳过）
   cxa today [--cid --clz] [--json]      今日聚合：今天课表 + 最近考试 + 待办/作业 +（可选）签到状态
   cxa work --cid <id> --clz <id> [--ics <目录>]  作业列表（只读）：状态/分数/截止；--ics 导出手机日历提醒
-  cxa examlist --cid <id> --clz <id>      课程考试列表（只读）：状态/时间/分数
+  cxa examlist --cid <id> --clz <id> [--ics <目录>]  课程考试列表（只读）：状态/时间/分数；--ics 导出手机日历
   cxa score --cid <id> --clz <id>         成绩汇总（只读）：作业分 + 考试分（均值/最值；不编绩点）
   cxa doctor [--cid --clz]                能力自检：登录/课程/章节/统计/签到各跑一次真实请求
   cxa check [--cid --clz]                 跑判据门
@@ -3023,6 +3023,14 @@ async function cmdExamList() {
     }
     if (has('json')) {
       log(JSON.stringify(r));
+      return 0;
+    }
+    if (has('ics')) {
+      const dir = arg('ics');
+      const target = path.join(dir, 'exam-schedule.ics');
+      fs.writeFileSync(target, examToICS(r.exams, { name: rc.course.name || '考试' }), 'utf8');
+      log(`已写出 ${target}`);
+      log('（手机日历导入后，每场考试开始前 1 小时提醒）');
       return 0;
     }
     log(`课程: ${rc.course.name || courseId} · 考试 ${r.exams.length} 条`);

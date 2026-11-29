@@ -21,6 +21,8 @@ export const CASES = [
   ['work', ['--cid', COURSE_YQ.cid, '--clz', COURSE_YQ.clz, '--json'], { ok: true, arrays: ['works'] }],
   ['examlist', ['--cid', COURSE_XQ.cid, '--clz', COURSE_XQ.clz, '--json'], { ok: true, arrays: ['exams'] }],
   ['score', ['--cid', COURSE_YQ.cid, '--clz', COURSE_YQ.clz, '--json'], { ok: true }],
+  // --csv 分支：与 --json 同用时「写文件 + 出 JSON 摘要」，产物落 .probe-tmp（已 gitignore）
+  ['score', ['--all', '--limit', '2', '--csv', '.probe-tmp', '--json'], { ok: true }],
   ['pbl', ['--cid', COURSE_HY.cid, '--clz', COURSE_HY.clz, '--json'], { ok: true }],
   ['inbox', ['--json'], { ok: true, arrays: ['messages'] }],
   ['exams', ['--json'], { ok: true, arrays: ['exams'] }],

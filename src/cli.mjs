@@ -3275,7 +3275,7 @@ async function cmdScore() {
       /* 通知失败就退回全部课程 */
     }
     targets = targets.slice(0, limit);
-    log(`遍历 ${targets.length} 门课（每门约 20-40 秒）…`);
+    if (!has('json')) log(`遍历 ${targets.length} 门课（每门约 20-40 秒）…`);
     const session = await ChromeSession.launch({ headless: true, cookies: loadCookies() });
     const rows = [];
     try {
@@ -3290,12 +3290,8 @@ async function cmdScore() {
     } finally {
       await session.close();
     }
-    if (has('json')) {
-      log(JSON.stringify({ ok: true, courses: rows }));
-      return 0;
-    }
-
-    // --csv <目录>：另存一份表格（\uFEFF = BOM，Excel/WPS 打开中文不乱码）
+    // --csv <目录>：先于 --json 处理——两者同用时「写文件 + 出 JSON 摘要」，
+    // 这样 live 矩阵能用 JSON 形态断言这个分支（z否则 --json 会把 --csv 完全跳过）。
     if (arg('csv')) {
       const dir = arg('csv');
       fs.mkdirSync(dir, { recursive: true });
@@ -3303,7 +3299,16 @@ async function cmdScore() {
       const outFile = path.join(dir, `score-${stamp}.csv`);
       // CSV 渲染与转义在 src/study/score-csv.mjs（纯函数，有单测）
       fs.writeFileSync(outFile, buildScoreCsv(rows), 'utf8');
-      log(`✓ 已写 ${outFile}（${rows.length} 门课；含 BOM，Excel/WPS 可直接打开）`);
+      if (has('json')) {
+        log(JSON.stringify({ ok: true, file: outFile, courses: rows.length }));
+      } else {
+        log(`✓ 已写 ${outFile}（${rows.length} 门课；含 BOM，Excel/WPS 可直接打开）`);
+      }
+      return 0;
+    }
+
+    if (has('json')) {
+      log(JSON.stringify({ ok: true, courses: rows }));
       return 0;
     }
     const fmt = (v) => (v == null ? '-' : String(Math.round(v * 10) / 10));

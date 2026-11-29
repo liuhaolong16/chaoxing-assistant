@@ -29,6 +29,7 @@ const CASES = [
   ['work', ['--cid', '266357324', '--clz', '152673108', '--json']],
   ['examlist', ['--cid', '265861871', '--clz', '151346403', '--json']],
   ['score', ['--cid', '266357324', '--clz', '152673108', '--json']],
+  ['pbl', ['--cid', CID, '--clz', CLZ, '--json']],
   ['exams', ['--json']],
   ['notices', ['--json']],
   ['materials', ['--cid', CID, '--clz', CLZ, '--json']],

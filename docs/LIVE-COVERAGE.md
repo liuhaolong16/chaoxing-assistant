@@ -173,4 +173,9 @@
 //mobilelearn.chaoxing.com/page/renwuNew/stuRenwuList?courseid=&clazzid=&fid=&cpi=
 ```
 
+**评教入口**（2026-11-29 探）：个人空间 `i.mooc.chaoxing.com` 只有
+「课程 / 联盟课程 / 笔记 / 专题创作 / pbl / 收件箱 / 小组 / 通讯录 / 云盘 / 论文检测」，
+**没有「教学评价」**；课程页也没有独立评价 tab（只在考试页 bodyText 里出现过「课程评价」字样）。
+→ **评教因校而异**（很多学校在教务系统），不在本项目假设范围内；要做得先确认学校有学习通评教入口。
+
 

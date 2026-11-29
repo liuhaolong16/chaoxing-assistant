@@ -51,6 +51,7 @@
 | [`EXAM-PREP-PRIORITY.md`](EXAM-PREP-PRIORITY.md) | 备考优先级：课件证据分级规则 |
 | [`RUNTIME-DIR.md`](RUNTIME-DIR.md) | 运行目录（默认 `~/.cxstudy-toolkit`，可用 `CXA_HOME` 改）里有什么、哪些能删、凭证在哪 |
 | [`UNINSTALL.md`](UNINSTALL.md) | **怎么彻底卸载**：全局命令 / 计划任务 / 配置目录分别是什么、怎么删、删了什么后果 |
+| [`RELEASE.md`](RELEASE.md) | **怎么发版**：`npm version` → `git push --follow-tags`；发布工作流做哪些门、Trusted Publishing 怎么配 |
 
 ## 六、开发向
 

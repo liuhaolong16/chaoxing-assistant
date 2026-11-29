@@ -194,6 +194,20 @@ const GUIDE_URL = `通用地址接入（任何一个「给你条 URL 就能收�
     能用官方 App（ntfy / Bark）就别用第三方聚合的。
   · 收不到时先确认 App 有「通知权限」和「后台运行/自启动」白名单。`;
 
+const GUIDE_BARK = `Bark（iOS 官方 App，免费）接入 —— api.day.app
+
+第 1 步 · App 里复制 device_key
+  Bark App 首页 → 复制那条 key（形如 https://api.day.app/xxxxx/ 里的 xxxxx）
+  **整条地址直接粘也行**，本项目两种都认。
+
+第 2 步 · 一条命令接上并当场验证
+  cxa notify setup --channel bark --key <device_key>
+  成功时 api.day.app 返回 {"code":200,"message":"success"}。
+
+第 3 步 · 手机上确认真的收到（必须亲眼看一次）
+  code 200 只说明服务端收下了；手机没收到先看下面的「最后一公里」。
+`;
+
 const GUIDE_GGSUPER = `全能消息推送（www.ggsuper.com.cn）接入 —— 国产 App，走它自己的服务器
 
 ⚠️ 先看这条限制：**普通用户 1 小时最多收 3 条**（官方文档写明）。
@@ -221,15 +235,33 @@ const GUIDE_GGSUPER = `全能消息推送（www.ggsuper.com.cn）接入 —— �
   1000  风控判定异常，已封号`;
 
 /** 按通道返回分步指南；不传或未知通道时给总览。 */
+/**
+ * 最后一公里：通道配好了、服务端也返回成功，手机却不一定弹——
+ * 因为 App 的**通知权限**可能没开（尤其是 iOS 第一次装）。
+ * 这条漏了会让用户以为「工具坏了」，所以每个通道的引导末尾都挂上。
+ */
+const LAST_MILE = [
+  '★ 最后一公里（最容易漏的一步）：去手机设置里给这个 App 开通知权限',
+  '  iOS：设置 → 通知 → <App 名> → 允许通知（横幅 / 锁屏 / 声音都打开）',
+  '  Android：设置 → 应用 → <App 名> → 通知 → 允许',
+  '',
+  '  没开这一项的表现：服务端成功、App 里能看到消息，但手机不弹、不响。',
+  '',
+  '  开了之后回来再验一次：cxa notify test',
+].join('\n');
+
 export function pushGuide(channel) {
   const c = String(channel || '').toLowerCase();
-  if (c === 'pushplus') return GUIDE_PUSHPLUS;
-  if (c === 'serverchan' || c === 'server') return GUIDE_SERVERCHAN;
-  if (c === 'wecom') return GUIDE_WECOM;
-  if (c === 'ntfy') return GUIDE_NTFY;
-  if (c === 'ggsuper') return GUIDE_GGSUPER;
-  if (c === 'url') return GUIDE_URL;
-  if (c === 'file') return GUIDE_FILE;
+  let g = null;
+  if (c === 'pushplus') g = GUIDE_PUSHPLUS;
+  else if (c === 'serverchan' || c === 'server') g = GUIDE_SERVERCHAN;
+  else if (c === 'wecom') g = GUIDE_WECOM;
+  else if (c === 'ntfy') g = GUIDE_NTFY;
+  else if (c === 'ggsuper') g = GUIDE_GGSUPER;
+  else if (c === 'bark') g = GUIDE_BARK;
+  else if (c === 'url') g = GUIDE_URL;
+  else if (c === 'file') g = GUIDE_FILE;
+  if (g) return [g, '', LAST_MILE].join('\n');
   return [
     '想看哪条通道怎么接：cxa notify guide <通道>',
     '',

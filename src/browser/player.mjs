@@ -142,14 +142,22 @@ export function rateOff(current, target, eps = 0.01) {
  *   2. 每 `intervalMs` 轮询一次，重抓 `<video>`（覆盖「元素被替换」）
  *   3. 把纠正次数与当前速率暴露到 `window.__cxaRateGuard`，供 CLI 报告「被平台打回 N 次」
  */
-export function rateGuardScript(target, { intervalMs = 800, maxFix = 500 } = {}) {
+export function rateGuardScript(target, { intervalMs = 800, maxFix = 500, windowMs = 5000 } = {}) {
   const t = Number(target) || 1;
   // 注入脚本里不写注释：①减小 CDP 载荷 ②避免任何编码/转义风险（单测断言无中文）
   return `(function () {
     var TARGET = ${t};
     var EPS = 0.01;
     var MAX_FIX = ${Number(maxFix) || 500};
-    var g = window.__cxaRateGuard || (window.__cxaRateGuard = { target: TARGET, fixes: 0, resets: 0, playing: false, last: TARGET });
+    var WINDOW_MS = ${Number(windowMs) || 5000};
+    var INTERVAL = ${Number(intervalMs) || 800};
+    var g = window.__cxaRateGuard || (window.__cxaRateGuard = {});
+    g.target = TARGET;
+    g.intervalMs = INTERVAL;
+    if (typeof g.fixes !== 'number') g.fixes = 0;
+    if (typeof g.mutes !== 'number') g.mutes = 0;
+    if (typeof g.playing !== 'boolean') g.playing = false;
+    if (typeof g.last !== 'string') g.last = 'install';
 
     function doc() {
       var ifr = [].slice.call(document.querySelectorAll('iframe')).filter(function (f) {
@@ -161,12 +169,20 @@ export function rateGuardScript(target, { intervalMs = 800, maxFix = 500 } = {})
       var d = doc();
       return d ? d.querySelector('video') : null;
     }
+    function quiet(v) {
+      try {
+        if (!v.muted || v.volume !== 0) { v.muted = true; v.volume = 0; g.mutes += 1; }
+      } catch (e) {}
+    }
     function enforce(reason) {
       var v = video();
       if (!v) return false;
+      quiet(v);
       if (Math.abs((v.playbackRate || 1) - TARGET) > EPS) {
-        if (g.fixes >= MAX_FIX) return false;
-        try { v.playbackRate = TARGET; g.fixes += 1; g.last = reason; } catch (e) { return false; }
+        var now = Date.now();
+        if (!g.winStart || now - g.winStart > WINDOW_MS) { g.winStart = now; g.win = 0; }
+        if (g.win >= MAX_FIX) return false;
+        try { v.playbackRate = TARGET; g.fixes += 1; g.win += 1; g.last = reason; } catch (e) { return false; }
       }
       return true;
     }
@@ -178,17 +194,19 @@ export function rateGuardScript(target, { intervalMs = 800, maxFix = 500 } = {})
         v.addEventListener(ev, function () { setTimeout(function () { enforce(ev); }, 0); }, false);
       });
     }
-    if (!g.timer) {
-      g.timer = setInterval(function () {
-        bind();
-        var v = video();
-        g.playing = !!(v && !v.paused);
-        enforce('tick');
-      }, ${Number(intervalMs) || 800});
+    function tick() {
+      g.lastTickAt = Date.now();
+      bind();
+      var v = video();
+      g.playing = !!(v && !v.paused);
+      enforce('tick');
     }
-    bind();
-    enforce('install');
-    return JSON.stringify(g);
+    if (g.timer) { try { clearInterval(g.timer); } catch (e) {} }
+    g.timer = setInterval(function () { tick(); }, ${Number(intervalMs) || 800});
+    tick();
+    var out = {};
+    for (var k in g) { if (k !== 'timer') out[k] = g[k]; }
+    return JSON.stringify(out);
   })()`;
 }
 
@@ -203,6 +221,7 @@ export async function startPlayback(session, { rate = 1.0 } = {}) {
     if (!v) return 'no-video';
     v.muted = true;
     v.volume = 0;
+    try { v.playbackRate = ${Number(rate) || 1}; } catch (e) {}
     try { await v.play(); } catch (e) { return 'rejected: ' + e.message; }
     return 'ok';
   })()`);
@@ -225,13 +244,24 @@ export async function startPlayback(session, { rate = 1.0 } = {}) {
 }
 
 /**
- * 读回倍速守护的统计：`{target, fixes, playing}`。
+ * 读回倍速守护的统计：`{target, fixes, playing, alive}`。
  * `fixes` 就是「被平台打回多少次、我纠回多少次」——这个数字要报给用户，不能自己吞掉。
+ * `alive` 是心跳判据：`lastTickAt` 距今超过 3 个 interval 就说明轮询已经死了
+ * （页面清了 setInterval、或守护对象被覆盖但 window 还留着）。只看「对象在不在」
+ * 会把「timer 已死」误判成「守护正常」，然后一直 1x 播下去。
  */
 export async function readRateGuard(session) {
   const raw = await session.evaluate(`(function () {
-    try { return JSON.stringify(window.__cxaRateGuard || null); } catch (e) { return 'null'; }
+    try {
+      var g = window.__cxaRateGuard;
+      if (!g) return 'null';
+      var out = {};
+      for (var k in g) { if (k !== 'timer') out[k] = g[k]; }
+      out.alive = !!(g.lastTickAt && Date.now() - g.lastTickAt < (g.intervalMs || 800) * 3);
+      return JSON.stringify(out);
+    } catch (e) { return 'null'; }
   })()`);
+  if (!raw || raw === 'null') return null;
   try {
     return JSON.parse(raw);
   } catch {
@@ -394,8 +424,10 @@ export async function playKnowledge(session, opts) {
   // 比「把进度数字改大」难得多。
   const samples = [];
   let durationSec = null;
-  /** 最近一次读到的倍速守护统计；每 5 个采样读一次，别把 CDP 打爆 */
+  /** 最近一次读到的倍速守护统计；每次采样都读，读不到就重装 */
   let rateGuard = null;
+  /** 重装次数：计时器死了/被页面冲掉后重装了几次（要报给用户，不能吞） */
+  let reinstallCount = 0;
 
   /** 给任何 return 结果附上证据块（播放层只管采，落盘由调用方做） */
   const ev = (result) => ({
@@ -408,9 +440,9 @@ export async function playKnowledge(session, opts) {
       sampleCount: samples.length,
       playedSec: samples.length ? samples[samples.length - 1].currentTime : 0,
       durationSec,
-      // 倍速守护的实测：被平台打回几次、纠回几次。
+      // 倍速守护的实测：被平台打回几次、纠回几次，以及被页面冲掉后重装了几次。
       // 这个数字必须报出来——否则「二倍速其实一直在 1x 播」是看不见的。
-      rateGuard,
+      rateGuard: rateGuard ? { ...rateGuard, reinstalls: reinstallCount } : null,
       samples,
     },
   });
@@ -427,13 +459,17 @@ export async function playKnowledge(session, opts) {
     tick += 1;
     {
       const g = await readRateGuard(session).catch(() => null);
-      if (g) {
+      // alive=false 与 null 一样要重装：对象还在但轮询已经死了（页面清了 setInterval），
+      // 再按「守护正常」处理就一直是 1x。
+      if (g && g.alive !== false) {
         rateGuard = g;
       } else {
-        // 读不到 = 页面已经导航/重载，window 上的守护被冲掉了。
-        // 这正是「倍速掉回 1x」的真身：不是设不上，是**装完之后页面又刷新了**。
+        // 读不到 = 页面已经导航/重载，window 上的守护被冲掉了；
+        // alive=false = timer 被页面清掉了。
+        // 这正是「倍速掉回 1x」的真身：不是设不上，是**装完之后页面又刷新/清了定时器**。
+        reinstallCount += 1;
         await session.evaluate(rateGuardScript(rate)).catch(() => null);
-        rateGuard = { target: rate, fixes: 0, reinstalls: (rateGuard?.reinstalls || 0) + 1, lost: true };
+        rateGuard = { target: rate, fixes: 0, lost: true };
       }
     }
 

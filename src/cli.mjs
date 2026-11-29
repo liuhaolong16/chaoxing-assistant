@@ -1830,13 +1830,19 @@ async function cmdPlay() {
             const g = result.evidence?.rateGuard;
             if (g && g.target > 1) {
               const fixes = Number(g.fixes) || 0;
+              const reinstalls = Number(g.reinstalls) || 0;
+              if (reinstalls > 0) {
+                log(`  · ⚠ 倍速守护被页面冲掉 ${reinstalls} 次，已重装恢复（期间可能短暂掉回 1x）`);
+              }
               if (fixes > 0) {
                 log(
                   `  · 倍速 ${g.target}x：被平台打回 ${fixes} 次，已逐次纠回` +
                     (g.playing === false ? '（注意：采到时视频是暂停状态）' : ''),
                 );
-              } else {
+              } else if (reinstalls === 0) {
                 log(`  · 倍速 ${g.target}x：全程没被打回`);
+              } else {
+                log(`  · 倍速 ${g.target}x：未发生倍速纠正（但守护重装过，见上）`);
               }
             } else if (rate > 1) {
               log(`  · ⚠ 没读到倍速守护统计 —— 这段可能一直在 1x 播，别当成 2x 完成了`);

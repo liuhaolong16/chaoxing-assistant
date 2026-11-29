@@ -55,6 +55,7 @@ import { playKnowledge, inspectKnowledge } from './browser/player.mjs';
 import { fetchCourseStats } from './api/stats.mjs';
 import { fetchSignin } from './api/signin.mjs';
 import { fetchWorkList } from './api/work.mjs';
+import { fetchExamList } from './api/examlist.mjs';
 import { runGates, summarize } from './gates/index.mjs';
 import { auditAll, renderAuditReport, AUDIT_DOC_FILES } from './audit/rules.mjs';
 import {
@@ -145,6 +146,7 @@ const USAGE = `
   cxa play --cid <id> --clz <id>          后台连播视频（题目/文档跳过）
   cxa today [--cid --clz] [--json]      今日聚合：今天课表 + 最近考试 + 待办/作业 +（可选）签到状态
   cxa work --cid <id> --clz <id>          作业列表（只读）：状态/分数/开始截止时间
+  cxa examlist --cid <id> --clz <id>      课程考试列表（只读）：状态/时间/分数
   cxa doctor [--cid --clz]                能力自检：登录/课程/章节/统计/签到各跑一次真实请求
   cxa check [--cid --clz]                 跑判据门
   cxa audit [--json] [--fix] [--with-tests]   交付面审计：文档数字/清单/过时结论 vs 实现
@@ -2985,6 +2987,39 @@ async function cmdWork() {
   }
 }
 
+/** 课程考试列表（只读）：状态/时间/分数。不代考。 */
+async function cmdExamList() {
+  const rc = await resolveCourseArg();
+  if (!rc.ok) fail(rc.reason);
+  const courseId = rc.course.courseId;
+  const classId = rc.course.clazzId;
+  const personId = rc.course.cpi || num('cpi');
+
+  const session = await ChromeSession.launch({ headless: !has('headed'), cookies: loadCookies() });
+  try {
+    const r = await fetchExamList(session, { courseId, classId, personId });
+    if (!r.ok) {
+      log('✖ ' + r.reason);
+      if (r.text) log('页面开头: ' + String(r.text).slice(0, 200));
+      return 1;
+    }
+    if (has('json')) {
+      log(JSON.stringify(r));
+      return 0;
+    }
+    log(`课程: ${rc.course.name || courseId} · 考试 ${r.exams.length} 条`);
+    for (const e of r.exams) {
+      const score = e.score != null ? ` ${e.score}分` : '';
+      log(`  [${e.status}${score}] ${e.title}`);
+      log(`      ${e.startAt} 至 ${e.endAt}`);
+    }
+    log('（只读列表，不代考）');
+    return 0;
+  } finally {
+    await session.close();
+  }
+}
+
 async function cmdDoctor() {
   const rows = [];
   const add = (id, status, detail) => rows.push({ id, status, detail });
@@ -3215,6 +3250,8 @@ async function main() {
       return cmdToday();
     case 'work':
       return cmdWork();
+    case 'examlist':
+      return cmdExamList();
     case 'doctor':
       return cmdDoctor();
     case 'check':

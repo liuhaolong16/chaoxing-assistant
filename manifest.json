@@ -159,6 +159,24 @@
       }
     },
     {
+      "id": "examlist",
+      "cli": "cxa examlist",
+      "mcp": null,
+      "kind": "read",
+      "since": "0.13.0",
+      "stability": "beta",
+      "summary": "课程考试列表（只读）：状态（待考试/待批阅/已完成/已过期）+ 分数 + 考试时间。",
+      "inputs": {
+        "required": ["--cid", "--clz"],
+        "optional": ["--cpi", "--json"],
+        "onMissing": "报错退出"
+      },
+      "returns": {
+        "ok": "{ok, exams:[{title,startAt,endAt,status,score}]}",
+        "caveat": "只读列表，不代考、不提交答卷。"
+      }
+    },
+    {
       "id": "exams",
       "cli": "cxa exams",
       "mcp": "cx_exams",

@@ -58,7 +58,7 @@ cxa courses          # 输出 courseId / clazzId / cpi —— 后面几乎所有
 
 ---
 
-## 二、29 条命令，按场景分
+## 二、30 条命令，按场景分
 
 ### 查数据（只读，直接跑）
 
@@ -70,6 +70,7 @@ cxa courses          # 输出 courseId / clazzId / cpi —— 后面几乎所有
 | 今天有没有签到 / 课堂活动 | `cxa signin --cid <id> --clz <id>`（只读状态，不代签） |
 | 今天要做什么 | `cxa today [--cid --clz]`（课表 + 最近考试 + 待办/作业 + 可选签到） |
 | 有哪些作业 / 作业多少分 | `cxa work --cid <id> --clz <id>`（状态/分数/截止，只读） |
+| 有哪些考试 / 考试多少分 | `cxa examlist --cid <id> --clz <id>`（状态/时间/分数，只读，不代考） |
 | 各入口现在通不通 | `cxa doctor [--cid --clz]`（逐项跑真实请求，skip ≠ 失败） |
 | 有什么考试 | `cxa exams`（默认只要未结束的，`--all` 看全部） |
 | 有什么通知 / 没交的作业 | `cxa notices` / `cxa notices --work` |
@@ -390,7 +391,7 @@ cxa quiz ... --answers .cxstudy-questions/quiz-<kid>/ANSWERS.json --save-only
   `cx_library`（**图书馆：分类号 → 借阅区，纯查表零网络**）、`cx_gates`（判据门）
   `cx_stats`（进度统计：排名/完成数/讨论数/学习天数）、`cx_signin`（签到/活动状态，只读，不代签）、
   `cx_doctor`（能力自检：pass/skip/fail 三态）
-- **有 shell** → `cxa <子命令> --json`（29 个命令，`--json` 出机器可读）
+- **有 shell** → `cxa <子命令> --json`（30 个命令，`--json` 出机器可读）
 - **只能读写文件** → `.captcha-tmp/`、`.cxstudy-questions/` 里的 JSON
 - **只能读文档** → `llms.txt`（一份自包含的完整说明）
 

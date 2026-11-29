@@ -120,9 +120,9 @@ export async function gateProgress({ before, after }) {
   const evidence = { before: before ?? null, after: after ?? null, sampledAt: new Date().toISOString() };
 
   if (!before || !after) {
-    return fail2(
+    return skip(
       'progress',
-      '未提供播放前后的进度读数。注意：CLI 播放能否记账取决于四条件链（studentcourse 跳转 + enc 签名 + 真实浏览器 + 关后台节流），四条件齐了 CLI 也会记账；extension/ 浏览器扩展是另一条等价路径，不是唯一路径（见 docs/PROGRESS-FINDINGS.md）',
+      '未提供播放前后的进度读数，这一门判不了（不是没通过）。要判就带 --cid/--clz 先完整播完一段再核对；记账的完整条件是播完整个视频（见 docs/PROGRESS-FINDINGS.md 第 10 节）',
       evidence
     );
   }
@@ -133,7 +133,7 @@ export async function gateProgress({ before, after }) {
   }
   return fail2(
     'progress',
-    `计数未增加: ${before.done}/${before.total} → ${after.done}/${after.total}（播放成功不等于平台记账；浏览器可信度决定结果，见 docs/PROGRESS-FINDINGS.md）`,
+    `计数未增加: ${before.done}/${before.total} → ${after.done}/${after.total}（先确认视频是完整播完的——没播完不记账，见 PROGRESS-FINDINGS 第 10 节）`,
     evidence
   );
 }

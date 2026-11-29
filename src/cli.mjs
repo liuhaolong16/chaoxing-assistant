@@ -52,6 +52,7 @@ import { cmdLibrary } from './commands/library.mjs';
 import { aggregateVideoMinutes } from './study/exam-focus.mjs';
 import { ChromeSession } from './browser/cdp.mjs';
 import { playKnowledge, inspectKnowledge } from './browser/player.mjs';
+import { fetchCourseStats } from './api/stats.mjs';
 import { runGates, summarize } from './gates/index.mjs';
 import { auditAll, renderAuditReport, AUDIT_DOC_FILES } from './audit/rules.mjs';
 import {
@@ -123,6 +124,7 @@ const USAGE = `
   cxa 是主命令；cxstudy 是等价的旧别名，两者可互换。
   cxa courses [--json]                    列出课程（--json 出机器可读）
   cxa chapters --cid <id> --clz <id>       列出章节与知识点（含进度）
+  cxa stats --cid <id> --clz <id>           课程进度统计：我的排名/任务完成数/讨论数/学习次数/学习天数
   cxa exams [--all] [--json]               未结束的考试安排（--all 看全部历史）
   cxa schedule [--week n] [--ics <目录>]   课表；--ics 导出全学期 .ics 给日历导入（带提前提醒）
       --today / --tomorrow                今天/明天上什么课 + 空闲时段
@@ -1612,6 +1614,40 @@ async function cmdMaterials() {
   return 0;
 }
 
+/** 课程进度统计（只读）：课程首页 → 统计页 → 个人排名/完成数/讨论数/学习次数/学习天数。 */
+async function cmdStats() {
+  const rc = await resolveCourseArg();
+  if (!rc.ok) fail(rc.reason);
+  const courseId = rc.course.courseId;
+  const classId = rc.course.clazzId;
+  const personId = rc.course.cpi || num('cpi');
+  if (!personId) fail('无法确定 personId，请显式传 --cpi');
+
+  const session = await ChromeSession.launch({ headless: !has('headed'), cookies: loadCookies() });
+  try {
+    const s = await fetchCourseStats(session, { courseId, classId, personId });
+    if (!s.ok) {
+      log('✖ ' + s.reason);
+      if (s.text) log('页面开头: ' + String(s.text).slice(0, 200));
+      return 1;
+    }
+    if (has('json')) {
+      log(JSON.stringify(s));
+      return 0;
+    }
+    log(`课程: ${rc.course.name || courseId}`);
+    log(`我的排名: ${s.myRank ?? '?'} / ${s.totalStudents ?? '?'} 人`);
+    log(`任务完成数: ${s.done ?? '?'}/${s.total ?? '?'}`);
+    log(
+      `讨论数: ${s.discussions ?? '?'} · 章节学习次数: ${s.studyTimes ?? '?'} · 学习天数: ${s.studyDays ?? '?'}`,
+    );
+    log('（这是进度统计，不是成绩/分数；分数看老师是否发布成绩）');
+    return 0;
+  } finally {
+    await session.close();
+  }
+}
+
 async function cmdChapters() {
   // 和 exam / materials 共用同一个解析器：`--course <课程名>` 与 `--cid/--clz` 两种写法都认。
   // 2026-11-29 修：此前这里只认 --cid/--clz，学生照其它命令的习惯写 --course 会被硬拒
@@ -1643,8 +1679,7 @@ async function cmdChapters() {
 
 function stateFile(courseId) {
   return path.join(homeDir(), `played-${courseId}.json`);
-}
-function loadState(courseId) {
+}function loadState(courseId) {
   try {
     return JSON.parse(fs.readFileSync(stateFile(courseId), 'utf8'));
   } catch {
@@ -2851,6 +2886,8 @@ async function main() {
       return cmdCourses();
     case 'chapters':
       return cmdChapters();
+    case 'stats':
+      return cmdStats();
     case 'exams':
       return cmdExams();
     case 'materials':

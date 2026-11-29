@@ -87,6 +87,24 @@
       }
     },
     {
+      "id": "stats",
+      "cli": "cxa stats",
+      "mcp": null,
+      "kind": "read",
+      "since": "0.13.0",
+      "stability": "beta",
+      "summary": "课程进度统计：我的排名/任务完成数/讨论数/章节学习次数/学习天数 + 全班总人数（只读）。这是**进度统计**，不是分数/绩点。",
+      "inputs": {
+        "required": ["--cid", "--clz"],
+        "optional": ["--cpi", "--json"],
+        "onMissing": "报错退出"
+      },
+      "returns": {
+        "ok": "{ok, myRank, totalStudents, done, total, discussions, studyTimes, studyDays}",
+        "caveat": "统计页权限依账号/课程而异；拿不到入口时 ok:false + reason，不返回空对象。分数/绩点不在这个页面。"
+      }
+    },
+    {
       "id": "exams",
       "cli": "cxa exams",
       "mcp": "cx_exams",

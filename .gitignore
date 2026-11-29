@@ -81,3 +81,6 @@ api-contracts.json
 
 # 播放证据（含学习时间，不进仓库）
 .cxstudy-evidence/
+
+# probe outputs (real page text; never commit)
+.probe/

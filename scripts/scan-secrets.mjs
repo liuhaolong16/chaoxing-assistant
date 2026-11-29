@@ -24,7 +24,7 @@ const RULES = [
   { id: 'gh-token', re: /\bgh[pousr]_[A-Za-z0-9]{20,}/, hint: 'GitHub token' },
 ];
 
-const SKIP_DIRS = new Set(['node_modules', '.git', 'dist', 'coverage', '.tmp']);
+const SKIP_DIRS = new Set(['node_modules', '.git', 'dist', 'coverage', '.tmp', '.probe']); // .probe = 探针产物（含真实页面文本，不进仓库）
 
 /**
  * 明确跳过的文件（不是漏检，是这两类文件天然含"看起来像凭据"的字面量）：

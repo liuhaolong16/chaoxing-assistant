@@ -1967,7 +1967,15 @@ async function cmdPlay() {
 
       // 任务点清单用前面扫描的结果（缓存 + 并发）；视频播放仍需要浏览器，playKnowledge 会自己 goto
       const scanned = scannedAt.get(String(item.knowledgeId)) || { jobs: [], notOpen: false };
-      if (scanned.error) log(`  ⚠ 这个知识点上次扫描失败：${scanned.error}`);
+      if (scanned.error) {
+        log(`  ⚠ 这个知识点上次扫描失败：${scanned.error}`);
+        // 扫描失败 ≠ 没有任务点：不能记成完成，跳过它等下次重扫（2026-11-29 复核发现的 bug）
+        if (!scanned.jobs.length) {
+          failed += 1;
+          log(`  跳过（扫描失败，不记为完成——下次会重扫）`);
+          continue;
+        }
+      }
 
       if (scanned.notOpen) {
         skippedNow += 1;

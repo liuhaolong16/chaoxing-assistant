@@ -130,7 +130,7 @@ const USAGE = `
   cxa courses [--json]                    列出课程（--json 出机器可读）
   cxa chapters --cid <id> --clz <id>       列出章节与知识点（含进度）
   cxa stats --cid <id> --clz <id>           课程进度统计：我的排名/任务完成数/讨论数/学习次数/学习天数
-  cxa signin --cid <id> --clz <id> [--watch]  签到/课堂活动状态（只读）；--watch 持续轮询，有进行中立刻提示
+  cxa signin --cid <id> --clz <id> [--watch [--push]]  签到/活动状态（只读）；--watch 轮询，--push 有新活动推手机
   cxa exams [--all] [--json]               未结束的考试安排（--all 看全部历史）
   cxa schedule [--week n] [--ics <目录>]   课表；--ics 导出全学期 .ics 给日历导入（带提前提醒）
       --today / --tomorrow                今天/明天上什么课 + 空闲时段
@@ -1674,7 +1674,11 @@ async function cmdSignin() {
     // --watch：前台持续轮询，有进行中活动立刻提示（Ctrl+C 退出；不是常驻进程）
     if (has('watch')) {
       const intervalMs = Math.max(30, Number(arg('interval') || 60)) * 1000;
-      log(`签到守卫：每 ${intervalMs / 1000} 秒查一次（Ctrl+C 退出）`);
+      const push = has('push');
+      const pushed = new Set();
+      log(
+        `签到守卫：每 ${intervalMs / 1000} 秒查一次（Ctrl+C 退出）${push ? ' · 新活动会推送到手机' : ''}`,
+      );
       for (;;) {
         const s = await fetchSignin(session, { courseId, classId });
         const at = new Date().toLocaleTimeString('zh-CN', { hour12: false });
@@ -1683,6 +1687,28 @@ async function cmdSignin() {
         } else if (s.ongoing.length) {
           log(`⚠ ${at} 有 ${s.ongoing.length} 个进行中活动：`);
           for (const a of s.ongoing) log(`  [${a.type || '活动'}] ${a.sub || ''} 结束 ${a.endAt}`);
+          if (push) {
+            const fresh = s.ongoing.filter((a) => !pushed.has(String(a.id)));
+            if (fresh.length) {
+              try {
+                const cfg = resolveConfig();
+                const text = [
+                  '**学习通签到提醒**',
+                  '',
+                  ...fresh.map((a) => `- [${a.type || '活动'}] ${a.sub || ''}（${a.endAt} 结束）`),
+                ].join('\n');
+                const r = await notify(cfg, text);
+                if (r && r.ok === false) {
+                  log('  ⚠ 推送未成功（先跑 cxa notify status 检查通道）');
+                } else {
+                  log(`  ✓ 已推送 ${fresh.length} 条`);
+                }
+                for (const a of fresh) pushed.add(String(a.id));
+              } catch (e) {
+                log('  ⚠ 推送异常：' + e.message);
+              }
+            }
+          }
         } else {
           log(`· ${at} 无进行中（已结束 ${s.finished.length} 条）`);
         }

@@ -110,6 +110,7 @@ const USAGE = `
            代写作业、考试中答题。判据：任务里有没有「超星/学习通这个平台」。
 
 用法：
+  cxa setup                           开箱向导：环境→登录→验证→选提醒→（可选）推送。**新人第一条**
   cxa auth login                      打开浏览器手动登录并保存 cookie
   cxa auth status                     检查当前会话是否可用
   cxa auth import <文件>               从浏览器导出的 cookie 文件导入
@@ -2829,6 +2830,11 @@ async function main() {
       return cmdPlay();
     case 'check':
       return cmdCheck();
+    case 'setup': {
+      // 开箱向导：转发到 scripts/setup.mjs（保持单一实现，CLI 只做转发）
+      const { runSetupWizard } = await import('./setup/run.mjs');
+      return runSetupWizard(argv.slice(1));
+    }
     case 'audit':
       return cmdAudit();
     case 'heal':

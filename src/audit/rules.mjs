@@ -45,6 +45,7 @@
  * 规则：凡新增对外发布的 .md/.txt，必须登记到本数组，两处入口自动同步。
  */
 export const AUDIT_DOC_FILES = [
+  'QUICKSTART.md',
   'AGENT-CONTRACT.md',
   'dsh/skills/cxstudy/SKILL.md',
   'llms.txt',
@@ -485,6 +486,69 @@ export function auditVersions(manifest, pkgVersion) {
 }
 
 /* ------------------------------------------------------------------ */
+/* 入口文档：QUICKSTART 必须短（防止"入口又膨胀回 95KB"）               */
+/* ------------------------------------------------------------------ */
+
+/** QUICKSTART 的硬上限：超过就等于「没有入口」，新人/AI 又得先读一整套 */
+export const QUICKSTART_LIMITS = { maxChars: 3000, maxLines: 70 };
+
+/**
+ * 为什么要有这条：这个项目以前的入口是 5 份文档共 ~95KB，新人/AI 都得先读完才敢动。
+ * 没人卡着入口就会再长回去——所以把「短」做成会红的判据。
+ */
+export function auditEntryDocs(docs) {
+  const results = [];
+  const qs = (docs || []).find((d) => d.file === 'QUICKSTART.md');
+
+  if (!qs) {
+    results.push({
+      ruleId: 'quickstart-exists',
+      label: 'QUICKSTART.md 存在',
+      verdict: 'fail',
+      detail: '入口文档缺失——新人/AI 没有唯一入口',
+    });
+    return summarizeVerdicts(results);
+  }
+
+  const text = String(qs.text || '');
+  const chars = text.length;
+  const lines = text.split('\n').length;
+  const tooLong = [];
+  if (chars > QUICKSTART_LIMITS.maxChars) tooLong.push(`${chars} 字符 > ${QUICKSTART_LIMITS.maxChars}`);
+  if (lines > QUICKSTART_LIMITS.maxLines) tooLong.push(`${lines} 行 > ${QUICKSTART_LIMITS.maxLines}`);
+
+  results.push({
+    ruleId: 'quickstart-size',
+    label: 'QUICKSTART 够短',
+    verdict: tooLong.length ? 'fail' : 'pass',
+    detail: tooLong.length
+      ? `入口膨胀了：${tooLong.join('，')}——把细节挪进 docs/，这里只留命令`
+      : `${chars} 字符 / ${lines} 行（上限 ${QUICKSTART_LIMITS.maxChars} / ${QUICKSTART_LIMITS.maxLines}）`,
+  });
+
+  // 入口必须指向「下一步」：登录（恒必需）、向导（第一步）、刷课（主功能）
+  // 两种写法都认："cxa setup" 与 "node src/cli.mjs setup"（刚 clone 时还没有 cxa）
+  const mustMention = [
+    { word: 'auth', why: '登录是唯一必需的一步' },
+    { word: 'setup', why: '向导是新人第一步' },
+    { word: 'play', why: '最主要功能（刷课过任务点）不能漏' },
+  ];
+  const missing = mustMention.filter(
+    (m) => !new RegExp(`(?:\\bcxa\\s+|src[\\\\/]cli\\.mjs\\s+)${m.word}\\b`).test(text),
+  );
+  results.push({
+    ruleId: 'quickstart-content',
+    label: 'QUICKSTART 覆盖主线',
+    verdict: missing.length ? 'fail' : 'pass',
+    detail: missing.length
+      ? `少了：${missing.map((m) => `cxa ${m.word}（${m.why}）`).join('；')}`
+      : '登录 / 向导 / 刷课三条主线都在',
+  });
+
+  return summarizeVerdicts(results);
+}
+
+/* ------------------------------------------------------------------ */
 /* 汇总                                                                */
 /* ------------------------------------------------------------------ */
 
@@ -514,6 +578,7 @@ export function auditAll(input) {
     { name: 'Skill 覆盖', ...auditSkillCoverage(docs, manifest) },
     { name: '版本一致性', ...auditVersions(manifest, pkgVersion) },
     { name: '过时结论', ...auditStaleClaims(docs) },
+    { name: '入口文档', ...auditEntryDocs(docs) },
   ];
 
   const total = groups.reduce(

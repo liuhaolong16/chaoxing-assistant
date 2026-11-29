@@ -539,14 +539,49 @@
       "stability": "beta",
       "summary": "**把课件正文变成复习手册骨架**：读 `--download --extract` 产出的 `_text/*.txt`，按页切、按章归，抽出老师课件里的题（选择/判断/计算/问答）并给出题目密度排序。**它不写手册**——写手册要讲原理、押题，那是模型的事；工具只负责把「老师自己给过的题」一道不漏地摆出来。",
       "inputs": {
-        "required": ["dir（_text 目录）"],
-        "optional": ["course（标题用）", "out（写 markdown 到文件，不给就打到 stdout）", "docx（写 Word 文档，给学生的那份）", "extra（外部题库文件：先与老师题去重，报「重复 N / 新增 M」+ 最高相似度）", "json（输出结构化数据）"],
+        "required": [
+          "dir（_text 目录）"
+        ],
+        "optional": [
+          "course（标题用）",
+          "out（写 markdown 到文件，不给就打到 stdout）",
+          "docx（写 Word 文档，给学生的那份）",
+          "extra（外部题库文件：先与老师题去重，报「重复 N / 新增 M」+ 最高相似度）",
+          "json（输出结构化数据）"
+        ],
         "onMissing": "缺 --dir 或目录里没有 .txt 时退出码 2，并提示先跑 materials --download --extract"
       },
       "returns": {
         "ok": "{ok, totalPages, questions:[{type,stem,options,answer,page,file}], density:[{chapter,questions,pages}], gaps:[{file,why}], stats:{choice,tf,calc,qa,unanswered}}",
         "fail": "目录不存在/没有 txt → 退出 2；某份课件有「答案：」但一道都抽不出 → 进 gaps，不假装覆盖",
         "caveat": "只读课件正文，**不含联网历年真题**，也不做图片 OCR。判断题靠答案是不是「正确/错误」来判，不是靠题型标签。"
+      }
+    },
+    {
+      "id": "setup",
+      "cli": "cxa setup",
+      "mcp": null,
+      "kind": "setup",
+      "since": "0.13.0",
+      "stability": "stable",
+      "summary": "开箱向导：环境自检 → 登录 → 验证 → 选提醒方式 → （可选）装/导 → （可选）配推送。新人第一条命令。",
+      "inputs": {
+        "required": [],
+        "optional": [
+          "--json",
+          "--dry-run",
+          "--yes",
+          "--step <id>",
+          "--delivery A|B",
+          "--push-url <地址>",
+          "--ics-dir <目录>"
+        ],
+        "onMissing": "默认交互式从第 0 步走到最后；--dry-run 只打印计划不动系统"
+      },
+      "returns": {
+        "ok": "退出码 0（全部步骤 settled；skip 也算 settled）",
+        "fail": "退出码 1，并在 stdout 写清卡在哪一步、下一步该干什么",
+        "json": "{steps[{id,title,status,evidence?}],next,nextTitle,nextCommand,counts,done,requiresConsent,dryRun}"
       }
     }
   ],

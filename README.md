@@ -6,6 +6,26 @@
 
 ---
 
+## 30 秒开始
+
+```bash
+git clone https://github.com/liuhao16/chaoxing-assistant.git
+cd chaoxing-assistant
+node src/cli.mjs setup        # 环境 → 登录 → 验证 →（可选）提醒/推送
+```
+
+登录后立刻能用的最主要功能是**刷课过任务点**：
+
+```bash
+node src/cli.mjs courses                              # 拿 cid / clz
+node src/cli.mjs play --cid <id> --clz <id> --rate 2  # 有头真实浏览器、静默连播、二倍速
+```
+
+**新人只需读 [QUICKSTART.md](QUICKSTART.md)（70 行内）**；提醒/推送都是可选项，不要也能用。
+细节按需查：[命令手册](dsh/skills/cxstudy/SKILL.md) · [能力边界](AGENT-CONTRACT.md) · [提醒两条路](docs/REMIND-DELIVERY.md)
+
+---
+
 ## 它能做什么
 
 | 想做的事 | 一句话 | 命令 |
@@ -25,7 +45,7 @@
 | 加自己学校的源 | 给模板 + 提示词，让**你的 AI** 去拆解并复刻 | `cxa info sources` |
 | 看云盘 | 根目录列表（需浏览器，约 8 秒） | `cxa pan` |
 
-**23 个命令，11 个 MCP 工具，470 条单测，18 项自检。**
+**24 个命令，11 个 MCP 工具，489 条单测，18 项自检。**
 
 > **拉不下 GitHub？**（没有加速工具 / 公司网络 / 只想要个 zip）
 > 看 [`docs/INSTALL-WITHOUT-GH.md`](docs/INSTALL-WITHOUT-GH.md) —— 三条路：离线包 / 镜像站 / jsDelivr 单文件。
@@ -341,10 +361,11 @@ node scripts/selftest.mjs    # 全量自检（语法/单测/密钥/命令/MCP/�
 
 | 文档 | 给谁 | 讲什么 |
 |---|---|---|
+| [`QUICKSTART.md`](QUICKSTART.md) | **人 + 任何 AI** | **入口**：70 行内跑通装→登录→验证→刷课→（可选）提醒 |
 | [`AGENT-CONTRACT.md`](AGENT-CONTRACT.md) | **所有 AI** | **契约**：能力边界、决策树、五个必踩的坑、演进规则 |
 | [`manifest.json`](manifest.json) | **机器** | 能力清单（JSON）：命令、MCP 工具、参数、`kind`、弃用、边界 |
-| [`dsh/skills/cxstudy/SKILL.md`](dsh/skills/cxstudy/SKILL.md) | **DSH** | 技能：23 条命令什么时候用、坏了怎么查 |
-| [`llms.txt`](llms.txt) | **任何 AI** | 一页自包含说明：是什么、怎么装、怎么用、边界 |
+| [`dsh/skills/cxstudy/SKILL.md`](dsh/skills/cxstudy/SKILL.md) | **DSH** | 技能：24 条命令什么时候用、坏了怎么查 |
+| [`llms.txt`](llms.txt) | **任何 AI** | 索引：想做什么 → 读哪份（不再复述操作细节） |
 
 `CLAUDE.md` / `.cursorrules` / `GEMINI.md` 是三个客户端的导流文件（各一行，指向契约）。
 
@@ -391,16 +412,17 @@ src/
   notify/     推送通道（5 个）+ 配置
   study/      备考档案（聚合 + 章节识别 + 证据分级）
   paths.mjs   配置目录解析（CXA_HOME）
-  cli.mjs     CLI 入口（23 个子命令）
+  cli.mjs     CLI 入口（24 个子命令）
 mcp/server.mjs  MCP server（stdio，  11 个工具）
-scripts/        独立脚本（自检 / 夹具生成 / 播放器 / 探测）
+scripts/        独立脚本（自检 / 开箱向导 setup / 装提醒 install-remind / 夹具生成 / 播放器 / 探测）
 test/           单测 + fixtures（真实响应裁剪，不是手写理想 HTML）
 docs/           文档
 
 # 交付层（给其他 AI 客户端，改命令时必须同步 manifest.json）
+QUICKSTART.md       入口（≤70 行，新人/AI 只读这一份就够）
 manifest.json       能力清单（机器可读）
 AGENT-CONTRACT.md   契约：边界 / 决策树 / 五个坑 / 演进规则
-llms.txt            一页自包含说明
+llms.txt            索引：想做什么 → 读哪份
 CLAUDE.md / .cursorrules / GEMINI.md   三个客户端导流（各一行）
 dsh/skills/cxstudy/SKILL.md            DSH 技能
 extension/      浏览器扩展（另一条记账路径）

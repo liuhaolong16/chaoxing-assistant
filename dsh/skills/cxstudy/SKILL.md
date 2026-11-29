@@ -27,6 +27,20 @@ description: 超星学习通小助手。读课程/章节进度、后台静默播
 
 ## 一、先做这一步（永远）
 
+**第一次在这台机器上用，或用户说「不知道怎么开始」** → 直接跑向导，别自己拼命令：
+
+```bash
+cxa setup                 # 环境→登录→验证→（可选）提醒/推送；七步，每步都说清要用户做什么
+cxa setup --dry-run       # 只看计划，不动系统
+cxa setup --json          # 机器可读：{steps,next,nextCommand,requiresConsent}
+cxa setup --delivery none # 用户不要提醒时：只做登录+验证
+```
+
+登录通过后，**最主要的用途是刷课过任务点**（`cxa play --cid --clz [--rate 2]`）；
+课表 / 提醒 / 推送都是**可选项**，用户不要就别装。
+
+然后才是日常自检：
+
 ```bash
 cxa auth status
 ```
@@ -44,7 +58,7 @@ cxa courses          # 输出 courseId / clazzId / cpi —— 后面几乎所有
 
 ---
 
-## 二、23 条命令，按场景分
+## 二、24 条命令，按场景分
 
 ### 查数据（只读，直接跑）
 
@@ -369,7 +383,7 @@ cxa quiz ... --answers .cxstudy-questions/quiz-<kid>/ANSWERS.json --save-only
   `cx_exams`（考试）、`cx_notices`（通知与作业）、`cx_materials`（资料区）、
   `cx_schedule`（课表）、`cx_play`（后台播放，**会改进度**）、`cx_quiz`（作业取题/交答案）、
   `cx_library`（**图书馆：分类号 → 借阅区，纯查表零网络**）、`cx_gates`（判据门）
-- **有 shell** → `cxa <子命令> --json`（23 个命令，`--json` 出机器可读）
+- **有 shell** → `cxa <子命令> --json`（24 个命令，`--json` 出机器可读）
 - **只能读写文件** → `.captcha-tmp/`、`.cxstudy-questions/` 里的 JSON
 - **只能读文档** → `llms.txt`（一份自包含的完整说明）
 

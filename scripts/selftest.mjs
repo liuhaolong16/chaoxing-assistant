@@ -141,6 +141,8 @@ record(
 /* ---------------------------------------------------------------- 6. 文档 */
 console.log('\n[6/8] 文档');
 const REQUIRED_DOCS = [
+  // 入口：新人/AI 只读这一份就够（尺寸由 auditEntryDocs 卡住）
+  'QUICKSTART.md',
   'README.md',
   'llms.txt',
   'AGENTS.md',

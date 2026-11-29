@@ -1,213 +1,55 @@
-# 超星学习通小助手 (chaoxing-assistant)
+# cxstudy-toolkit · 给 AI 客户端的索引（llms.txt）
 
-> 这份文件是给 AI 客户端读的。人读的版本见 README.md。
-> 你可以直接把本仓库地址丢给 AI，让它读这份文件后帮你装。
->
-> **更完整的契约见 `AGENT-CONTRACT.md`**（能力边界、决策树、五个必踩的坑、演进规则）；
-> **机器可读的能力清单见 `manifest.json`**（不用解析 Markdown，直接读 JSON）。
+> **先读 `QUICKSTART.md`**（≤70 行：装 / 登录 / 验证 / 刷课 / 提醒都在里面）。
+> 本文件只是索引：告诉你「想做什么 → 读哪份」，不重复操作细节。
+> 想要机器可读的能力清单，直接读 `manifest.json`（不用解析 Markdown）。
 
 ## 这是什么
 
-一个零第三方依赖的 Node 工具（Node >= 22），把超星学习通/学习通 PC 端的能力整理成三种接口：
+超星学习通小助手。命令行 `cxa`（旧别名 `cxstudy`），**零第三方依赖**，Node ≥ 22。
+三种接入形态：CLI（`cxa <子命令> --json`）、MCP server（`node mcp/server.mjs`，11 个工具）、
+文件协议（`.captcha-tmp/`、`.cxstudy-questions/` 里读写 JSON）。
 
-- **CLI**：命令 `cxa`（旧别名 `cxstudy`），23 个子命令
-- **MCP server**：`node mcp/server.mjs`（stdio，newline-delimited JSON-RPC），11 个工具
-- **文件协议**：`.captcha-tmp/`、`.cxstudy-questions/` 等目录里读写 JSON，任何能读文件写文件的客户端都能接
-
-## 能力清单
-
-### 查
-
-| 做什么 | 命令 | MCP |
-|---|---|---|
-| 会话自检 | `cxa auth status` | `cx_status` |
-| 课程列表 | `cxa courses` | `cx_courses` |
-| 章节与任务点进度 | `cxa chapters --cid --clz` | `cx_chapters` |
-| 考试安排（默认只要未结束的） | `cxa exams [--all]` | `cx_exams` |
-| 通知中心 | `cxa notices [--work]` | `cx_notices` |
-| 资料区（列/搜/下载） | `cxa materials --find <词>` | `cx_materials` |
-
-### 课表与时间安排
-
-| 做什么 | 命令 |
-|---|---|
-| 当前周课表 | `cxa schedule` |
-| 今天 / 明天 + 空闲时段 | `cxa schedule --today` / `--tomorrow` |
-| **导出手机日历（带提前提醒）** | `cxa schedule --ics <目录>` |
-| 未来 N 天：课 + 考试 + 空闲 | `cxa plan [--days 14]` |
-| 一段粘给 AI 的 Markdown 简报 | `cxa brief [--days 7]` |
-
-**`.ics` 是唯一离线也会响的提醒方式**（系统日历推送）。每个事件带提前 20 分钟
-的 VALARM，可用 `--alarm N` 改、`--no-alarm` 关。
-
-### 备考档案
-
-```
-cxa exam --course <课程名> [--out <目录>] [--json] [--no-video]
-```
-
-把四个来源按课程聚合成一份 Markdown：资料区（**按价值分级**：教案/大纲/习题优先，
-普通课件次之）/ 考试（倒计时）/ 通知附件（作业入口带 url）/ 通知正文（老师通知）。
-
-**它给的是「分级证据」，不是「复习重点」。**
-
-哪些是重点取决于老师考纲和你自己的掌握程度，程序不知道。所以它做的是：
-把真实证据按可信度排好（**有作业的章 > 只有课件的章**；教案/大纲/习题 > 普通 PPT；
-外加每章视频总时长作参考），档案末尾附一段可粘给 AI 的提示词，
-并明确要求「信息不够就直接说缺什么，不要编」。
-
-**它的局限（会写进档案正文）**：区分度依赖「作业 + 教案 + 视频时长」。
-一门课只有课件 PDF 时，档案会退化成"课件清单"，**排不出优先级** —— 这时它会明说，
-并给三条替代路径（精读教案 / 做习题 / 联网查考纲）。
-
-`--no-video` 跳过视频时长采集（省一次浏览器启动 + N 次请求，约 10 秒）。
-
-### 刷课
-
-| 做什么 | 命令 | MCP |
-|---|---|---|
-| 后台静默连播视频 | `cxa play --cid --clz` | `cx_play` |
-| 判据门 | `cxa check` | `cx_gates` |
-
-### 推送到手机
-
-```
-cxa notify channels        # 列出 5 个通道与各自怎么拿 key
-cxa notify set --channel <通道> --key <key>
-cxa notify test            # 发测试消息
-cxa notify brief           # 推简报
-```
-
-通道：`wecom`（企业微信）/ `feishu`（飞书）/ `dingtalk`（钉钉）/
-`serverchan`（Server酱，微信）/ `pushplus`（PushPlus，微信）。全部零依赖。
-
-**可靠性**：`.ics` + 手机系统日历 ★★★★★（离线也响）；`cxa notify` ★★★☆☆（电脑要开机）。
-
-## 安装（选一条）
+四个人类入口：
 
 ```bash
-npm install -g github:liuhaolong16/chaoxing-assistant
-git clone https://github.com/liuhaolong16/chaoxing-assistant.git && cd chaoxing-assistant && node src/cli.mjs
-install.cmd     # Windows 一键
+cxa setup                     # 新人向导：环境 → 登录 → 验证 → （可选）提醒/推送
+cxa auth status               # 任何异常先跑这个（90% 是登录态过期）
+cxa check                     # 现在能不能用（6 道判据门，红项带 evidence）
+node scripts/selftest.mjs     # 怀疑项目坏了（18 项，空输出算失败）
 ```
 
-要求 Node >= 22。**路径里有空格也可以**（已实测）。
+## 想做什么 → 读哪份
 
-## 第一次用（三步）
-
-```bash
-cxa auth login      # 开有头浏览器，你手动扫码/输账号，cookie 落盘
-cxa auth status     # 确认会话可用
-cxa courses         # 看有哪些课
-```
-
-cookie 存 `~/.cxstudy-toolkit/cookies.json`，可用环境变量 `CXA_HOME` 改到别处。
-**不会上传任何地方。**
-
-## 接入 AI 客户端
-
-### 已经支持 MCP 的（Claude Code / Cursor / WorkBuddy / 千问桌面端）
-
-MCP 配置（stdio）：
-
-```json
-{
-  "mcpServers": {
-    "chaoxing": {
-      "command": "node",
-      "args": ["<仓库绝对路径>/mcp/server.mjs"]
-    }
-  }
-}
-```
-
-**建议的调用顺序**：`cx_status` → `cx_schedule` → `cx_exams` → `cx_notices` → `cx_materials`。
-出问题先跑 `cx_status`。
-
-### 手机端 AI（豆包 / WorkBuddy / 千问）
-
-**它们可以远程操控你的电脑**，所以能调用本项目的命令与 MCP 工具。
-详见 `docs/AI-CLIENT-INTEGRATION.md`（含官方来源链接）。三条已验证的事实：
-
-- **WorkBuddy**：手机是桌面端的「远程控制台」——手机发指令、**在电脑上执行**，
-  能远程配置连接器，能**遥控电脑建定时任务**（每天/每周），任务完成**主动通知到手机**。
-- **豆包**：电脑装「豆包电脑版」+ 手机同账号，在「工作任务」→「云电脑」→「添加新的本地电脑」
-  授权后，**手机下达任务、电脑端读取本地文件并执行**，结果回传手机。
-- **千问**：Qwen Chat 桌面客户端支持调用 MCP；手机端远程操控未找到官方文档，不猜。
-
-**"到点提醒"的正确做法**：手机上给电脑建一个定时任务（每天 7:30 跑 `cxa brief`），
-电脑执行后把结果推回手机。**不是靠聊天 AI 主动推送**，而是 AI 的定时任务 + 通知。
-
-**失效面**：电脑关机/断网/睡眠 → 定时任务和远程指令都不执行。
-所以**不能漏的提醒（考试、交作业）一律走 `.ics` + 手机系统日历**。
-
-### 只有命令行、没有 MCP 的客户端
-
-让 AI 执行 `cxa <子命令> --json`，输出是机器可读的。
-
-### 纯网页版聊天
-
-只有这种情况才需要手动复制命令到终端。判断标准：**它有没有"远程操控电脑"或"MCP"的
-能力**——有就走上面两档，没有就只能手动。
-
-## 硬边界（请让 AI 遵守）
-
-| 不做 | 原因 |
+| 目的 | 文件 |
 |---|---|
-| 考试中的实时答题 | 那是作弊。考前生成复习档案才是本工具做的事 |
-| 伪造任务点完成状态 / 学习时长 | 视频一秒一秒真实播放，不伪造上报 |
-| 绕过验证码、设备指纹、行为风控 | 验证码的目的是区分人机 |
-| 多账号批处理 | 只服务使用者自己的账号 |
-| 分发盗版教材 / 维护题库服务器 | — |
-| **生成"复习重点"** | 没有考纲时只能编，编出来的会把复习方向带偏。给分级证据是另一回事 |
+| 装 / 登录 / 第一次跑通 | `QUICKSTART.md` |
+| 每条命令什么时候用、坏了怎么查 | `dsh/skills/cxstudy/SKILL.md` |
+| 能力边界 / 决策树 / 必踩的坑 / 演进规则 | `AGENT-CONTRACT.md` |
+| 机器可读能力清单（改命令必须同步） | `manifest.json` |
+| 提醒两条路（电脑推 vs 手机日历）取舍 | `docs/REMIND-DELIVERY.md` |
+| 无人值守给别人装（AI 驱动） | `docs/AUTO-INSTALL.md` |
+| 推送通道怎么接 | `docs/PUSH-GUIDE.md` |
+| 备考档案为什么这么排（信源优先级） | `docs/EXAM-PREP-PRIORITY.md` |
+| 架构 / 接口 / 实测发现 | `docs/ARCHITECTURE.md`、`docs/API.md`、`docs/PROGRESS-FINDINGS.md` |
+| 其它客户端怎么接 | `docs/AI-CLIENT-INTEGRATION.md` |
 
-## 关于「播放了进度不涨」
+## 三个必须知道的判据（都是实测踩出来的）
 
-这是本项目踩过最深的坑，**答案在 2026-11-28 变了**（旧版本说"必须装扩展"，已不准确）。
+- **HTTP 200 ≠ 成功**：下载接口无权限也返 200（正文是 15 字节错误文案，要看魔数）；
+  推送接口常返 200 但业务码非 0（要看 `errcode` / `code`）。
+- **`.ics` 用 UTC 不用 TZID**：缺 VTIMEZONE 时客户端按本地时间解析，整表偏 8 小时；
+  每个 VEVENT 必须带 VALARM，否则导入后是静默日程、不会响。
+- **播放要四条同时成立**：真实 Chrome profile、从章节页点进带 `enc`、关后台节流、关窗口节流。
+  少一条就「播了但任务点不变绿」。播了没涨先跑 `cxa check`。
 
-**记账需要四个条件同时成立**：
+## 六条硬边界（不做）
 
-1. **从 `studentcourse` 章节列表点击进入** —— 直接跳 `cards` 不记账
-2. **`enc` 由平台页面在加载时下发，不可自行构造** —— 只能从真实页面取
-   （实现见 `src/browser/player.mjs` 的 `startPlayback`）
-3. **真实 Chrome profile + cookies**（无痕/临时 profile 的 cookie 不完整）
-4. **关掉后台节流**（`--disable-background-timer-throttling` 等四个 flag，否则后台标签页被降频到 1Hz）
+不伪造任务点/学习时长 · 不做考试中答题 · 不绕过验证码与风控 · 不做多账号批量 ·
+不分发盗版教材 · 不编造复习重点。
 
-`cxa play` 已实现这四条。**少了任何一条，视频会播但任务点不变绿。**
+## 改这个项目前
 
-**自己刷的那部分查得出来**：每次真播会在 `.cxstudy-evidence/play-<jobid>.json`
-留一串递增的 `currentTime` 采样；`cxa check --before <n> --after <m> --total <t>`
-的 `authentic` 门会判「进度涨了但本机没有播放证据 → 不是 `cxa play` 播的」。
-
-**`cxa play` 已实现这四条，能记账。** 浏览器扩展（`extension/`）是另一条等价路径，
-**不是唯一路径**。
-
-如果播了仍不涨，按顺序查：`cxa auth status` → `cxa check` → 看四条件缺哪条。
-
-原因与实测证据见 `docs/PROGRESS-FINDINGS.md`。
-
-### 另一个不可逆推的东西：云盘 enc
-
-云盘接口的 `enc` 是**服务端签发**的，绑定参数、严格校验。
-本机实测 **43 种 md5 组合全试过**都不对，反推这条路已经堵死。
-
-唯一可行方式是 **CDP 从真实页面现取**（`cxa pan` 约 8 秒）。
-这不叫慢，这叫没有别的办法。
-
-## 出问题先看
-
-| 现象 | 先跑 |
-|---|---|
-| 任何异常 | `cxa auth status` |
-| 报「未登录」 | `cxa auth login` |
-| 列表为空 | `cxa check`，看是哪道门红了 |
-| 推送没收到 | `cxa notify test`，看返回的业务码 |
-| MCP 连不上 | `node mcp/server.mjs` 手工发一个 initialize 看有没有回包 |
-| 想确认项目没坏 | `node scripts/selftest.mjs`（语法/单测/密钥/命令/MCP/文档 8 项） |
-
-## 项目坐标
-
-- 仓库：https://github.com/liuhaolong16/chaoxing-assistant
-- 旧名：`cxstudy-toolkit`（GitHub 自动重定向）
-- CLI 旧名：`cxstudy`（与 `cxa` 等价）
-- License：MIT
+读 `AGENTS.md`（结构 + 硬性约定 + 已知坑 + 判据门）。
+改完必须 `node scripts/selftest.mjs` 全绿；**改了命令/工具/版本号，`manifest.json` 必须同步**，
+否则交付面一致性门会红。

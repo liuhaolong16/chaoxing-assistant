@@ -28,6 +28,7 @@
     "llms.txt",
     "AGENTS.md",
     "CHANGELOG.md",
+    "QUICKSTART.md",
     "README.md",
     "DISCLAIMER.md",
     "LICENSE"
@@ -43,7 +44,8 @@
     "mcp": "node mcp/server.mjs",
     "brief": "node src/cli.mjs brief",
     "remind": "node src/cli.mjs remind",
-    "today": "node src/cli.mjs schedule --today"
+    "today": "node src/cli.mjs schedule --today",
+    "setup": "node scripts/setup.mjs"
   },
   "keywords": [
     "chaoxing",

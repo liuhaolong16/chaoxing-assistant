@@ -58,6 +58,7 @@ import { fetchWorkList, workToICS } from './api/work.mjs';
 import { fetchExamList, examToICS } from './api/examlist.mjs';
 import { fetchScoreSummary } from './api/score.mjs';
 import { fetchToday } from './api/today.mjs';
+import { fetchPbl } from './api/pbl.mjs';
 import { runGates, summarize } from './gates/index.mjs';
 import { auditAll, renderAuditReport, AUDIT_DOC_FILES } from './audit/rules.mjs';
 import {
@@ -153,6 +154,7 @@ const USAGE = `
   cxa examlist --all [--limit N] [--ics <目录>]  跨课汇总待处理考试（默认 5 门，优先有考试通知的课）
   cxa score --cid <id> --clz <id>         成绩汇总（只读）：作业分 + 考试分（均值/最值；不编绩点）
   cxa score --all [--limit N]             跨课成绩总览（默认 5 门，优先有作业/考试通知的课）
+  cxa pbl --cid <id> --clz <id>           分组任务(PBL)列表（只读；有任务时输出页面原文，不假解析）
   cxa doctor [--cid --clz]                能力自检：登录/课程/章节/统计/签到各跑一次真实请求
   cxa check [--cid --clz]                 跑判据门
   cxa audit [--json] [--fix] [--with-tests]   交付面审计：文档数字/清单/过时结论 vs 实现
@@ -3226,6 +3228,34 @@ async function cmdScore() {
 }
 
 /** 能力自检：把已探通的入口各跑一次真实请求，输出「能力 × 状态」表。skip = 判不了，不是失败。 */
+/** 分组任务(PBL)列表（只读）：有任务时输出页面原文，不假解析。 */
+async function cmdPbl() {
+  const rc = await resolveCourseArg();
+  if (!rc.ok) fail(rc.reason);
+  const courseId = rc.course.courseId;
+  const classId = rc.course.clazzId;
+  const personId = rc.course.cpi || num('cpi');
+
+  const session = await ChromeSession.launch({ headless: !has('headed'), cookies: loadCookies() });
+  try {
+    const r = await fetchPbl(session, { courseId, classId, personId });
+    if (!r.ok) {
+      log('✖ ' + r.reason);
+      return 1;
+    }
+    if (has('json')) {
+      log(JSON.stringify(r));
+      return 0;
+    }
+    log(`课程: ${rc.course.name || courseId} · 分组任务`);
+    log(r.hasTasks ? r.text : '暂无任务');
+    if (r.hasTasks) log('（结构未验证：只输出页面原文，不做假解析）');
+    return 0;
+  } finally {
+    await session.close();
+  }
+}
+
 async function cmdDoctor() {
   const rows = [];
   const add = (id, status, detail) => rows.push({ id, status, detail });
@@ -3460,6 +3490,8 @@ async function main() {
       return cmdExamList();
     case 'score':
       return cmdScore();
+    case 'pbl':
+      return cmdPbl();
     case 'doctor':
       return cmdDoctor();
     case 'check':

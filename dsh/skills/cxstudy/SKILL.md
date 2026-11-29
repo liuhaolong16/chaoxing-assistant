@@ -58,7 +58,7 @@ cxa courses          # 输出 courseId / clazzId / cpi —— 后面几乎所有
 
 ---
 
-## 二、31 条命令，按场景分
+## 二、32 条命令，按场景分
 
 ### 查数据（只读，直接跑）
 
@@ -72,6 +72,7 @@ cxa courses          # 输出 courseId / clazzId / cpi —— 后面几乎所有
 | 有哪些作业 / 作业多少分 | `cxa work --cid <id> --clz <id>`（状态/分数/截止，只读）；加 `--all [--limit N]` 跨课汇总待处理，加 `--ics <目录>` 导出手机日历 |
 | 有哪些考试 / 考试多少分 | `cxa examlist --cid <id> --clz <id>`（状态/时间/分数，只读，不代考）；加 `--all` 跨课，加 `--ics <目录>` 导出日历 |
 | 这门课我多少分 / 平均分 | `cxa score --cid <id> --clz <id>`（作业分+考试分汇总，不编绩点）；加 `--all` 跨课总览 |
+| 有没有分组任务(PBL) | `cxa pbl --cid <id> --clz <id>`（只读；有任务时输出页面原文，不假解析） |
 
 ### 跨课与导出（2026-11-29 新增）
 
@@ -406,7 +407,7 @@ cxa quiz ... --answers .cxstudy-questions/quiz-<kid>/ANSWERS.json --save-only
   `cx_doctor`（能力自检：pass/skip/fail 三态）、`cx_today`（今日聚合）、
   `cx_work`（作业列表：状态/分数/截止）、`cx_examlist`（考试列表：状态/时间/分数）、
   `cx_score`（成绩汇总：作业分+考试分，不编绩点）
-- **有 shell** → `cxa <子命令> --json`（31 个命令，`--json` 出机器可读）
+- **有 shell** → `cxa <子命令> --json`（32 个命令，`--json` 出机器可读）
 - **只能读写文件** → `.captcha-tmp/`、`.cxstudy-questions/` 里的 JSON
 - **只能读文档** → `llms.txt`（一份自包含的完整说明）
 

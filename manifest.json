@@ -195,6 +195,24 @@
       }
     },
     {
+      "id": "pbl",
+      "cli": "cxa pbl",
+      "mcp": null,
+      "kind": "read",
+      "since": "0.13.0",
+      "stability": "beta",
+      "summary": "分组任务(PBL)列表（只读）。有任务时输出页面原文（行结构未验证，不假解析）；无任务输出「暂无任务」。",
+      "inputs": {
+        "required": ["--cid", "--clz"],
+        "optional": ["--cpi", "--json"],
+        "onMissing": "报错退出"
+      },
+      "returns": {
+        "ok": "{ok, hasTasks, text, title}",
+        "caveat": "任务条目解析待有数据的课再写；当前两门课都「暂无任务」。"
+      }
+    },
+    {
       "id": "exams",
       "cli": "cxa exams",
       "mcp": "cx_exams",

@@ -19,6 +19,7 @@ const STEPS = [
   ['live-matrix', 'scripts/probe-commands.mjs'],
   ['json-contract', 'scripts/probe-json-contract.mjs'],
   ['mcp-contract', 'scripts/probe-mcp-contract.mjs'],
+  ['smoke', 'scripts/smoke.mjs'],
 ];
 
 /** 从输出里取最后一行形如 "21/21 通过" 的汇总。 */
@@ -69,10 +70,12 @@ const status = {
   commit,
   allOk,
   results,
-  note: '凭证只代表跑的时刻；代码改动后需重跑。三项：live-matrix（真跑+形态）/ json-contract（--json 合法）/ mcp-contract（MCP isError+JSON）',
+  note: '凭证只代表跑的时刻；代码改动后需重跑。四项：live-matrix（真跑+形态）/ json-contract（--json 合法）/ mcp-contract（MCP isError+JSON）/ smoke（关键段齐全）',
 };
 fs.writeFileSync(path.join(ROOT, 'docs', 'VERIFY-STATUS.json'), JSON.stringify(status, null, 2) + '\n', 'utf8');
 
-console.log(`\n${allOk ? '✓ 三项全过' : '✗ 有未通过项'} · commit=${commit} · ${at}`);
+console.log(
+  `\n${allOk ? '✓ 全部通过' : '✗ 有未通过项'}（${results.filter((r) => r.ok).length}/${results.length} 项） · commit=${commit} · ${at}`,
+);
 console.log(`凭证已写 docs/VERIFY-STATUS.json`);
 process.exit(allOk ? 0 : 1);

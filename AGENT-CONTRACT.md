@@ -76,6 +76,13 @@ AI 能直接用的结构化材料；能后台播放视频过任务点；能按�
 | 接口 | 什么时候用 | 入口 |
 |---|---|---|
 | **CLI** | 用户能开终端，或 AI 有 shell 权限 | `cxa <子命令>`，加 `--json` 出机器可读 |
+
+**`--json` 契约**（2026-11-29 补）：只读命令加 `--json` 后 **stdout 必是合法 JSON**，调用方可以直接 `JSON.parse`。
+
+- 支持结构化：`courses` / `chapters` / `stats` / `signin` / `today` / `work` / `examlist` / `score` / `pbl` / `exams` / `notices` / `schedule` / `doctor` / `check` / `audit`
+- 只有文本、无结构：`materials` / `plan` / `pan` / `library` → 返回 `{ ok: false, error, hint }`（**显式报不支持，不假装**）
+- `brief` → 返回 `{ ok: true, markdown }`
+- 复跑检查：`node scripts/probe-json-contract.mjs`（20 条只读命令，全部合法 JSON 才通过）
 | **MCP** | 客户端支持 MCP（Claude Code / Cursor / WorkBuddy / 千问桌面端） | `node mcp/server.mjs`（stdio） |
 | **文件协议** | 客户端只能读写文件 | `.captcha-tmp/`、`.cxstudy-questions/` 里的 JSON |
 

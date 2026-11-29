@@ -47,7 +47,8 @@
     "today": "node src/cli.mjs schedule --today",
     "setup": "node scripts/setup.mjs",
     "live:matrix": "node scripts/probe-commands.mjs",
-    "live:matrix:write": "node scripts/probe-commands.mjs --write"
+    "live:matrix:write": "node scripts/probe-commands.mjs --write",
+    "json:contract": "node scripts/probe-json-contract.mjs"
   },
   "keywords": [
     "chaoxing",

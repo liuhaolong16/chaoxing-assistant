@@ -22,6 +22,7 @@ export const CASES = [
   ['examlist', ['--cid', COURSE_XQ.cid, '--clz', COURSE_XQ.clz, '--json'], { ok: true, arrays: ['exams'] }],
   ['score', ['--cid', COURSE_YQ.cid, '--clz', COURSE_YQ.clz, '--json'], { ok: true }],
   ['pbl', ['--cid', COURSE_HY.cid, '--clz', COURSE_HY.clz, '--json'], { ok: true }],
+  ['inbox', ['--json'], { ok: true, arrays: ['messages'] }],
   ['exams', ['--json'], { ok: true, arrays: ['exams'] }],
   ['notices', ['--json'], { ok: true, arrays: ['notices'] }],
   ['materials', ['--cid', COURSE_HY.cid, '--clz', COURSE_HY.clz, '--json'], null],

@@ -1,4 +1,4 @@
-# 迭代报告 · 2026-11-29（第 1–30 轮）
+# 迭代报告 · 2026-11-29（第 1–39 轮）
 
 > 本报告汇总本轮迭代的**能力增量、修复、验证与未覆盖项**。
 > 数字全部可在仓库里复核（`manifest.json` / `git log` / `npm test` / `npm run selftest`）。
@@ -7,12 +7,13 @@
 
 | 项 | 起点（df3bf6f 之前） | 现在 | 变化 |
 |---|---|---|---|
-| CLI 命令 | 27 | **32** | +5（today / work / examlist / score / pbl） |
-| MCP 工具 | 14 | **18** | +4（cx_today / cx_work / cx_examlist / cx_score） |
-| 单测 | 515 | **538** | +23 |
+| CLI 命令 | 27 | **33** | +6（today / work / examlist / score / pbl / inbox） |
+| MCP 工具 | 14 | **20** | +6（cx_today / cx_work / cx_examlist / cx_score / cx_inbox / cx_pbl） |
+| 单测 | 515 | **541** | +26 |
 | 自检 | 18 项全绿 | 18 项全绿 | — |
-| 只读命令 live 矩阵 | 无 | **20/20**（exit 0 + 形态对） | 新增 |
-| `--json` 契约探针 | 无 | **20/20**（合法 JSON） | 新增 |
+| 只读命令 live 矩阵 | 无 | **21/21**（exit 0 + 形态对） | 新增 |
+| CLI `--json` 契约探针 | 无 | **21/21**（合法 JSON） | 新增 |
+| MCP 工具契约探针 | 无 | **18 个只读工具**（isError=false + 合法 JSON） | 新增 |
 
 ## 二、新增能力
 
@@ -23,6 +24,8 @@
 | `cxa examlist` | 课程考试列表：状态/时间/分数；`--all` 跨课；`--ics` 进日历 | 戏曲身段 1 条（待批阅） |
 | `cxa score` | 成绩汇总（作业+考试，均值/最值，**不编绩点**）；`--all` 跨课 | 平均 90.3 · 最高 100 · 最低 80 |
 | `cxa pbl` | 分组任务（只读；有任务输出原文，不假解析） | 氢能课「暂无任务」 |
+| `cxa inbox` | 收件箱/站内信（只读）：标题/时间/发件人/群发已读统计 | 20 条真实消息，含老师私信（「[李响] 《戏曲身段》 已读 39/40」） |
+| `cxa today --inbox` | 今日聚合 + 最近站内信前 3 条 | 待办 8 条（+「还有 6 条未显示」）+ 站内信 20 条 |
 | `cxa signin --watch [--push]` | 签到守卫：轮询 + 有新活动推手机（按 id 去重） | 轮询正常（无活动时未触发推送） |
 | `cxa work/examlist --ics` | 作业截止（提前 24h）/ 考试开始（提前 1h）进手机日历 | 127 行 ICS（中文正常） |
 
@@ -44,11 +47,12 @@
 
 | 工具 | 作用 | 入口 |
 |---|---|---|
-| `scripts/probe-commands.mjs` | 20 条只读命令真跑 + 形态检查 | `npm run live:matrix` / `live:matrix:write` |
-| `scripts/probe-json-contract.mjs` | 20 条 `--json` 输出合法性 | `npm run json:contract` |
+| `scripts/probe-commands.mjs` | 21 条只读命令真跑 + 形态检查 | `npm run live:matrix` / `live:matrix:write` |
+| `scripts/probe-json-contract.mjs` | 21 条 `--json` 输出合法性 | `npm run json:contract` |
+| `scripts/probe-mcp-contract.mjs` | 18 个只读 MCP 工具逐个真 call（isError + JSON） | `npm run mcp:contract` |
 | `scripts/probe-issues.mjs` | 讨论/PBL 入口探针 | 手动 |
 | `docs/COMMAND-LIVE-MATRIX.md` | 矩阵结果 | 生成 |
-| `docs/LIVE-COVERAGE.md` | 各入口探针结论（含否定结论） | — |
+| `docs/LIVE-COVERAGE.md` | 各入口探针结论（含否定结论、个人空间入口清单、截断审计） | — |
 | `docs/ROADMAP.md` | 候选矩阵与调研来源 | — |
 
 ## 五、未覆盖项与触发条件（不假装覆盖）
@@ -57,6 +61,9 @@
 |---|---|---|
 | 讨论区列表 | 页面可打开（tab + 编辑器），**列表区为空** | 找一门**有讨论**的课再验；旧结论「JS 抓不到」已修正为「可能没讨论」 |
 | 分组任务(PBL) 任务条目 | 页面可读，两门课都「暂无任务」 | 找一门**有 PBL 任务**的课 |
+| 小组 | 页面可读（「我的小组/新建小组/全部小组」），**暂无小组** | 加入小组后再验 |
+| 笔记 | 页面可读，**仅 1 条公开笔记**（价值低未实现） | 笔记多起来后再看是否值得做 |
+| 收件箱「加载更多」 | 只取首屏 20 条，`hasMore` 已显形 | 需要时再实现翻页 |
 | 签到推送的真实发送 | 代码就绪、通道已配（ggsuper） | 只在**有进行中活动**时触发；今天没有 |
 | 评教 | 个人空间与课程页都**没有入口** | **评教因校而异**（多在教务系统），不假设存在 |
 | 直播任务点 | 不替人看直播（边界） | — |
@@ -91,11 +98,20 @@ cd146c5 docs(readme)      能力表补 13 条
 76bde2c fix(cli)          --json 契约修复
 d96b869 docs(contract)    --json 契约清单 + json:contract
 e60d03c test(coverage)    矩阵升级为形态检查
+6059b10 docs(report)      第 1–30 轮迭代报告
+977cc10 fix(today)        today 截断显形（workTotal/examTotal）
+18a2bde fix(cli)          截断审计（courses/brief 补总数）
+a1c6d1c test(mcp)         MCP 契约探针（16/16）
+a36f86f feat(inbox)       cxa inbox（20 条真实消息）
+aaeb33b docs(probe)       个人空间入口清单
+214269d feat(today)       today --inbox
+5f3e2e9 feat(mcp)         cx_inbox（18→19）
+da1e706 feat(mcp)         cx_pbl（19→20）+ README 重复行
 ```
 
 ## 七、结论
 
-- 学生日常四件事（**课表 / 作业 / 考试 / 签到**）现在都有只读命令 + 跨课汇总 + 日历导出；
+- 学生日常五件事（**课表 / 作业 / 考试 / 签到 / 站内信**）现在都有只读命令 + 跨课汇总 + 日历导出；
 - 成绩（作业分 + 考试分）可查，且**明确不编绩点**；
 - 所有新增能力同时进了 **CLI 与 MCP**（AI 客户端可用）；
 - 覆盖证据是**可复跑的探针**（live 矩阵 + JSON 契约），不是口头声明；

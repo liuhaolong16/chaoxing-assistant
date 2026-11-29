@@ -152,6 +152,7 @@ const USAGE = `
   cxa examlist --cid <id> --clz <id> [--ics <目录>]  课程考试列表（只读）：状态/时间/分数；--ics 导出手机日历
   cxa examlist --all [--limit N] [--ics <目录>]  跨课汇总待处理考试（默认 5 门，优先有考试通知的课）
   cxa score --cid <id> --clz <id>         成绩汇总（只读）：作业分 + 考试分（均值/最值；不编绩点）
+  cxa score --all [--limit N]             跨课成绩总览（默认 5 门，优先有作业/考试通知的课）
   cxa doctor [--cid --clz]                能力自检：登录/课程/章节/统计/签到各跑一次真实请求
   cxa check [--cid --clz]                 跑判据门
   cxa audit [--json] [--fix] [--with-tests]   交付面审计：文档数字/清单/过时结论 vs 实现
@@ -3101,6 +3102,66 @@ async function cmdExamList() {
 
 /** 成绩汇总（只读）：作业分 + 考试分（均值/最值）；不编加权/绩点。 */
 async function cmdScore() {
+  // --all：跨课成绩总览（优先挑「通知里带作业/考试」的课，省得遍历 54 门）
+  if (has('all')) {
+    const limit = Math.max(1, Number(arg('limit') || 5));
+    const { courses } = await listCourses({ cookies: loadCookies() });
+    let targets = courses;
+    try {
+      const { notices } = await fetchAllNotices(request, { maxPages: 2 });
+      const ids = [...new Set(pickWorkItems(notices || []).map((w) => w.courseId).filter(Boolean))];
+      const byId = new Map(courses.map((c) => [String(c.courseId), c]));
+      const picked = ids.map((id) => byId.get(String(id))).filter(Boolean);
+      if (picked.length) targets = picked;
+    } catch {
+      /* 通知失败就退回全部课程 */
+    }
+    targets = targets.slice(0, limit);
+    log(`遍历 ${targets.length} 门课（每门约 20-40 秒）…`);
+    const session = await ChromeSession.launch({ headless: true, cookies: loadCookies() });
+    const rows = [];
+    try {
+      for (const c of targets) {
+        const r = await fetchScoreSummary(session, {
+          courseId: c.courseId,
+          classId: c.classId,
+          personId: c.personId,
+        });
+        rows.push(r.ok ? { course: c.name, ...r } : { course: c.name, error: r.reason });
+      }
+    } finally {
+      await session.close();
+    }
+    if (has('json')) {
+      log(JSON.stringify({ ok: true, courses: rows }));
+      return 0;
+    }
+    const fmt = (v) => (v == null ? '-' : String(Math.round(v * 10) / 10));
+    let totalScored = 0;
+    let totalSum = 0;
+    for (const r of rows) {
+      if (r.error) {
+        log(`\n【${r.course}】读取失败：${r.error}`);
+        continue;
+      }
+      log(
+        `\n【${r.course}】作业 ${r.work.total} 条（有分 ${r.work.scored}）平均 ${fmt(r.work.avg)} · 考试 ${r.exam.total} 条（有分 ${r.exam.scored}）`,
+      );
+      for (const n of r.work.scores || []) {
+        totalScored++;
+        totalSum += n;
+      }
+      for (const n of r.exam.scores || []) {
+        totalScored++;
+        totalSum += n;
+      }
+    }
+    if (totalScored) {
+      log(`\n跨 ${rows.length} 门课：有分 ${totalScored} 条，总平均 ${Math.round((totalSum / totalScored) * 10) / 10}`);
+    }
+    log('（只含已发布到学生会话的分数；加权/绩点不在此页，不编）');
+    return 0;
+  }
   const rc = await resolveCourseArg();
   if (!rc.ok) fail(rc.reason);
   const courseId = rc.course.courseId;

@@ -67,12 +67,13 @@ export async function fetchToday({
     out.warnings.push('课表异常：' + e.message);
   }
 
-  // 2) 最近考试
+  // 2) 最近考试（保留全量计数 examTotal，截断要显形）
   try {
     const ex = await pendingExams();
     if (ex.ok) {
-      out.exams = ex.exams
-        .filter((e) => e.start)
+      const all = ex.exams.filter((e) => e.start);
+      out.examTotal = all.length;
+      out.exams = all
         .slice(0, 5)
         .map((e) => ({
           name: e.name,
@@ -86,11 +87,14 @@ export async function fetchToday({
     out.warnings.push('考试读取异常：' + e.message);
   }
 
-  // 3) 待办 / 作业（通知附件；courseName 可能缺失，补 courseId 供调用方反查）
+  // 3) 待办 / 作业（通知附件；courseName 可能缺失，补 courseId 供调用方反查；
+  //    保留全量计数 workTotal，截断要显形）
   try {
     const n = await fetchAllNotices(request, { maxPages: 2 });
     if (n.ok) {
-      out.work = pickWorkItems(n.notices)
+      const all = pickWorkItems(n.notices);
+      out.workTotal = all.length;
+      out.work = all
         .slice(0, 8)
         .map((w) => {
           const m = String(w.url || '').match(/courseId=(\d+)/);

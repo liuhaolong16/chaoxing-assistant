@@ -2928,11 +2928,17 @@ async function cmdToday() {
       const when = e.days === 0 ? '今天' : e.days > 0 ? `还有 ${e.days} 天` : `${-e.days} 天前`;
       log(`  ${e.start}  ${e.name}  （${when}）`);
     }
+    if ((out.examTotal || 0) > out.exams.length) {
+      log(`  …还有 ${out.examTotal - out.exams.length} 场未显示（cxa exams 看全量）`);
+    }
     log('');
   }
   if (out.work.length) {
     log('待办 / 作业：');
     for (const w of out.work) log(`  [${w.course || '课程' + (w.courseId || '?')}] ${w.title}`);
+    if ((out.workTotal || 0) > out.work.length) {
+      log(`  …还有 ${out.workTotal - out.work.length} 条未显示（cxa work --all 看全量）`);
+    }
     log('');
   }
   if (out.signin) {

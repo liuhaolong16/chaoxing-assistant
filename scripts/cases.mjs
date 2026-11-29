@@ -17,7 +17,7 @@ export const CASES = [
   ['chapters', ['--cid', COURSE_HY.cid, '--clz', COURSE_HY.clz, '--json'], { ok: true, arrays: ['chapters'] }],
   ['stats', ['--cid', COURSE_HY.cid, '--clz', COURSE_HY.clz, '--json'], { ok: true, numbers: ['totalStudents', 'myRank', 'done', 'total'] }],
   ['signin', ['--cid', COURSE_HY.cid, '--clz', COURSE_HY.clz, '--json'], { ok: true, arrays: ['ongoing', 'finished'] }],
-  ['today', ['--json'], { arrays: ['lessons', 'exams', 'work'] }],
+  ['today', ['--json'], { arrays: ['lessons', 'exams', 'work'], numbers: ['workTotal', 'examTotal'] }],
   ['work', ['--cid', COURSE_YQ.cid, '--clz', COURSE_YQ.clz, '--json'], { ok: true, arrays: ['works'] }],
   ['examlist', ['--cid', COURSE_XQ.cid, '--clz', COURSE_XQ.clz, '--json'], { ok: true, arrays: ['exams'] }],
   ['score', ['--cid', COURSE_YQ.cid, '--clz', COURSE_YQ.clz, '--json'], { ok: true }],

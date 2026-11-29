@@ -89,7 +89,7 @@
     {
       "id": "stats",
       "cli": "cxa stats",
-      "mcp": null,
+      "mcp": "cx_stats",
       "kind": "read",
       "since": "0.13.0",
       "stability": "beta",
@@ -107,7 +107,7 @@
     {
       "id": "signin",
       "cli": "cxa signin",
-      "mcp": null,
+      "mcp": "cx_signin",
       "kind": "read",
       "since": "0.13.0",
       "stability": "beta",
@@ -356,7 +356,7 @@
     {
       "id": "doctor",
       "cli": "cxa doctor",
-      "mcp": null,
+      "mcp": "cx_doctor",
       "kind": "read",
       "since": "0.13.0",
       "stability": "beta",

@@ -23,6 +23,8 @@ import { fetchNoticesPage, fetchAllNotices, pickWorkItems } from '../src/api/not
 import { quizByKid, quizByKidSubmit } from '../src/api/quiz-flow.mjs';
 import { ChromeSession } from '../src/browser/cdp.mjs';
 import { playKnowledge, inspectKnowledge } from '../src/browser/player.mjs';
+import { fetchCourseStats } from '../src/api/stats.mjs';
+import { fetchSignin } from '../src/api/signin.mjs';
 import { runGates, summarize } from '../src/gates/index.mjs';
 import fs from 'node:fs';
 
@@ -323,6 +325,173 @@ const tools = {
       } finally {
         await session.close();
       }
+    },
+  },
+
+  cx_stats: {
+    description:
+      '课程进度统计：我的排名 / 任务完成数 / 讨论数 / 章节学习次数 / 学习天数 + 全班总人数（只读）。' +
+      '这是**进度统计，不是分数/绩点**——分数要老师发布成绩后才看得到。需要浏览器，约 10 秒。',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        courseId: { type: 'number' },
+        classId: { type: 'number' },
+        personId: { type: 'number', description: '不传则自动从课程列表推断' },
+      },
+      required: ['courseId', 'classId'],
+      additionalProperties: false,
+    },
+    async run(args) {
+      const cookies = loadCookies();
+      const { courses } = await listCourses({ cookies });
+      const personId =
+        args.personId || courses.find((c) => String(c.courseId) === String(args.courseId))?.personId;
+      if (!personId) return { error: '无法确定 personId，请显式传入' };
+
+      const session = await ChromeSession.launch({ headless: true, cookies });
+      try {
+        const s = await fetchCourseStats(session, {
+          courseId: args.courseId,
+          classId: args.classId,
+          personId,
+        });
+        return s.ok ? s : { error: s.reason };
+      } finally {
+        await session.close();
+      }
+    },
+  },
+
+  cx_signin: {
+    description:
+      '签到/课堂活动状态（只读）：进行中活动 + 已结束历史（类型/子类型/结束时间）。需要浏览器，约 10 秒。' +
+      '**不用于代签**——不碰位置/二维码/手势校验；签到要本人按老师要求完成。',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        courseId: { type: 'number' },
+        classId: { type: 'number' },
+      },
+      required: ['courseId', 'classId'],
+      additionalProperties: false,
+    },
+    async run(args) {
+      const cookies = loadCookies();
+      const session = await ChromeSession.launch({ headless: true, cookies });
+      try {
+        const s = await fetchSignin(session, { courseId: args.courseId, classId: args.classId });
+        return s.ok ? s : { error: s.reason };
+      } finally {
+        await session.close();
+      }
+    },
+  },
+
+  cx_doctor: {
+    description:
+      '能力自检：登录/课程/章节/统计/签到各跑一次真实请求，返回 pass/skip/fail 三态表。' +
+      'skip = 判不了/没给参数，不是失败；fail 才是入口坏了。给 courseId/classId 时连浏览器类入口一起跑。',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        courseId: { type: 'number' },
+        classId: { type: 'number' },
+        personId: { type: 'number' },
+      },
+      additionalProperties: false,
+    },
+    async run(args) {
+      const rows = [];
+      const add = (id, status, detail) => rows.push({ id, status, detail });
+      const cookies = loadCookies();
+      let hasCookie = false;
+      try {
+        hasCookie = Object.keys(cookies || {}).length > 0;
+      } catch {
+        hasCookie = false;
+      }
+
+      try {
+        const gates = await runGates({ only: ['env', 'auth'], context: { cookies } });
+        for (const g of gates) add(g.id, g.status, g.message);
+      } catch (e) {
+        add('env', 'fail', '运行环境门异常: ' + e.message);
+      }
+
+      if (hasCookie) {
+        try {
+          const { courses } = await listCourses({ cookies });
+          add('courses', 'pass', `${courses.length} 门课`);
+        } catch (e) {
+          add('courses', 'fail', e.message);
+        }
+      } else {
+        add('courses', 'skip', '未登录');
+      }
+
+      if (!args.courseId || !args.classId) {
+        add('chapters', 'skip', '未给 courseId/classId');
+        add('stats', 'skip', '未给 courseId/classId');
+        add('signin', 'skip', '未给 courseId/classId');
+      } else if (!hasCookie) {
+        add('chapters', 'skip', '未登录');
+        add('stats', 'skip', '未登录');
+        add('signin', 'skip', '未登录');
+      } else {
+        let personId = args.personId;
+        try {
+          const { courses } = await listCourses({ cookies });
+          personId =
+            personId || courses.find((c) => String(c.courseId) === String(args.courseId))?.personId;
+        } catch {
+          /* 缺 personId 时后续会如实报错 */
+        }
+        const session = await ChromeSession.launch({ headless: true, cookies });
+        try {
+          try {
+            const d = await listChapters(session, {
+              courseId: args.courseId,
+              classId: args.classId,
+              personId,
+            });
+            add('chapters', 'pass', `${d.chapters.length} 个知识点`);
+          } catch (e) {
+            add('chapters', 'fail', e.message);
+          }
+          try {
+            const s = await fetchCourseStats(session, {
+              courseId: args.courseId,
+              classId: args.classId,
+              personId,
+            });
+            add(
+              'stats',
+              s.ok ? 'pass' : 'fail',
+              s.ok ? `排名 ${s.myRank}/${s.totalStudents}` : s.reason,
+            );
+          } catch (e) {
+            add('stats', 'fail', e.message);
+          }
+          try {
+            const s = await fetchSignin(session, {
+              courseId: args.courseId,
+              classId: args.classId,
+            });
+            add(
+              'signin',
+              s.ok ? 'pass' : 'fail',
+              s.ok ? `进行中 ${s.ongoing.length} · 已结束 ${s.finished.length}` : s.reason,
+            );
+          } catch (e) {
+            add('signin', 'fail', e.message);
+          }
+        } finally {
+          await session.close();
+        }
+      }
+
+      return { ok: !rows.some((r) => r.status === 'fail'), rows };
     },
   },
 

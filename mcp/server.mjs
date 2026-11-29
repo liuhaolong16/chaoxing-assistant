@@ -29,6 +29,7 @@ import { fetchToday } from '../src/api/today.mjs';
 import { fetchWorkList } from '../src/api/work.mjs';
 import { fetchExamList } from '../src/api/examlist.mjs';
 import { fetchScoreSummary } from '../src/api/score.mjs';
+import { fetchInbox } from '../src/api/inbox.mjs';
 import { runGates, summarize } from '../src/gates/index.mjs';
 import fs from 'node:fs';
 
@@ -612,6 +613,27 @@ const tools = {
           classId: args.classId,
           personId,
         });
+        return r.ok ? r : { error: r.reason };
+      } finally {
+        await session.close();
+      }
+    },
+  },
+
+  cx_inbox: {
+    description:
+      '收件箱 / 站内信（只读）：标题 / 时间 / 发件人 / 群发已读统计。需要浏览器，约 10 秒。' +
+      '**不代发、不标已读、不删信**；只含首屏 20 条，hasMore 显形。',
+    inputSchema: {
+      type: 'object',
+      properties: {},
+      additionalProperties: false,
+    },
+    async run() {
+      const cookies = loadCookies();
+      const session = await ChromeSession.launch({ headless: true, cookies });
+      try {
+        const r = await fetchInbox(session);
         return r.ok ? r : { error: r.reason };
       } finally {
         await session.close();

@@ -215,7 +215,7 @@
     {
       "id": "inbox",
       "cli": "cxa inbox",
-      "mcp": null,
+      "mcp": "cx_inbox",
       "kind": "read",
       "since": "0.13.0",
       "stability": "beta",

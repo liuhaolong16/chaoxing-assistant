@@ -31,6 +31,7 @@ const TOOLS = [
   ['cx_notices', {}],
   ['cx_schedule', {}],
   ['cx_today', {}],
+  ['cx_inbox', {}],
   ['cx_library', {}],
   ['cx_gates', {}],
   ['cx_chapters', HY],

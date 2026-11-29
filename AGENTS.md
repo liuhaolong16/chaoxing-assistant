@@ -29,7 +29,7 @@ src/
   paths.mjs   配置目录解析（CXA_HOME，默认 ~/.cxstudy-toolkit）
   cli.mjs     CLI 入口（bin: cxa / cxstudy）
   index.mjs   对外导出
-mcp/server.mjs  MCP server（stdio，newline-delimited JSON-RPC， 18 个工具）
+mcp/server.mjs  MCP server（stdio，newline-delimited JSON-RPC， 19 个工具）
 scripts/        独立脚本：selftest / scan-secrets / snapshot-* / 播放器 / 探测
 test/           单测 + fixtures（真实响应裁剪，不是手写理想 HTML）
 docs/           架构、接口、实测发现、AI 接入

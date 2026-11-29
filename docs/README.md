@@ -10,6 +10,7 @@
 | [`ITERATION-REPORT.md`](ITERATION-REPORT.md) | **前 50 轮**的能力增量 / 修复 / 验证 / 未覆盖项（之后见 CHANGELOG 的 Unreleased 与 STATUS） |
 | [`NOT-DONE.md`](NOT-DONE.md) | **没做的事**五类：等数据 / 未实现 / 成本不做 / 边界外 / 范围外，每项带理由与触发条件 |
 | [`AI-NATIVE.md`](AI-NATIVE.md) | **这个项目是给 AI 的骨架，不是给人用的 App**：用户说大白话，AI 调工具；「要人补的数据」都改成「给 AI 的指引」 |
+| [`AI-DISPATCH.md`](AI-DISPATCH.md) | **给用户 AI 的分诊表**：用户说 X → 调哪个工具 → 拿到结果怎么答（含「不接」的场景） |
 | [`MULTI-SCHOOL.md`](MULTI-SCHOOL.md) | 多校适配：用一所学校打通，**差异点与探测方法交给用户的 AI** |
 | [`BOUNDARY-CONFLICT.md`](BOUNDARY-CONFLICT.md) | **边界冲突**：代码里实际有什么 vs 声明里说什么（三处冲突 + 三种走法，待用户裁决） |
 | [`VERIFY-STATUS.json`](VERIFY-STATUS.json) | 最近一次交付前验证的**凭证**（提交号 + 时间 + 四项结果） |

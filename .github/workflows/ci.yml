@@ -1,0 +1,31 @@
+name: ci
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      # 四道门 + 打包预检。任何一道红的都不许合。
+      - name: 单测
+        run: node --test test/*.test.mjs
+
+      - name: 自检（21 项，含交付层一致性）
+        run: node scripts/selftest.mjs
+
+      - name: 文档断链
+        run: node scripts/check-links.mjs
+
+      - name: 凭据扫描
+        run: node scripts/scan-secrets.mjs
+
+      - name: 打包预检
+        run: node scripts/pack-check.mjs

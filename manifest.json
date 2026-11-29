@@ -2,7 +2,7 @@
   "$comment": "本文件是「机器可读层」：任何 AI 客户端可以不读 Markdown，直接解析这里拿到能力清单。改命令时**必须同步这里**，否则 scripts/selftest.mjs 的一致性门会红。",
   "schemaVersion": "1",
   "contractVersion": "1.5.0",
-  "pkgVersion": "0.13.0",
+  "pkgVersion": "0.14.0",
   "entrypoints": {
     "cli": "cxa",
     "cliAlias": "cxstudy",
@@ -117,7 +117,7 @@
       "kind": "read",
       "since": "0.13.0",
       "stability": "experimental",
-      "summary": "课程讨论区（只读）：从课程首页找讨论入口 → 判「有讨论 / 空讨论 / 页面没进去」；条目结构未验证时只返回条目区原文，不猜字段。",
+      "summary": "课程讨论区：从课程首页找讨论入口（不猜 URL）→ 判「有讨论 / 空讨论 / 页面没进去」；带 --post/--content 时进入**发帖**（默认只预演，--yes 才真发）。条目结构未验证时只返回条目区原文，不猜字段。",
       "inputs": {
         "required": [
           "--cid",
@@ -132,6 +132,14 @@
       "returns": {
         "ok": "{ok, empty, items, unparsed, entry, title}",
         "caveat": "本机实测（2026-11-30）4 门课讨论页均加载正常但 0 条 —— 是真·没有帖子，不是解析失败。条目字段（作者/时间/回复数）在没有真实样本前不解析，避免「照自编结构匹配」的假绿。"
+      },
+      "writes": {
+        "flag": "--post <标题> --content <正文>",
+        "defaultDryRun": true,
+        "requireYes": true,
+        "irreversible": true,
+        "endpoint": "POST /mooc-ans/bbscircle/grouptopic/publish",
+        "reason": "发帖是不可逆的对外动作（会出现在课程讨论区）。默认只组装并打印将要提交的字段（签名打码），必须显式 --yes 才发。字段与 bbsEnc 签名全部从页面表单 DOM 读取，不写死、不猜。"
       }
     },
     {

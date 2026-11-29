@@ -24,7 +24,7 @@ import { loginInteractive } from './auth/login.mjs';
 import { listCourses, matchCourse } from './api/courses.mjs';
 import { listChapters } from './api/chapters.mjs';
 import { request, ENDPOINTS } from './api/client.mjs';
-import { fetchDiscuss } from './api/discuss.mjs';
+import { fetchDiscuss, fetchPostForm, buildPostPayload, maskPayload, submitPost } from './api/discuss.mjs';
 import { listExams, pendingExams } from './api/exams.mjs';
 import { listMaterials, findMaterials, downloadMaterial, flattenMaterials } from './api/materials.mjs';
 import { fetchSchedule, expandOccurrences, toICS, formatWeek, weekOfDate, lessonsOnDate, freeSlotsOnDate } from './api/schedule.mjs';
@@ -136,6 +136,7 @@ const USAGE = `
   cxa chapters --cid <id> --clz <id>       列出章节与知识点（含进度）
   cxa stats --cid <id> --clz <id>           课程进度统计：我的排名/任务完成数/讨论数/学习次数/学习天数
   cxa discuss --cid <id> --clz <id>         课程讨论区（只读）：判空 / 取条目区原文（不解析字段）
+  cxa discuss ... --post <标题> --content <正文>   发帖：**默认只预演**，加 --yes 才真发（不可撤回）
   cxa signin --cid <id> --clz <id> [--watch [--push]]  签到/活动状态（只读）；--watch 轮询，--push 有新活动推手机
   cxa exams [--all] [--json]               未结束的考试安排（--all 看全部历史）
   cxa schedule [--week n] [--ics <目录>]   课表；--ics 导出全学期 .ics 给日历导入（带提前提醒）
@@ -1808,8 +1809,72 @@ async function cmdDiscuss() {
   const personId = rc.course.cpi || num('cpi');
   if (!personId) fail('无法确定 personId，请显式传 --cpi');
 
+  const postTitle = arg('post');
+  const postContent = arg('content');
+  const wantPost = Boolean(postTitle || postContent);
+
   const session = await ChromeSession.launch({ headless: !has('headed'), cookies: loadCookies() });
   try {
+    // ---------- 发帖（写操作：默认只组装，不发） ----------
+    if (wantPost) {
+      const form = await fetchPostForm(session, {
+        courseId,
+        classId,
+        personId,
+        courseHome: ENDPOINTS.courseHome,
+      });
+      if (!form.ok) {
+        log('✖ ' + form.reason);
+        return 1;
+      }
+      const built = buildPostPayload(form.fields, { title: postTitle, content: postContent });
+      if (!built.ok) {
+        log('✖ ' + built.reason);
+        return 1;
+      }
+
+      const willPost = has('yes');
+      if (has('json')) {
+        log(
+          JSON.stringify({
+            dryRun: !willPost,
+            action: form.action,
+            fields: maskPayload(built.payload),
+          }),
+        );
+        if (!willPost) return 0;
+      } else {
+        log(`课程: ${rc.course.name || courseId}`);
+        log(`发帖端点: ${form.action}`);
+        log('将要提交的字段（签名已打码）：');
+        for (const [k, v] of Object.entries(maskPayload(built.payload))) {
+          const shown = String(v).length > 60 ? `${String(v).slice(0, 60)}…` : v;
+          log(`  ${k} = ${shown}`);
+        }
+      }
+
+      if (!willPost) {
+        log('');
+        log('这是**预演**：一条都没发。真发请加 --yes（会立刻出现在课程的讨论区，且不可撤回）。');
+        return 0;
+      }
+
+      const res = await submitPost(session, { action: form.action, payload: built.payload });
+      if (has('json')) {
+        log(JSON.stringify({ dryRun: false, action: form.action, result: res }));
+        return res && res.ok ? 0 : 1;
+      }
+      log('');
+      if (res && res.ok) {
+        log(`✓ 已提交（HTTP ${res.status}）。去课程的讨论区刷新确认。`);
+        log('  注意：平台可能对内容做审核；「提交成功」不等于「已显示」。');
+        return 0;
+      }
+      log(`✖ 提交失败：${JSON.stringify(res).slice(0, 300)}`);
+      return 1;
+    }
+
+    // ---------- 读列表（只读） ----------
     const d = await fetchDiscuss(session, {
       courseId,
       classId,

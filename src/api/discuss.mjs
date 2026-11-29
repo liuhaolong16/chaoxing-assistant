@@ -95,6 +95,108 @@ const FIND_ENTRY = `(function () {
   return '';
 })()`;
 
+/* ------------------------------------------------------------------ */
+/* 发帖（写操作）：默认只组装、不发                                      */
+/* ------------------------------------------------------------------ */
+
+/**
+ * 读讨论页「发帖表单」的真实字段。
+ *
+ * 2026-11-30 实测到的表单（这就是权威来源，不要凭记忆写死）：
+ *   form[action="/mooc-ans/bbscircle/grouptopic/publish"] method=post
+ *   input[name=title]  input[name=content, textarea]  + 一堆 hidden：
+ *   clazzid / courseId / ut / cpi / openc / chooseClazzId / folderId / folderName / attachmentFile / **bbsEnc**
+ *
+ * **`bbsEnc` 是页面现算的签名**（和入口 URL 里的 `enc`/`openc` 同族），猜不出来，
+ * 所以只能从 DOM 读——这也是「发帖必须走浏览器、不能纯 HTTP 拼」的原因。
+ */
+const READ_POST_FORM = `JSON.stringify((function () {
+  var f = document.querySelector('form[action*="grouptopic/publish"]');
+  if (!f) return { found: false };
+  var fields = {};
+  [].slice.call(f.querySelectorAll('input, textarea')).forEach(function (el) {
+    var n = el.getAttribute('name');
+    if (n) fields[n] = el.value || '';
+  });
+  return { found: true, action: f.getAttribute('action') || '', fields: fields };
+})())`;
+
+/**
+ * 从表单字段里挑出要提交的那些（保持平台原始字段名，不改不猜）。
+ * @param {Record<string,string>} formFields
+ * @param {{title:string, content:string}} input
+ */
+export function buildPostPayload(formFields, { title, content }) {
+  const t = String(title || '').trim();
+  const c = String(content || '').trim();
+  if (!t) return { ok: false, reason: '标题不能为空' };
+  if (!c) return { ok: false, reason: '正文不能为空' };
+
+  const src = formFields || {};
+  if (!src.bbsEnc) {
+    return { ok: false, reason: '发帖表单里没有 bbsEnc 签名——页面结构可能变了，不敢盲发' };
+  }
+
+  const payload = { ...src, title: t, content: c };
+  // 附件留空（不做上传：那是另一条链，且不可能默认执行）
+  if ('attachmentFile' in payload) payload.attachmentFile = '';
+  delete payload.file;
+  return { ok: true, payload };
+}
+
+/** 敏感值打码，用于 dry-run 展示 */
+export function maskPayload(payload) {
+  const out = {};
+  for (const [k, v] of Object.entries(payload || {})) {
+    out[k] = /enc$|Enc$|^ut$|^cpi$/i.test(k) && v ? `${String(v).slice(0, 6)}…(${String(v).length} 字符)` : v;
+  }
+  return out;
+}
+
+/**
+ * 真发帖（**只有显式 --yes 才会走到这里**）。
+ * 在页面上下文里 fetch，天然带 cookie 与同源头。
+ */
+export async function submitPost(session, { action, payload }) {
+  const body = new URLSearchParams(payload).toString();
+  const js = `(async function () {
+    try {
+      const r = await fetch(${JSON.stringify(action)}, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8' },
+        body: ${JSON.stringify(body)},
+        credentials: 'include'
+      });
+      const t = await r.text();
+      return JSON.stringify({ status: r.status, ok: r.ok, len: t.length, head: t.slice(0, 300) });
+    } catch (e) { return JSON.stringify({ error: String(e && e.message || e) }); }
+  })()`;
+  return session.evaluateJson(js);
+}
+
+/**
+ * 打开讨论页并读「发帖表单」（**只读，不发**）。
+ * @returns {Promise<{ok:boolean, reason?:string, entry?:string, action?:string, fields?:Record<string,string>}>}
+ */
+export async function fetchPostForm(session, { courseId, classId, personId, waitMs = 9000, courseHome }) {
+  const home = `${courseHome}?courseid=${courseId}&clazzid=${classId}&cpi=${personId || ''}&ut=s`;
+  await session.goto(home, waitMs);
+
+  const entry = await session.evaluate(FIND_ENTRY);
+  if (!entry) return { ok: false, reason: '课程首页没有找到讨论入口' };
+
+  await session.goto(entry, waitMs);
+  const form = await session.evaluateJson(READ_POST_FORM);
+  if (!form || !form.found) {
+    return {
+      ok: false,
+      entry,
+      reason: '讨论页没有找到发帖表单（form[action*=grouptopic/publish]）——可能这门课没开发帖权限',
+    };
+  }
+  return { ok: true, entry, action: form.action, fields: form.fields };
+}
+
 /**
  * 打开课程 → 找讨论入口 → 读讨论页正文 → 解析。
  * @returns {Promise<{ok:boolean, reason?:string, entry?:string, title?:string, ...}>}

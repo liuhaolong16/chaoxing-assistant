@@ -18,6 +18,7 @@ import { loadCookies, saveCookies, readCookieFile, homeDir, maskCookieNames } fr
 import { buildEvents, renderEvents, eventsToICS, diffInbox, fmt } from './remind/events.mjs';
 import { extractFile } from './dig/extract.mjs';
 import { buildDigest, renderDigest } from './study/digest.mjs';
+import { buildHandout } from './study/handout.mjs';
 import { buildScoreCsv } from './study/score-csv.mjs';
 import { loginInteractive } from './auth/login.mjs';
 import { listCourses, matchCourse } from './api/courses.mjs';
@@ -175,6 +176,10 @@ cxa remind --schedule windows        只打印计划任务命令，**不替你�
                                           未来几天要做什么：上课/作业截止/考试/老师消息
                                           （默认只读；--sync 记台账；--ics 导出手机日历）
   cxa digest --dir <_text 目录> [--out 文件] [--course 课名]
+                                         课件正文 → 复习手册骨架（切页 / 归章 / 抽题 / 题密度）
+cxa handout --dir <_text 目录> [--course 课名] [--out 文件] [--max-chars N]
+                                         课件正文 + 题目 + 指令 → 「给 AI 的材料包」
+                                         （粘给你的豆包 / DeepSeek 即可，项目不内置 AI、不要 key）
                                           课件正文 → 复习手册骨架（章节 + 原题 + 题密度）
   cxa library <子命令>                    图书馆检索：CLC 分类法 → 每校一张表 → 落区
       where --class TP242                 这本书在几楼哪个区（纯查表，永不联网）
@@ -586,6 +591,45 @@ async function cmdDigest() {
  * 真要定时推送：`cxa remind --tick` **已实现**（幂等，只推窗口内要开始的事），
  * 但**装计划任务属于持久副作用**，得由用户拍板（`cxa remind --schedule windows` 只打印命令，不替你装）。
  */
+
+/**
+ * `cxa handout --dir <_text 目录> [--course 名] [--out 文件] [--max-chars N]`
+ *
+ * 把课件正文 + 题目 + **给 AI 的指令**组装成一份 Markdown——用户复制粘给自己的 AI 客户端
+ * （豆包 / DeepSeek / ChatGPT）就能问这门课。
+ * **项目不内置 AI、不要任何 key**：不同学校的模型、不同客户端的偏好都不一样，替用户选模型是错的。
+ */
+async function cmdHandout() {
+  const dir = arg('dir');
+  if (!dir) {
+    log('✖ 需要 --dir <_text 目录>');
+    log('  先跑：cxa materials --course <课名> --download <目录> --extract');
+    return 2;
+  }
+  if (!fs.existsSync(dir)) {
+    log(`✖ 目录不存在：${dir}`);
+    return 2;
+  }
+  const names = fs.readdirSync(dir).filter((f) => f.toLowerCase().endsWith('.txt'));
+  if (!names.length) {
+    log(`✖ ${dir} 里没有 .txt（应该指向 _text 目录）`);
+    return 2;
+  }
+  const files = names.map((name) => ({ name, text: fs.readFileSync(path.join(dir, name), 'utf8') }));
+  const md = buildHandout({ files, course: arg('course', ''), maxChars: num('max-chars', 60000) });
+
+  const out = arg('out');
+  if (out) {
+    const p = path.resolve(out);
+    fs.mkdirSync(path.dirname(p), { recursive: true });
+    fs.writeFileSync(p, md, 'utf8');
+    log(`✓ 已写 ${p}（${md.length} 字；粘到你的 AI 客户端即可）`);
+    return 0;
+  }
+  log(md);
+  return 0;
+}
+
 async function cmdRemind() {
   const days = num('days', 7);
   const now = Date.now();
@@ -3677,6 +3721,8 @@ async function main() {
       return cmdRemind();
     case 'digest':
       return cmdDigest();
+    case 'handout':
+      return cmdHandout();
     case 'plan':
       return cmdPlan();
     case 'brief':

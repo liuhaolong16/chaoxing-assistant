@@ -59,7 +59,7 @@ cxa courses          # 输出 courseId / clazzId / cpi —— 后面几乎所有
 
 ---
 
-## 二、33 条命令，按场景分
+## 二、34 条命令，按场景分
 
 ### 查数据（只读，直接跑）
 
@@ -207,6 +207,24 @@ cxa digest --dir <_text 目录> --course "课名" --out 手册骨架.md --docx �
 - **它不写手册**。写手册要讲原理、补例子、押题，交给模型；它只保证「老师自己给过的题」一道不漏地摆出来。
 - 认不出的页**不猜**，进末尾「缺口」清单。
 - 真账号实测：大学计算机基础 15 份课件 → 108 页 / 77 题（选择 47 / 判断 19 / 计算 8 / 问答 3），0 道有题无答案。
+
+### 给 AI 的材料包（`cxa handout`）
+
+**项目不配任何 key**——把课件整理成「**指令 + 正文 + 题目 + 材料边界**」的 Markdown，
+用户**粘给自己的 AI 客户端**（豆包 / DeepSeek / ChatGPT）就能问这门课。
+
+```bash
+cxa handout --dir <_text 目录> --course "课名" --out 材料包.md
+```
+
+- **和 `digest` 的分工**：`digest` 产**给人看的**复习手册骨架（题目密度排序）；
+  `handout` 产**给 AI 吃的**材料包（含「怎么答」的指令与「没依据就说没写」的边界声明）。
+- **为什么不做内置问答**：不同学校的模型、不同客户端的偏好都不一样，替用户选模型是错的。
+  项目只负责**把材料整理干净 + 写清让 AI 怎么答**。
+- 正文超长会截断，**截断一定在产物里写出来**，不会静默丢后半段。
+
+**用户问「这门课怎么复习」时**：先 `materials --download --extract` 拿 `_text`，
+再 `handout` 出材料包，让用户把 MD 粘进自己的 AI。
 
 ### 提醒（`cxa remind`）—— 学生真正会漏的那件事
 
@@ -409,7 +427,7 @@ cxa quiz ... --answers .cxstudy-questions/quiz-<kid>/ANSWERS.json --save-only
   `cx_doctor`（能力自检：pass/skip/fail 三态）、`cx_today`（今日聚合）、
   `cx_work`（作业列表：状态/分数/截止）、`cx_examlist`（考试列表：状态/时间/分数）、
   `cx_score`（成绩汇总：作业分+考试分，不编绩点）、`cx_inbox`（收件箱/站内信，只读）、`cx_pbl`（分组任务）
-- **有 shell** → `cxa <子命令> --json`（33 个命令，`--json` 出机器可读）
+- **有 shell** → `cxa <子命令> --json`（34 个命令，`--json` 出机器可读）
 - **只能读写文件** → `.captcha-tmp/`、`.cxstudy-questions/` 里的 JSON
 - **只能读文档** → `llms.txt`（一份自包含的完整说明）
 

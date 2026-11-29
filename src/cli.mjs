@@ -155,7 +155,9 @@ const USAGE = `
   cxa examlist --cid <id> --clz <id> [--ics <目录>]  课程考试列表（只读）：状态/时间/分数；--ics 导出手机日历
   cxa examlist --all [--limit N] [--ics <目录>]  跨课汇总待处理考试（默认 5 门，优先有考试通知的课）
   cxa score --cid <id> --clz <id>         成绩汇总（只读）：作业分 + 考试分（均值/最值；不编绩点）
-  cxa score --all [--limit N]             跨课成绩总览（默认 5 门，优先有作业/考试通知的课）
+  cxa score --all [--limit N] [--csv <目录>]
+                                          跨课成绩总览（默认 5 门，优先有作业/考试通知的课）；
+                                          --csv 另存一份表格（含 BOM，Excel/WPS 直接打开）
   cxa pbl --cid <id> --clz <id>           分组任务(PBL)列表（只读；有任务时输出页面原文，不假解析）
   cxa inbox [--json]                      收件箱/站内信（只读）：标题/时间/发件人/已读统计
   cxa doctor [--cid --clz]                能力自检：登录/课程/章节/统计/签到各跑一次真实请求
@@ -3289,6 +3291,38 @@ async function cmdScore() {
     }
     if (has('json')) {
       log(JSON.stringify({ ok: true, courses: rows }));
+      return 0;
+    }
+
+    // --csv <目录>：另存一份表格（\uFEFF = BOM，Excel/WPS 打开中文不乱码）
+    if (arg('csv')) {
+      const dir = arg('csv');
+      fs.mkdirSync(dir, { recursive: true });
+      const stamp = new Date().toISOString().slice(0, 10);
+      const outFile = path.join(dir, `score-${stamp}.csv`);
+      const cell = (v) => {
+        const s = String(v ?? '');
+        return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+      };
+      const head = ['课程', '作业总数', '作业有分', '作业平均', '考试总数', '考试有分', '考试平均', '错误'];
+      const body = rows.map((r) =>
+        r.error
+          ? [r.course, '', '', '', '', '', '', r.error].map(cell).join(',')
+          : [
+              r.course,
+              r.work.total,
+              r.work.scored,
+              // 取整到 1 位小数，否则 JS 会写出 90.29999999999998 这种
+              r.work.avg == null ? '' : Math.round(r.work.avg * 10) / 10,
+              r.exam.total,
+              r.exam.scored,
+              r.exam.avg == null ? '' : Math.round(r.exam.avg * 10) / 10,
+            ]
+              .map(cell)
+              .join(','),
+      );
+      fs.writeFileSync(outFile, '\uFEFF' + [head.join(','), ...body].join('\r\n') + '\r\n', 'utf8');
+      log(`✓ 已写 ${outFile}（${rows.length} 门课；含 BOM，Excel/WPS 可直接打开）`);
       return 0;
     }
     const fmt = (v) => (v == null ? '-' : String(Math.round(v * 10) / 10));

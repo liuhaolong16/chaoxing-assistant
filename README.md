@@ -52,7 +52,7 @@ node src/cli.mjs play --cid <id> --clz <id> --rate 2  # 有头真实浏览器、
 | 跨课看作业 | 一次列出所有课的待处理作业 | `cxa work --all` |
 | 看考试（含分数） | 状态 / 时间 / 分数 | `cxa examlist --cid <id> --clz <id>` |
 | 跨课看考试 | 一次列出所有课的待处理考试 | `cxa examlist --all` |
-| 看成绩 | 作业分+考试分汇总（平均/最高/最低，不编绩点） | `cxa score --all` |
+| 看成绩 | 作业分+考试分汇总（平均/最高/最低，不编绩点）；加 `--csv <目录>` 导一份表格 | `cxa score --all` |
 | 看分组任务(PBL) | 有没有小组任务（无数据时如实说「暂无任务」） | `cxa pbl --cid <id> --clz <id>` |
 | 看签到/课堂活动 | 进行中 + 已结束；`--watch` 挂机、`--push` 有新活动推手机 | `cxa signin --cid <id> --clz <id> --watch` |
 | 作业截止进手机日历 | 每条截止前 24h 提醒（单课或跨课） | `cxa work --ics <目录>` |

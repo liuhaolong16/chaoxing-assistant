@@ -138,6 +138,9 @@ const USAGE = `
       --with-tests                        连文档数字一起修（跑单测 + 自检，约 60 秒）
   cxa feedback ok|bad [理由]              标记这次用得对不对（Skill 健康统计用）
   cxa remind [--days 7] [--sync] [--ics <目录>]
+cxa remind --tick [--window 30]      一次性、幂等：只推「窗口内要开始的事」（给计划任务用）
+cxa remind --delivery                 两条送达路（电脑推 / 手机日历）并排对比，自己选
+cxa remind --schedule windows        只打印计划任务命令，**不替你装**（持久副作用得你拍板）
                                           未来几天要做什么：上课/作业截止/考试/老师消息
                                           （默认只读；--sync 记台账；--ics 导出手机日历）
   cxa digest --dir <_text 目录> [--out 文件] [--course 课名]
@@ -561,6 +564,13 @@ async function cmdRemind() {
 
   const { events, undated, stats } = buildEvents({ occurrences, exams, notices, now, days });
 
+  // ---- --delivery：两条送达路并排摆出来，让人自己选 ----
+  if (has('delivery') || has('howto')) {
+    const { deliveryGuide } = await import('./remind/delivery.mjs');
+    log(deliveryGuide());
+    return 0;
+  }
+
   // ---- --tick：一次性、幂等。给计划任务 / 常驻调用，不自己建任何东西 ----
   if (has('tick')) {
     const { pickDue, loadState, saveState } = await import('./remind/tick.mjs');
@@ -594,7 +604,16 @@ async function cmdRemind() {
   // ---- --schedule：只打印怎么装，不装 ----
   if (arg('schedule')) {
     const { schedulerRecipes } = await import('./remind/tick.mjs');
-    log(schedulerRecipes({ kind: arg('schedule'), self: process.argv[1] }));
+    const cliAbs = path.resolve(process.argv[1] || '');
+    log(
+      schedulerRecipes({
+        kind: arg('schedule'),
+        self: process.argv[1],
+        nodePath: process.execPath,
+        cliPath: cliAbs,
+        batPath: path.join(path.dirname(cliAbs), '..', 'cxa-remind.bat'),
+      }),
+    );
     return 0;
   }
 
@@ -663,7 +682,14 @@ async function cmdRemind() {
     const dest = path.join(icsDir, `提醒-${days}天.ics`);
     const alarmOverride = has('alarm') ? num('alarm') : null;
     fs.writeFileSync(dest, eventsToICS(events, { name: `学习通提醒·${days}天`, alarmOverride }), 'utf8');
-    log(`✓ 已导出 ${events.length} 个事件 → ${dest}`);
+    const { icsImportGuide } = await import('./remind/delivery.mjs');
+    log(
+      icsImportGuide({
+        count: events.length,
+        dest,
+        warn: undated.map((u) => `${u.title || u.summary || '(无标题)'}：正文里既没有开始也没有结束时间`),
+      }),
+    );
   } else {
     log('');
     log('提示：--sync 把老师消息记进本地台账；--ics <目录> 导出 .ics（手机日历自己会提醒）');

@@ -68,7 +68,7 @@ export function saveState(file, state, now = Date.now()) {
  * 各平台怎么装。**只返回文字，不执行任何命令。**
  * 用 `cxa` 而不是绝对路径——这样别人装完（npm i -g）直接能用，不依赖我的目录结构。
  */
-export function schedulerRecipes({ kind } = {}) {
+export function schedulerRecipes({ kind, nodePath, cliPath, batPath } = {}) {
   const k = String(kind || '').toLowerCase();
   const cmd = 'cxa remind --tick --window 30';
   const head =
@@ -76,19 +76,43 @@ export function schedulerRecipes({ kind } = {}) {
 
   const body = (which) => {
     if (which === 'windows') {
-      return [
+      // 两条都给：PATH 版最干净；没装 PATH 的走 .bat（**不要**在 /TR 里塞嵌套双引号，
+      // cmd 会把 ""E:\a b\node.exe"" 解析坏，实测过）
+      const abs =
+        nodePath && cliPath
+          ? `"${nodePath}" "${cliPath}" remind --tick --window 30`
+          : 'node "<项目目录>\\src\\cli.mjs" remind --tick --window 30';
+      const bat = batPath || '<项目目录>\\cxa-remind.bat';
+      const lines = [
         '【Windows · 计划任务】每 15 分钟跑一次（当前用户，不需要管理员）',
         '',
-        'schtasks /Create /TN "cxa-remind" /SC MINUTE /MO 15 /TR "cxa remind --tick --window 30" /F',
+        '① 如果 `cxa` 已经在 PATH 里（npm i -g 装的），一条就够：',
+        `schtasks /Create /TN "cxa-remind" /SC MINUTE /MO 15 /TR "${cmd}" /F`,
+        '',
+        '② 如果是解压即用 / 没装到 PATH，走 .bat（**别把两条带引号的路径直接塞进 /TR**，',
+        '   cmd 会把嵌套引号解析坏，最后报「参数错误」）。先建这个 .bat：',
+        '',
+        `   ${bat}`,
+        '   内容两行：',
+        '     @echo off',
+        `     ${abs}`,
+        '',
+        '   然后指向它：',
+        `   schtasks /Create /TN "cxa-remind" /SC MINUTE /MO 15 /TR "${bat}" /F`,
+      ];
+      lines.push(
         '',
         '查看： schtasks /Query /TN "cxa-remind" /V /FO LIST',
         '删除： schtasks /Delete /TN "cxa-remind" /F',
+        '立刻验证一次： schtasks /Run /TN "cxa-remind"',
         '',
         '注意：',
-        '- 如果 `cxa` 不在系统 PATH（比如只装在项目目录），把 /TR 换成一个 .bat 的绝对路径。',
-        '- 计划任务默认在用户未登录时不跑；要在锁屏时也跑，用「不管用户是否登录都运行」并配好凭据。',
-        '- 报错看不到：计划任务的输出需要重定向到你自己的日志文件，否则失败是静默的。',
-      ].join('\n');
+        '- 计划任务的输出默认看不到，失败是**静默**的。想留证据就在命令末尾加重定向：',
+        `  ... /TR "cmd /c ${abs} >> \\"%USERPROFILE%\\cxa-remind.log\\" 2>&1"`,
+        '- 计划任务默认在用户未登录时不跑；锁屏一般仍在跑，**关机/睡眠不跑**。',
+        '- 电脑睡眠时错过的提醒，唤醒后 tick 会在 5 分钟宽限内补推；超过就跳过（不会半夜补一堆）。',
+      );
+      return lines.join('\n');
     }
     if (which === 'macos') {
       return [

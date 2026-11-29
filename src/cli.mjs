@@ -18,6 +18,7 @@ import { loadCookies, saveCookies, readCookieFile, homeDir, maskCookieNames } fr
 import { buildEvents, renderEvents, eventsToICS, diffInbox, fmt } from './remind/events.mjs';
 import { extractFile } from './dig/extract.mjs';
 import { buildDigest, renderDigest } from './study/digest.mjs';
+import { buildScoreCsv } from './study/score-csv.mjs';
 import { loginInteractive } from './auth/login.mjs';
 import { listCourses, matchCourse } from './api/courses.mjs';
 import { listChapters } from './api/chapters.mjs';
@@ -3300,28 +3301,8 @@ async function cmdScore() {
       fs.mkdirSync(dir, { recursive: true });
       const stamp = new Date().toISOString().slice(0, 10);
       const outFile = path.join(dir, `score-${stamp}.csv`);
-      const cell = (v) => {
-        const s = String(v ?? '');
-        return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
-      };
-      const head = ['课程', '作业总数', '作业有分', '作业平均', '考试总数', '考试有分', '考试平均', '错误'];
-      const body = rows.map((r) =>
-        r.error
-          ? [r.course, '', '', '', '', '', '', r.error].map(cell).join(',')
-          : [
-              r.course,
-              r.work.total,
-              r.work.scored,
-              // 取整到 1 位小数，否则 JS 会写出 90.29999999999998 这种
-              r.work.avg == null ? '' : Math.round(r.work.avg * 10) / 10,
-              r.exam.total,
-              r.exam.scored,
-              r.exam.avg == null ? '' : Math.round(r.exam.avg * 10) / 10,
-            ]
-              .map(cell)
-              .join(','),
-      );
-      fs.writeFileSync(outFile, '\uFEFF' + [head.join(','), ...body].join('\r\n') + '\r\n', 'utf8');
+      // CSV 渲染与转义在 src/study/score-csv.mjs（纯函数，有单测）
+      fs.writeFileSync(outFile, buildScoreCsv(rows), 'utf8');
       log(`✓ 已写 ${outFile}（${rows.length} 门课；含 BOM，Excel/WPS 可直接打开）`);
       return 0;
     }

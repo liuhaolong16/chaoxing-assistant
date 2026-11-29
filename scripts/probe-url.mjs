@@ -32,7 +32,9 @@ try {
           return root.outerHTML.slice(0, 12000);
         }
       }
-      return '(进行中容器未找到)';
+      var w = document.querySelector('.wid1100') || document.querySelector('#content') || document.querySelector('.content');
+      if (w) return w.outerHTML.slice(0, 15000);
+      return (document.body ? document.body.outerHTML : '').slice(0, 15000);
     })()`);
     console.log(typeof html === 'string' ? html : JSON.stringify(html));
     process.exit(0);

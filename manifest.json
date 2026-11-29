@@ -354,6 +354,24 @@
       }
     },
     {
+      "id": "doctor",
+      "cli": "cxa doctor",
+      "mcp": null,
+      "kind": "read",
+      "since": "0.13.0",
+      "stability": "beta",
+      "summary": "能力自检：登录/课程/章节/统计/签到各跑一次真实请求，输出「能力 × 状态」表（skip = 判不了，不是失败）。",
+      "inputs": {
+        "required": [],
+        "optional": ["--cid", "--clz", "--cpi", "--json"],
+        "onMissing": "无必填参数；不给 --cid/--clz 时浏览器类入口显形 skip"
+      },
+      "returns": {
+        "ok": "{ok, rows:[{id,status,detail}]}",
+        "caveat": "fail 才代表入口坏了；skip 是没给参数或判不了。"
+      }
+    },
+    {
       "id": "check",
       "cli": "cxa check",
       "mcp": "cx_gates",

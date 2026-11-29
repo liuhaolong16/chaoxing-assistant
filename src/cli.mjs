@@ -142,6 +142,7 @@ const USAGE = `
       --find <关键词>                      递归搜（配合 --download 一起下载）
       --download <目录>
   cxa play --cid <id> --clz <id>          后台连播视频（题目/文档跳过）
+  cxa doctor [--cid --clz]                能力自检：登录/课程/章节/统计/签到各跑一次真实请求
   cxa check [--cid --clz]                 跑判据门
   cxa audit [--json] [--fix] [--with-tests]   交付面审计：文档数字/清单/过时结论 vs 实现
   cxa heal [--apply --yes] [--commit]     自愈：按配方自动改代码（默认预演，不碰文件）
@@ -2820,6 +2821,99 @@ async function cmdQuiz() {
   }
 }
 
+/** 能力自检：把已探通的入口各跑一次真实请求，输出「能力 × 状态」表。skip = 判不了，不是失败。 */
+async function cmdDoctor() {
+  const rows = [];
+  const add = (id, status, detail) => rows.push({ id, status, detail });
+  const cookies = loadCookies();
+  let hasCookie = false;
+  try {
+    hasCookie = Object.keys(cookies || {}).length > 0;
+  } catch {
+    hasCookie = false;
+  }
+
+  try {
+    const gates = await runGates({ only: ['env', 'auth'], context: { cookies } });
+    for (const g of gates) add(g.id, g.status, g.message);
+  } catch (e) {
+    add('env', 'fail', '运行环境门异常: ' + e.message);
+  }
+
+  if (hasCookie) {
+    try {
+      const { courses } = await listCourses({ cookies });
+      add('courses', 'pass', `${courses.length} 门课`);
+    } catch (e) {
+      add('courses', 'fail', e.message);
+    }
+  } else {
+    add('courses', 'skip', '未登录（先 cxa auth login）');
+  }
+
+  const courseId = num('cid');
+  const classId = num('clz');
+  if (!courseId || !classId) {
+    add('chapters', 'skip', '未给 --cid/--clz');
+    add('stats', 'skip', '未给 --cid/--clz');
+    add('signin', 'skip', '未给 --cid/--clz');
+  } else if (!hasCookie) {
+    add('chapters', 'skip', '未登录');
+    add('stats', 'skip', '未登录');
+    add('signin', 'skip', '未登录');
+  } else {
+    let personId = num('cpi');
+    try {
+      const { courses } = await listCourses({ cookies });
+      personId = personId || courses.find((c) => String(c.courseId) === String(courseId))?.personId;
+    } catch {
+      /* personId 缺失时后续会如实报错 */
+    }
+    const session = await ChromeSession.launch({ headless: true, cookies });
+    try {
+      try {
+        const data = await listChapters(session, { courseId, classId, personId });
+        add('chapters', 'pass', `${data.chapters.length} 个知识点`);
+      } catch (e) {
+        add('chapters', 'fail', e.message);
+      }
+      try {
+        const s = await fetchCourseStats(session, { courseId, classId, personId });
+        add(
+          'stats',
+          s.ok ? 'pass' : 'fail',
+          s.ok ? `排名 ${s.myRank}/${s.totalStudents} · 完成 ${s.done}/${s.total}` : s.reason,
+        );
+      } catch (e) {
+        add('stats', 'fail', e.message);
+      }
+      try {
+        const s = await fetchSignin(session, { courseId, classId });
+        add(
+          'signin',
+          s.ok ? 'pass' : 'fail',
+          s.ok ? `进行中 ${s.ongoing.length} · 已结束 ${s.finished.length}` : s.reason,
+        );
+      } catch (e) {
+        add('signin', 'fail', e.message);
+      }
+    } finally {
+      await session.close();
+    }
+  }
+
+  const bad = rows.some((r) => r.status === 'fail');
+  if (has('json')) {
+    log(JSON.stringify({ ok: !bad, rows }));
+    return bad ? 1 : 0;
+  }
+  log('能力自检 — 每个入口跑一次真实请求\n');
+  for (const r of rows) log(`${r.id.padEnd(10)} ${String(r.status).padEnd(6)} ${r.detail}`);
+  log('');
+  log('（skip = 判不了/没给参数，不是失败；fail 才真要查）');
+  return bad ? 1 : 0;
+}
+
 async function cmdCheck() {
   const courseId = num('cid');
   const classId = num('clz');
@@ -2954,6 +3048,8 @@ async function main() {
       return cmdLibrary({ log, has, arg, num });
     case 'play':
       return cmdPlay();
+    case 'doctor':
+      return cmdDoctor();
     case 'check':
       return cmdCheck();
     case 'setup': {

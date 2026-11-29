@@ -392,6 +392,32 @@ const manifestCli = [
   record('文档断链', r.status === 0, r.status === 0 ? last : out.slice(0, 400));
 }
 
+/* ---------------------------------------------------------------- 11. manifest since ≤ 版本 */
+// 每个能力的 since 不能大于 package.version——2026-11-29 实测踩到过：
+// 10 个命令标了 since: 0.13.0，而包版本一直停在 0.12.0，指向了不存在的版本，之前没有任何门抓它。
+{
+  const manifest = JSON.parse(fs.readFileSync(path.join(ROOT, 'manifest.json'), 'utf8'));
+  const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
+  const cmp = (a, b) => {
+    const pa = String(a).split('.').map(Number);
+    const pb = String(b).split('.').map(Number);
+    for (let i = 0; i < 3; i += 1) {
+      const d = (pa[i] || 0) - (pb[i] || 0);
+      if (d !== 0) return d;
+    }
+    return 0;
+  };
+  const caps = manifest.capabilities || [];
+  const bad = caps.filter((c) => c.since && cmp(c.since, pkg.version) > 0);
+  record(
+    'manifest since ≤ 版本',
+    bad.length === 0,
+    bad.length
+      ? `这些能力的 since 大于 ${pkg.version}：${bad.map((c) => `${c.id}@${c.since}`).join('、')}`
+      : `${caps.length} 条能力的 since 都不超过 ${pkg.version}`,
+  );
+}
+
 // (8e) 交付面审计：文档里的**数字**、清单、过时结论
 //
 // 与 `cxa audit` 用同一套纯函数（src/audit/rules.mjs），区别是这里能填真实数字

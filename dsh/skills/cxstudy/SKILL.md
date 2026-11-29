@@ -339,7 +339,7 @@ cxa quiz ... --answers .cxstudy-questions/quiz-<kid>/ANSWERS.json --save-only
 | 播放了但进度没涨 | `cxa check` | 看四条件链缺哪条 |
 | 推送没收到 | `cxa notify test` | 看**业务码**，不是 HTTP 状态 |
 | MCP 连不上 | `node mcp/server.mjs` | 手发一个 `initialize` 看有无回包 |
-| 怀疑项目坏了 | `node scripts/selftest.mjs` | 20 项（含交付层一致性门），空输出算失败 |
+| 怀疑项目坏了 | `node scripts/selftest.mjs` | 21 项（含交付层一致性门），空输出算失败 |
 | 档案里视频时长全是 `—` | 正常 | 那门课没做成视频，不代表那章不重要 |
 
 **搜不到课件**：确认用的是 `--find`（递归搜索）。只列根目录会漏掉子目录里的。

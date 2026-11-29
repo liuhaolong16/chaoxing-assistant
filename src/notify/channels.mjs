@@ -132,7 +132,43 @@ export const CHANNELS = {
       return judgePushplus(body);
     },
   },
+
+  // 零注册、零费用：**话题名就是地址，也是凭据**。手机装 ntfy App 订阅同名话题即可。
+  ntfy: {
+    label: 'ntfy（开源 · 免费 · 不用注册）',
+    how: '手机装 ntfy App → 订阅一个自定话题（如 cxa-a1b2c3）→ 把这个话题名当 key',
+    needsKey: true,
+    async send({ text, key, title }) {
+      const topic = String(key || '').trim();
+      const url = /^https?:\/\//.test(topic) ? topic : `https://ntfy.sh/${encodeURIComponent(topic)}`;
+      const res = await fetch(url, {
+        method: 'POST',
+        // 标题头只放 ASCII：ntfy 的 header 不接受中文；中文正文放在 body 里
+        headers: { Title: toAsciiHeader(title || 'cxstudy'), Priority: 'default', Tags: 'books' },
+        body: String(text || ''),
+      });
+      const body = await res.json().catch(() => ({}));
+      return judgeNtfy(res.status, body);
+    },
+  },
 };
+
+/** ntfy 的 Title 头必须是 ASCII：中文直接给一个固定英文标题，正文里再写中文 */
+function toAsciiHeader(s) {
+  const t = String(s || '').trim();
+  return /^[\x20-\x7e]+$/.test(t) ? t : 'cxstudy';
+}
+
+/**
+ * ntfy 的判定（纯函数）。
+ * 成功时响应 JSON 里有 `id`——那是服务端签发的回执，比只看 200 可靠。
+ */
+export function judgeNtfy(status, body) {
+  const parsed = body && typeof body === 'object' ? body : null;
+  if (status === 200 && parsed && parsed.id) return { ok: true, receipt: parsed.id };
+  if (status === 200) return { ok: false, reason: 'no-id（200 但响应里没有 id，可能不是 ntfy 的响应）' };
+  return { ok: false, reason: `http-${status}${parsed && parsed.error ? `: ${parsed.error}` : ''}` };
+}
 
 /**
  * PushPlus 的业务码判定（纯函数，方便单测与排错）。

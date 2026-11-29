@@ -902,7 +902,9 @@ async function cmdNotify() {
 
   if (action === 'guide') {
     const { pushGuide } = await import('./notify/guide.mjs');
-    log(pushGuide(arg('channel', '')));
+    // `cxa notify guide ntfy` 与 `cxa notify guide --channel ntfy` 都认，别让人猜语法
+    const ch = arg('channel', '') || process.argv[4] || '';
+    log(pushGuide(ch));
     return 0;
   }
 

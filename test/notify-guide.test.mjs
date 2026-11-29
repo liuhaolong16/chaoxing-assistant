@@ -10,7 +10,29 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import { checkKeyShape, pushGuide } from '../src/notify/guide.mjs';
-import { judgePushplus, judgeServerchan } from '../src/notify/channels.mjs';
+import { judgePushplus, judgeServerchan, judgeNtfy } from '../src/notify/channels.mjs';
+
+test('checkKeyShape：ntfy 话题名只能是字母数字下划线短横线，且 ≥4 位', () => {
+  assert.equal(checkKeyShape('ntfy', 'cxa-a1b2c3study').ok, true);
+  assert.equal(checkKeyShape('ntfy', 'abc').ok, false, '3 位太短');
+  assert.match(checkKeyShape('ntfy', '我的话题').reason, /只能是/);
+});
+
+test('judgeNtfy：成功要拿到服务端签发的 id，不是看 200 就算', () => {
+  const ok = judgeNtfy(200, { id: 'abc123', topic: 't' });
+  assert.equal(ok.ok, true);
+  assert.equal(ok.receipt, 'abc123');
+  assert.match(judgeNtfy(200, {}).reason, /no-id/);
+  assert.match(judgeNtfy(404, { error: 'not found' }).reason, /http-404/);
+});
+
+test('guide：ntfy 指南要点名 App、话题名是密码、以及一条命令验证', () => {
+  const g = pushGuide('ntfy');
+  assert.match(g, /ntfy/);
+  assert.match(g, /话题名/);
+  assert.match(g, /cxa notify setup --channel ntfy --key/);
+  assert.match(g, /零注册|免费/);
+});
 
 test('checkKeyShape：PushPlus 32 位十六进制通过', () => {
   assert.equal(checkKeyShape('pushplus', '0123456789abcdef0123456789abcdef').ok, true);

@@ -34,6 +34,16 @@ export function checkKeyShape(channel, key) {
     }
     return { ok: true };
   }
+  if (channel === 'ntfy') {
+    // 话题名会进 URL：只允许 ntfy 认的字符，防止把空格/中文塞进去变成坏请求
+    if (!/^[A-Za-z0-9_-]{4,64}$/.test(t)) {
+      return {
+        ok: false,
+        reason: `ntfy 的话题名只能是 4~64 位字母/数字/下划线/短横线，你这串是「${t.slice(0, 20)}…」（${t.length} 位）`,
+      };
+    }
+    return { ok: true };
+  }
   if (channel === 'wecom' || channel === 'feishu' || channel === 'dingtalk') {
     if (!/^https:\/\//.test(t)) {
       return { ok: false, reason: `${channel} 要的是完整 Webhook 网址（https://…），不是 key` };
@@ -109,22 +119,56 @@ const GUIDE_FILE = `本地 outbox（零凭据，任何 AI 客户端都能读）
 豆包 / 千问 / WorkBuddy / DSH 都只要读这个文件就能拿到提醒内容。
 缺点：它不会响——要"手机弹一下"必须用 PushPlus / Server酱 / 群机器人。`;
 
+const GUIDE_NTFY = `ntfy 接入（**零注册、零费用、开源**，最省的一条）
+
+第 1 步 · 手机上装 App
+  Android：应用商店搜「ntfy」（开源，F-Droid / Play 都有）
+  iPhone：App Store 搜「ntfy」
+
+第 2 步 · 自己编一个话题名（**它既是地址也是密码**）
+  例如  cxa-a1b2c3study
+  知道话题名的人就能收到你的提醒——所以别用 123、test 这种。
+  默认走公共实例 ntfy.sh；想私密就自建服务端，然后把完整 URL 当 key。
+
+第 3 步 · App 里点「+ / Subscribe to topic」，填刚才那个话题名
+
+第 4 步 · 电脑上一条命令接上并当场验证
+  cxa notify setup --channel ntfy --key <你的话题名>
+
+  成功时它打印服务端回执 id（ntfy 响应里的 id 就是"真收下了"的凭据）。
+
+第 5 步 · 接到到点提醒
+  cxa remind --tick --window 1440     # 先手动跑，看内容对不对
+  cxa remind --schedule windows       # 装计划任务（需你单独同意）
+
+说明
+  · 免费：ntfy.sh 公共实例对个人日常提醒够用（有速率限制，正常用碰不到）。
+  · 隐私：公共实例上消息内容服务端可读。敏感内容别走；要私密就自建。
+  · 可达性：本机实测 https://ntfy.sh 返回 200，可用。
+  · 收不到：App 里确认话题名一字不差（大小写也算）、通知权限给足、
+    先用 App 自带的"测试消息"试一下。`;
+
 /** 按通道返回分步指南；不传或未知通道时给总览。 */
 export function pushGuide(channel) {
   const c = String(channel || '').toLowerCase();
   if (c === 'pushplus') return GUIDE_PUSHPLUS;
   if (c === 'serverchan' || c === 'server') return GUIDE_SERVERCHAN;
   if (c === 'wecom') return GUIDE_WECOM;
+  if (c === 'ntfy') return GUIDE_NTFY;
   if (c === 'file') return GUIDE_FILE;
   return [
     '想看哪条通道怎么接：cxa notify guide <通道>',
     '',
-    '  pushplus   推到微信（推荐：扫码即用，2 分钟）',
-    '  serverchan 推到微信（备选）',
-    '  wecom      推到企业微信群（需要企业微信）',
-    '  file       写到本地文件（零凭据，但不会响）',
+    '  免费零注册：',
+    '    ntfy       开源，装 App 订个话题就能收（推荐先试这条）',
+    '    file       写本地文件，不花钱也不会响',
+    '  免费有额度：',
+    '    pushplus   推到微信，扫码即用（个人额度够用）',
+    '    serverchan 推到微信（备选）',
+    '  有组织才能用：',
+    '    wecom      企业微信群机器人（要企业微信）',
     '',
     '拿到 key 后一条命令接上并当场验证：',
-    '  cxa notify setup --channel pushplus --key <token>',
+    '  cxa notify setup --channel ntfy --key <话题名>',
   ].join('\n');
 }

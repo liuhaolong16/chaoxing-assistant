@@ -208,7 +208,7 @@
 | 小组 | `https://groupweb.chaoxing.com/pc/circle/circleIndex?s=<签名>` | 页面可读（「我的小组/新建小组/全部小组」），**暂无小组** |
 | 笔记 | `https://groupyd2.chaoxing.com/pc/activity/activityList?s=<签名>` | 页面可读，**仅 1 条公开笔记**；详情 `noteyd.chaoxing.com/pc/<uuid>`，我的笔记本 `noteyd.chaoxing.com/pc/note_notebook/myNotebooksLatest/<id>`。价值低，未实现 |
 | PBL | `http://fanyapbl.fy.chaoxing.com/pbl?s=<签名>` | 页面可读；课程内 PBL 见第十一节（两门课都「暂无任务」） |
-| 通讯录 | `https://contactsyd.chaoxing.com/pc/contacts/home?s=<签名>` | 页面可读：tabs「单位通讯录 / 团队 / 关注 / 我关注的 / 关注我的」；**列表需点 tab 加载，未验证有无数据** |
+| 通讯录 | `https://contactsyd.chaoxing.com/pc/contacts/home?s=<签名>` | 页面可读（tabs：单位通讯录/团队/关注/我关注的/关注我的）；**点「单位通讯录」后等 5 秒仍无联系人**，但能读到表头字段（邮箱/手机号/单位/描述）→ 表格结构在、数据为空（可能学校未导入或权限限制）。**不做 `cxa contacts`** |
 | 云盘（新前端） | `https://pan-yz.cldisk.com/pcuserpan/index?s=<签名>` | 与 `cxa pan` 用的 **`pan-yz.chaoxing.com` 是不同域名**；疑为同一云盘的新前端。`cxa pan` 走旧域（`/opt/listres` 接口）已验证，新域未验 |
 | 论文检测 | `https://dayauser.chaoxing.com/passport/login?s=<签名>` | 独立产品 + 需登录 + 付费，不做 |
 

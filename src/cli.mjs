@@ -730,6 +730,10 @@ async function cmdRemind() {
  * 不替人决定"该几点学习"——那取决于很多程序不知道的事。
  */
 async function cmdPlan() {
+  if (has('json')) {
+    log(JSON.stringify({ ok: false, error: '该命令输出人类可读文本，未提供 --json 结构', hint: '去掉 --json 运行' }));
+    return 0;
+  }
   const days = num('days', 14);
 
   const r = await fetchSchedule(request);
@@ -921,6 +925,10 @@ async function cmdBrief() {
    * 删掉而不是留着 —— 一个"有时能复制"的开关比没有更糟，用户会以为内容在里面然后粘错。
    * 正文照常打到 stdout，选中复制即可。要用推送就走 cxa notify。
    */
+  if (has('json')) {
+    log(JSON.stringify({ ok: true, markdown: text }));
+    return 0;
+  }
   log(text);
   return 0;
 }
@@ -1504,6 +1512,10 @@ async function cmdInfo() {
  * 代价约 8 秒。
  */
 async function cmdPan() {
+  if (has('json')) {
+    log(JSON.stringify({ ok: false, error: '该命令输出人类可读文本，未提供 --json 结构', hint: '去掉 --json 运行' }));
+    return 0;
+  }
   log('打开 headless Chrome 抓云盘列表（约 8 秒）…');
   const r = await listPanRoot({ ChromeSession, loadCookies, request });
   if (!r.ok) {
@@ -1548,6 +1560,10 @@ function fmtBytes(n) {
 }
 
 async function cmdMaterials() {
+  if (has('json')) {
+    log(JSON.stringify({ ok: false, error: '该命令输出人类可读文本，未提供 --json 结构', hint: '去掉 --json 运行' }));
+    return 0;
+  }
   const rc = await resolveCourseArg();
   if (!rc.ok) {
     log(`✖ ${rc.reason}`);
@@ -1756,6 +1772,16 @@ async function cmdChapters() {
   const session = await ChromeSession.launch({ headless: !has('headed'), cookies: loadCookies() });
   try {
     const data = await listChapters(session, { courseId, classId, personId });
+    if (has('json')) {
+      log(
+        JSON.stringify({
+          ok: true,
+          progress: data.progress || null,
+          chapters: data.chapters,
+        }),
+      );
+      return 0;
+    }
     if (data.progress) {
       log(`课程进度: 已完成任务点 ${data.progress.done}/${data.progress.total}`);
     } else {
@@ -1773,7 +1799,9 @@ async function cmdChapters() {
 
 function stateFile(courseId) {
   return path.join(homeDir(), `played-${courseId}.json`);
-}function loadState(courseId) {
+}
+
+function loadState(courseId) {
   try {
     return JSON.parse(fs.readFileSync(stateFile(courseId), 'utf8'));
   } catch {
@@ -3479,6 +3507,10 @@ async function main() {
     case 'pan':
       return cmdPan();
     case 'library':
+      if (has('json')) {
+        log(JSON.stringify({ ok: false, error: 'library 是说明书（Markdown），未提供 --json', hint: '去掉 --json 运行' }));
+        return 0;
+      }
       return cmdLibrary({ log, has, arg, num });
     case 'play':
       return cmdPlay();

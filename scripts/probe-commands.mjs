@@ -16,32 +16,7 @@ import { fileURLToPath } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const CLI = path.join(ROOT, 'src', 'cli.mjs');
-const CID = '267033648';
-const CLZ = '154532263';
-
-/** [能力 id, 参数数组, 备注] */
-const CASES = [
-  ['courses', ['--json']],
-  ['chapters', ['--cid', CID, '--clz', CLZ, '--json']],
-  ['stats', ['--cid', CID, '--clz', CLZ, '--json']],
-  ['signin', ['--cid', CID, '--clz', CLZ, '--json']],
-  ['today', ['--json']],
-  ['work', ['--cid', '266357324', '--clz', '152673108', '--json']],
-  ['examlist', ['--cid', '265861871', '--clz', '151346403', '--json']],
-  ['score', ['--cid', '266357324', '--clz', '152673108', '--json']],
-  ['pbl', ['--cid', CID, '--clz', CLZ, '--json']],
-  ['exams', ['--json']],
-  ['notices', ['--json']],
-  ['materials', ['--cid', CID, '--clz', CLZ, '--json']],
-  ['schedule', ['--json']],
-  ['plan', ['--json']],
-  ['brief', ['--json']],
-  ['pan', ['--json']],
-  ['doctor', ['--cid', CID, '--clz', CLZ, '--json']],
-  ['check', ['--cid', CID, '--clz', CLZ, '--json']],
-  ['audit', ['--json']],
-  ['library', ['--json']],
-];
+import { CASES } from './cases.mjs';
 
 const rows = [];
 for (const [id, args] of CASES) {

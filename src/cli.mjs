@@ -2533,7 +2533,10 @@ async function cmdHeal() {
         log(`✗ git add 失败：${add.stderr}`);
         return 1;
       }
-      const cm = spawnSync('git', ['-c', 'user.name=liuhaolong16', '-c', 'user.email=liuhaolong16@users.noreply.github.com', 'commit', '-m', msg], {
+      // 不硬编码个人身份：原先把提交者写死成项目作者（具体账号见 git 历史），
+      // 会把「谁提交的」替成别人（2026-11-29 独立复核指出）。改为用当前仓库的 git config；
+      // 没配时 git 自己会报 "Please tell me who you are"，比替用户记成别人更诚实。
+      const cm = spawnSync('git', ['commit', '-m', msg], {
         cwd,
         encoding: 'utf8',
       });

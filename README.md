@@ -44,6 +44,20 @@ node src/cli.mjs play --cid <id> --clz <id> --rate 2  # 有头真实浏览器、
 | 查升学资讯 | 四六级 / 计算机等级 / 考研 / 考公 的官方入口与一般规律 | `cxa info cet` |
 | 加自己学校的源 | 给模板 + 提示词，让**你的 AI** 去拆解并复刻 | `cxa info sources` |
 | 看云盘 | 根目录列表（需浏览器，约 8 秒） | `cxa pan` |
+| 看今天要做什么 | 今天课表 + 最近考试 + 待办/作业（给 id 还能查签到） | `cxa today` |
+| 看全部课程 | 每门课的 id / 名称 / 老师 | `cxa courses` |
+| 看某门课进度 | 已完成任务点（如 2/117）+ 每章完成状态 | `cxa chapters --cid <id> --clz <id>` |
+| 看进度统计 | 排名、讨论数、学习天数、学习次数 | `cxa stats --cid <id> --clz <id>` |
+| 看作业（含分数） | 状态（待做/待批阅/已完成/已过期）+ 分数 + 截止 | `cxa work --cid <id> --clz <id>` |
+| 跨课看作业 | 一次列出所有课的待处理作业 | `cxa work --all` |
+| 看考试（含分数） | 状态 / 时间 / 分数 | `cxa examlist --cid <id> --clz <id>` |
+| 跨课看考试 | 一次列出所有课的待处理考试 | `cxa examlist --all` |
+| 看成绩 | 作业分+考试分汇总（平均/最高/最低，不编绩点） | `cxa score --all` |
+| 看分组任务(PBL) | 有没有小组任务（无数据时如实说「暂无任务」） | `cxa pbl --cid <id> --clz <id>` |
+| 看签到/课堂活动 | 进行中 + 已结束；`--watch` 挂机、`--push` 有新活动推手机 | `cxa signin --cid <id> --clz <id> --watch` |
+| 作业截止进手机日历 | 每条截止前 24h 提醒（单课或跨课） | `cxa work --ics <目录>` |
+| 考试时间进手机日历 | 每场开始前 1h 提醒（单课或跨课） | `cxa examlist --ics <目录>` |
+| 自检 | 登录/课程/章节/统计/签到 各跑一次真实请求 | `cxa doctor` |
 
 **32 个命令，18 个 MCP 工具，538 条单测，18 项自检。**
 

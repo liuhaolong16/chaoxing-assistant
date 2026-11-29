@@ -1,13 +1,13 @@
 # cxstudy-toolkit · 给 AI 客户端的索引（llms.txt）
 
-> **先读 `QUICKSTART.md`**（≤70 行：装 / 登录 / 验证 / 刷课 / 提醒都在里面）。
+> **先读 `QUICKSTART.md`**（≤70 行：装 / 登录 / 验证 / 后台播放 / 提醒都在里面）。
 > 本文件只是索引：告诉你「想做什么 → 读哪份」，不重复操作细节。
 > 想要机器可读的能力清单，直接读 `manifest.json`（不用解析 Markdown）。
 
 ## 这是什么
 
 超星学习通小助手。命令行 `cxa`（旧别名 `cxstudy`），**零第三方依赖**，Node ≥ 22。
-三种接入形态：CLI（`cxa <子命令> --json`）、MCP server（`node mcp/server.mjs`，11 个工具）、
+三种接入形态：CLI（`cxa <子命令> --json`）、MCP server（`node mcp/server.mjs`，20 个工具）、
 文件协议（`.captcha-tmp/`、`.cxstudy-questions/` 里读写 JSON）。
 
 四个人类入口：
@@ -15,8 +15,8 @@
 ```bash
 cxa setup                     # 新人向导：环境 → 登录 → 验证 → （可选）提醒/推送
 cxa auth status               # 任何异常先跑这个（90% 是登录态过期）
-cxa check                     # 现在能不能用（6 道判据门，红项带 evidence）
-node scripts/selftest.mjs     # 怀疑项目坏了（18 项，空输出算失败）
+cxa check                     # 现在能不能用（5 道判据门，红项带 evidence）
+node scripts/selftest.mjs     # 怀疑项目坏了（20 项，空输出算失败）
 ```
 
 ## 想做什么 → 读哪份

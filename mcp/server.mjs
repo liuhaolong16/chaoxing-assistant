@@ -25,6 +25,9 @@ import { ChromeSession } from '../src/browser/cdp.mjs';
 import { playKnowledge, inspectKnowledge } from '../src/browser/player.mjs';
 import { fetchCourseStats } from '../src/api/stats.mjs';
 import { fetchSignin } from '../src/api/signin.mjs';
+import { fetchToday } from '../src/api/today.mjs';
+import { fetchWorkList } from '../src/api/work.mjs';
+import { fetchExamList } from '../src/api/examlist.mjs';
 import { runGates, summarize } from '../src/gates/index.mjs';
 import fs from 'node:fs';
 
@@ -492,6 +495,92 @@ const tools = {
       }
 
       return { ok: !rows.some((r) => r.status === 'fail'), rows };
+    },
+  },
+
+  cx_today: {
+    description:
+      '今日聚合：今天课表 + 最近考试 + 待办/作业（通知附件）+（可选 courseId/classId 时）签到状态。' +
+      '每个来源失败只进 warnings，不会让整条失败。',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        courseId: { type: 'number', description: '给了才查签到' },
+        classId: { type: 'number' },
+        personId: { type: 'number' },
+      },
+      additionalProperties: false,
+    },
+    async run(args) {
+      return fetchToday({ courseId: args.courseId, classId: args.classId, personId: args.personId });
+    },
+  },
+
+  cx_work: {
+    description:
+      '作业列表（只读）：状态（待做/待批阅/已完成/已过期）+ 分数 + 开始/截止时间。需要浏览器，约 10 秒。' +
+      '**不用于代做作业**——只读列表。',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        courseId: { type: 'number' },
+        classId: { type: 'number' },
+        personId: { type: 'number', description: '不传则自动从课程列表推断' },
+      },
+      required: ['courseId', 'classId'],
+      additionalProperties: false,
+    },
+    async run(args) {
+      const cookies = loadCookies();
+      const { courses } = await listCourses({ cookies });
+      const personId =
+        args.personId || courses.find((c) => String(c.courseId) === String(args.courseId))?.personId;
+      if (!personId) return { error: '无法确定 personId，请显式传入' };
+      const session = await ChromeSession.launch({ headless: true, cookies });
+      try {
+        const r = await fetchWorkList(session, {
+          courseId: args.courseId,
+          classId: args.classId,
+          personId,
+        });
+        return r.ok ? r : { error: r.reason };
+      } finally {
+        await session.close();
+      }
+    },
+  },
+
+  cx_examlist: {
+    description:
+      '课程考试列表（只读）：状态（待考试/待批阅/已完成/已过期）+ 分数 + 考试时间。需要浏览器，约 10 秒。' +
+      '**不用于代考**——只读列表。',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        courseId: { type: 'number' },
+        classId: { type: 'number' },
+        personId: { type: 'number', description: '不传则自动从课程列表推断' },
+      },
+      required: ['courseId', 'classId'],
+      additionalProperties: false,
+    },
+    async run(args) {
+      const cookies = loadCookies();
+      const { courses } = await listCourses({ cookies });
+      const personId =
+        args.personId || courses.find((c) => String(c.courseId) === String(args.courseId))?.personId;
+      if (!personId) return { error: '无法确定 personId，请显式传入' };
+      const session = await ChromeSession.launch({ headless: true, cookies });
+      try {
+        const r = await fetchExamList(session, {
+          courseId: args.courseId,
+          classId: args.classId,
+          personId,
+        });
+        return r.ok ? r : { error: r.reason };
+      } finally {
+        await session.close();
+      }
     },
   },
 

@@ -1,0 +1,128 @@
+/**
+ * 今日聚合（纯数据层，CLI 与 MCP 共用）。
+ *
+ * 组成：今天课表（schedule 接口）+ 最近考试（pendingExams）+ 待办/作业（通知附件 pickWorkItems）
+ *      + （可选 courseId/classId 时）签到状态（fetchSignin）。
+ *
+ * 三态纪律：每个来源失败只进 warnings，不让整个 today 失败；签到不给 id 就显形 null。
+ */
+import { request as clientRequest } from './client.mjs';
+import { fetchSchedule, expandOccurrences, lessonsOnDate } from './schedule.mjs';
+import { pendingExams } from './exams.mjs';
+import { fetchAllNotices, pickWorkItems } from './notices.mjs';
+import { fetchSignin } from './signin.mjs';
+import { ChromeSession } from '../browser/cdp.mjs';
+import { loadCookies } from '../auth/cookies.mjs';
+
+const pad2 = (n) => String(n).padStart(2, '0');
+
+/** 日期 → { date: 'YYYY-MM-DD', weekday: '周X' }（纯函数，便于测试）。 */
+export function formatDay(date) {
+  const d = date || new Date();
+  const dayNames = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
+  return {
+    date: `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`,
+    weekday: dayNames[d.getDay()],
+  };
+}
+
+/**
+ * @param {object} opts
+ * @param {number} [opts.courseId]
+ * @param {number} [opts.classId]
+ * @param {number} [opts.personId]
+ * @param {Function} [opts.request]
+ * @param {boolean} [opts.withSignin]
+ * @returns {Promise<{date,weekday,lessons,exams,work,signin,warnings}>}
+ */
+export async function fetchToday({
+  courseId,
+  classId,
+  personId,
+  request = clientRequest,
+  withSignin = true,
+} = {}) {
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  const { date, weekday } = formatDay(today);
+  const out = { date, weekday, lessons: [], exams: [], work: [], signin: null, warnings: [] };
+
+  // 1) 今天课表
+  try {
+    const r = await fetchSchedule(request);
+    if (r.ok) {
+      const occ = expandOccurrences(r.meta, r.lessons);
+      out.lessons = lessonsOnDate(occ, today)
+        .filter((o) => o.startMin != null)
+        .map((o) => ({
+          name: o.lesson.name,
+          start: o.lesson.startText,
+          end: o.lesson.endText,
+          location: o.lesson.location || '',
+        }));
+    } else {
+      out.warnings.push('课表读取失败：' + r.reason);
+    }
+  } catch (e) {
+    out.warnings.push('课表异常：' + e.message);
+  }
+
+  // 2) 最近考试
+  try {
+    const ex = await pendingExams();
+    if (ex.ok) {
+      out.exams = ex.exams
+        .filter((e) => e.start)
+        .slice(0, 5)
+        .map((e) => ({
+          name: e.name,
+          start: `${e.start.getFullYear()}-${pad2(e.start.getMonth() + 1)}-${pad2(e.start.getDate())} ${pad2(e.start.getHours())}:${pad2(e.start.getMinutes())}`,
+          days: Math.ceil(
+            (new Date(e.start.getFullYear(), e.start.getMonth(), e.start.getDate()) - today) / 86400000,
+          ),
+        }));
+    }
+  } catch (e) {
+    out.warnings.push('考试读取异常：' + e.message);
+  }
+
+  // 3) 待办 / 作业（通知附件；courseName 可能缺失，补 courseId 供调用方反查）
+  try {
+    const n = await fetchAllNotices(request, { maxPages: 2 });
+    if (n.ok) {
+      out.work = pickWorkItems(n.notices)
+        .slice(0, 8)
+        .map((w) => {
+          const m = String(w.url || '').match(/courseId=(\d+)/);
+          return {
+            kind: w.kind,
+            course: w.courseName || null,
+            courseId: m ? Number(m[1]) : null,
+            title: w.title,
+            url: w.url || '',
+          };
+        });
+    }
+  } catch (e) {
+    out.warnings.push('通知读取异常：' + e.message);
+  }
+
+  // 4) 签到（只在给了 courseId/classId 时查，避免为一条入口开 54 次浏览器）
+  if (withSignin && courseId && classId) {
+    try {
+      const session = await ChromeSession.launch({ headless: true, cookies: loadCookies() });
+      try {
+        const s = await fetchSignin(session, { courseId, classId, personId });
+        if (s.ok) {
+          out.signin = { ongoing: s.ongoing.length, finished: s.finished.length, items: s.ongoing };
+        }
+      } finally {
+        await session.close();
+      }
+    } catch (e) {
+      out.warnings.push('签到查询异常：' + e.message);
+    }
+  }
+
+  return out;
+}

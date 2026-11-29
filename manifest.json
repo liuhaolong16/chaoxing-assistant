@@ -125,7 +125,7 @@
     {
       "id": "today",
       "cli": "cxa today",
-      "mcp": null,
+      "mcp": "cx_today",
       "kind": "read",
       "since": "0.13.0",
       "stability": "beta",
@@ -143,7 +143,7 @@
     {
       "id": "work",
       "cli": "cxa work",
-      "mcp": null,
+      "mcp": "cx_work",
       "kind": "read",
       "since": "0.13.0",
       "stability": "beta",
@@ -161,7 +161,7 @@
     {
       "id": "examlist",
       "cli": "cxa examlist",
-      "mcp": null,
+      "mcp": "cx_examlist",
       "kind": "read",
       "since": "0.13.0",
       "stability": "beta",

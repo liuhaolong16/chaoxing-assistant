@@ -338,7 +338,10 @@ async function resolveCourseArg() {
   const hits = matchCourse(courses, keyword);
   if (!hits.length) {
     const names = courses.map((c) => c.name).slice(0, 12);
-    return { ok: false, reason: `没找到课程「${keyword}」。前 12 门：${names.join(' / ')}` };
+    return {
+      ok: false,
+      reason: `没找到课程「${keyword}」。前 12 门（共 ${courses.length} 门）：${names.join(' / ')}`,
+    };
   }
   if (hits.length > 1) {
     // 多个匹配时不猜，列出来让调用方用更完整的名字或 --cid
@@ -894,6 +897,7 @@ function buildBriefText(meta, lessons, occ, exams, days) {
         `- ${d === 0 ? '今天' : d > 0 ? `还有 ${d} 天` : `已过 ${-d} 天`}　${p(e.start.getMonth() + 1)}-${p(e.start.getDate())} ${p(e.start.getHours())}:${p(e.start.getMinutes())}　${e.name}`,
       );
     }
+    if (exams.length > 10) out.push(`- …还有 ${exams.length - 10} 场未列（共 ${exams.length} 场）`);
     out.push('');
   }
 

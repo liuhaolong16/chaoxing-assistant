@@ -1,7 +1,7 @@
-# 迭代报告 · 2026-11-29（第 1–39 轮）
+# 迭代报告 · 2026-11-29（第 1–50 轮）
 
 > 本报告汇总本轮迭代的**能力增量、修复、验证与未覆盖项**。
-> 数字全部可在仓库里复核（`manifest.json` / `git log` / `npm test` / `npm run selftest`）。
+> 数字全部可在仓库里复核（`manifest.json` / `git log` / `npm test` / `npm run selftest` / `docs/VERIFY-STATUS.json`）。
 
 ## 一、起点 → 现在
 
@@ -9,11 +9,12 @@
 |---|---|---|---|
 | CLI 命令 | 27 | **33** | +6（today / work / examlist / score / pbl / inbox） |
 | MCP 工具 | 14 | **20** | +6（cx_today / cx_work / cx_examlist / cx_score / cx_inbox / cx_pbl） |
-| 单测 | 515 | **541** | +26 |
+| 单测 | 515 | **547** | +32 |
 | 自检 | 18 项全绿 | 18 项全绿 | — |
 | 只读命令 live 矩阵 | 无 | **21/21**（exit 0 + 形态对） | 新增 |
 | CLI `--json` 契约探针 | 无 | **21/21**（合法 JSON） | 新增 |
 | MCP 工具契约探针 | 无 | **18 个只读工具**（isError=false + 合法 JSON） | 新增 |
+| 交付前验证 + 凭证 | 无 | `npm run verify` → `docs/VERIFY-STATUS.json`（带日期 + 提交号） | 新增 |
 
 ## 二、新增能力
 
@@ -42,6 +43,15 @@
 | `materials/plan/pan/library` 忽略 `--json` | 同上 | 返回 `{ok:false, error, hint}`（**显式报不支持**） |
 | `stateFile`/`loadState` 函数粘连 | 代码异味 | 补换行 |
 | `today` 的 `[null]` 课程名 | 用户看不懂 | 从 url 解析 courseId → `[课程266357324]` |
+| `today` 静默截断（work 8 条 / 考试 5 场） | 14 条只看到 8 条，用户不知被截断 | 加 `workTotal`/`examTotal` + 「还有 N 条未显示」 |
+| `courses` 提示里补总数 | 「前 12 门」不知道总共几门 | 补「（共 N 门）」 |
+| `brief` 考试列表 10 条无总数 | 同上 | 补「…还有 N 场未列（共 N 场）」 |
+| **冷启动假成功**：未登录时 `today` 显示「今天没课」 | 用户以为真没课（根因是未登录） | 认证类失败返回 `{ok:false}`，CLI 报错 exit 1 |
+| `courses` 失败时吐原始 JSON | 新用户看不懂 `{"result":0...}` | 只在 `--verbose` 显示 |
+| 4 处提示写旧命令名 `cxstudy auth login` | 误导（现为 `cxa`） | 全部改 `cxa` |
+| `doctor` 不覆盖新能力 | 自检说全绿但 pbl/inbox/today 没验过 | 加 `--full`（默认仍 6 项） |
+| 过时注释「`remind --tick` 还没实现」 | 误导读代码的人 | 改成「已实现，装计划任务需拍板」 |
+| `ics.mjs` 无单测（公共模块） | 转义/时间格式化没人守 | 补 6 条（含转义顺序敏感用例） |
 
 ## 四、探针与文档
 
@@ -107,6 +117,17 @@ aaeb33b docs(probe)       个人空间入口清单
 214269d feat(today)       today --inbox
 5f3e2e9 feat(mcp)         cx_inbox（18→19）
 da1e706 feat(mcp)         cx_pbl（19→20）+ README 重复行
+69110c5 docs(report)      报告与矩阵同步到第 39 轮
+431d058 docs(competitors) 竞品调研（8 个开源项目 + 边界）
+ebec32a docs(needs)       学生诉求调研 + 提醒链三证核实
+99620ec fix(remind)       过时注释（--tick 已实现）
+08c3758 feat(doctor)      doctor --full（纳入 pbl/inbox/today）
+c5fedf8 fix(probe)        mcp-probe 的 --full 参数冲突
+61a01d9 test(verify)      交付前验证 + 凭证书
+f7e90ad test(ics)         ics.mjs 单测 6 条
+91d5bfc docs(coverage)    chapters 无逐条完成状态的实证
+eb2dc54 docs(selftest)    USAGE 覆盖检查的负控证据
+a110970 fix(cold-start)   冷启动 3 个缺陷
 ```
 
 ## 七、结论

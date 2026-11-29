@@ -10,7 +10,27 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import { checkKeyShape, pushGuide } from '../src/notify/guide.mjs';
-import { judgePushplus, judgeServerchan, judgeNtfy } from '../src/notify/channels.mjs';
+import { judgePushplus, judgeServerchan, judgeNtfy, judgeUrl } from '../src/notify/channels.mjs';
+
+test('judgeUrl：只认 2xx，且必须显式说明「2xx 也只代表收下请求」', () => {
+  const ok = judgeUrl(200);
+  assert.equal(ok.ok, true);
+  assert.ok(ok.weak && /2xx/.test(ok.weak), '要说清这条通道判据弱，别让人以为发了就一定到');
+  assert.match(judgeUrl(500).reason, /http-500/);
+  assert.match(judgeUrl(0, { name: 'TypeError' }).reason, /network/);
+});
+
+test('checkKeyShape：通用 url 通道必须给完整 http(s) 地址', () => {
+  assert.equal(checkKeyShape('url', 'https://api.day.app/abcd1234').ok, true);
+  assert.match(checkKeyShape('url', 'abcd1234').reason, /完整 URL/);
+});
+
+test('guide：url 通道要说清「先 POST 不通再 GET」和判据弱', () => {
+  const g = pushGuide('url');
+  assert.match(g, /POST/);
+  assert.match(g, /GET/);
+  assert.match(g, /没有统一业务码/);
+});
 
 test('checkKeyShape：ntfy 话题名只能是字母数字下划线短横线，且 ≥4 位', () => {
   assert.equal(checkKeyShape('ntfy', 'cxa-a1b2c3study').ok, true);

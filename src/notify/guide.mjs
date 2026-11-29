@@ -44,6 +44,12 @@ export function checkKeyShape(channel, key) {
     }
     return { ok: true };
   }
+  if (channel === 'url') {
+    if (!/^https?:\/\//i.test(t)) {
+      return { ok: false, reason: '通用地址要给完整 URL（https://… 开头），不是 key 或 token' };
+    }
+    return { ok: true };
+  }
   if (channel === 'wecom' || channel === 'feishu' || channel === 'dingtalk') {
     if (!/^https:\/\//.test(t)) {
       return { ok: false, reason: `${channel} 要的是完整 Webhook 网址（https://…），不是 key` };
@@ -148,6 +154,31 @@ const GUIDE_NTFY = `ntfy 接入（**零注册、零费用、开源**，最省的
   · 收不到：App 里确认话题名一字不差（大小写也算）、通知权限给足、
     先用 App 自带的"测试消息"试一下。`;
 
+const GUIDE_URL = `通用地址接入（任何一个「给你条 URL 就能收推送」的 App 都能用）
+
+什么时候用这条
+  你装了个推送 App（国产的「全能推送 / Bark 兼容」之类），它给了你一条推送地址，
+  但不是 ntfy / Pushplus / 企业微信中的任何一种——用这条接。
+
+第 1 步 · 在 App 里找到你的推送地址
+  通常是  https://某个域名/xxxxx  这种整条 URL（不是 4 位 key，也不是 token）
+
+第 2 步 · 一条命令接上并当场验证
+  cxa notify setup --channel url --key "<把整条地址粘这里>"
+
+  我会先 POST（正文放在 body 里），如果对方不认 POST（400/404/405），
+  自动退回 GET（title/content 放 query 里）——国产客户端大多吃这两种之一。
+
+第 3 步 · 看到「✓ 服务端已受理」后，**去手机上确认真的收到了**
+  这条通道**没有统一业务码可验**，2xx 只代表对方收下了请求。
+  所以它的判据比 ntfy/PushPlus 弱：必须你亲眼确认一次。
+
+注意
+  · 地址里通常带一个随机 ID，等于密码，别公开。
+  · 第三方推送 App 的通病：耗电、被系统清理后台后收不到、隐私不明。
+    能用官方 App（ntfy / Bark）就别用第三方聚合的。
+  · 收不到时先确认 App 有「通知权限」和「后台运行/自启动」白名单。`;
+
 /** 按通道返回分步指南；不传或未知通道时给总览。 */
 export function pushGuide(channel) {
   const c = String(channel || '').toLowerCase();
@@ -155,12 +186,14 @@ export function pushGuide(channel) {
   if (c === 'serverchan' || c === 'server') return GUIDE_SERVERCHAN;
   if (c === 'wecom') return GUIDE_WECOM;
   if (c === 'ntfy') return GUIDE_NTFY;
+  if (c === 'url') return GUIDE_URL;
   if (c === 'file') return GUIDE_FILE;
   return [
     '想看哪条通道怎么接：cxa notify guide <通道>',
     '',
     '  免费零注册：',
     '    ntfy       开源，装 App 订个话题就能收（推荐先试这条）',
+    '    url        任何「给你条 URL 就能收」的推送 App（国产聚合客户端多属这类）',
     '    file       写本地文件，不花钱也不会响',
     '  免费有额度：',
     '    pushplus   推到微信，扫码即用（个人额度够用）',

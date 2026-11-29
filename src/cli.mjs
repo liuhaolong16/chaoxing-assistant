@@ -936,10 +936,25 @@ async function cmdNotify() {
       log(`✖ 发送失败：${r.reason}`);
       log('');
       log('排查：');
-      log('  1. token 是否复制完整（不要在中间加空格/换行）');
-      log('  2. PushPlus 是否已关注公众号「pushplus 推送加」——没关注收不到');
-      log('  3. 免费额度是否用完（code 里会写）');
-      log('  4. 换个网络再试（个别网络到 pushplus.plus 会慢）');
+      if (channel === 'pushplus') {
+        log('  1. token 是否复制完整（不要在中间加空格/换行）');
+        log('  2. PushPlus 是否已关注公众号「pushplus 推送加」——没关注收不到');
+        log('  3. 免费额度是否用完（code 里会写）');
+        log('  4. 换个网络再试（个别网络到 pushplus.plus 会慢）');
+      } else if (channel === 'ntfy') {
+        log('  1. 话题名是否和手机 App 里订阅的完全一致（大小写也算）');
+        log('  2. 手机能不能打开 https://ntfy.sh/<话题名>（浏览器里能看到消息就说明通）');
+        log('  3. App 的通知权限、后台运行白名单是否给足');
+      } else if (channel === 'url') {
+        log('  1. 地址是否完整（含 https://，别漏尾部那段随机 ID）');
+        log('  2. 对方是否要特定参数名（有的要 text=、有的要 content=）——这种得看它的文档');
+        log('  3. 这条通道没有统一业务码，2xx 也可能只是"收下了但没推给你"');
+        log('  4. App 的通知权限 / 后台自启动 是否放行');
+      } else {
+        log('  1. key 是否复制完整（不要在中间加空格/换行）');
+        log('  2. 换一个网络再试');
+        log('  3. cxa notify guide ' + channel + ' 看该通道的具体要求');
+      }
       return 1;
     }
     log('✓ 服务端已受理');

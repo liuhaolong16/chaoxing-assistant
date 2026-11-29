@@ -151,7 +151,45 @@ export const CHANNELS = {
       return judgeNtfy(res.status, body);
     },
   },
+
+  /**
+   * 通用出口：任何「给你一条 URL 就能收推送」的 App/服务都能用。
+   * 先 POST（把正文当 text/plain，中文标题进 body），POST 不通再退回 GET（带 query）。
+   * 国内那些「全能推送 / Bark 兼容」客户端大多吃这两种之一。
+   */
+  url: {
+    label: '通用地址（任意能收 HTTP 的推送服务 / App）',
+    how: '把服务给你的那条推送地址整条当 key（http/https 开头）；先 POST，不通再 GET',
+    async send({ text, key, title }) {
+      const u = String(key || '').trim();
+      if (!/^https?:\/\//i.test(u)) return { ok: false, reason: 'not-a-url（要给完整地址，含 http:// 或 https://）' };
+      const body = `${title ? `${title}\n\n` : ''}${text || ''}`;
+      let res = await fetch(u, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain; charset=utf-8' },
+        body,
+      }).catch((e) => ({ status: 0, err: e }));
+      if (res.status === 404 || res.status === 405 || res.status === 400 || res.status === 0) {
+        // 退回 GET：很多国产推送客户端只认 query
+        const sep = u.includes('?') ? '&' : '?';
+        const g = `${u}${sep}title=${encodeURIComponent(title || 'cxstudy')}&content=${encodeURIComponent(body)}`;
+        res = await fetch(g, { method: 'GET' }).catch((e) => ({ status: 0, err: e }));
+      }
+      return judgeUrl(res.status, res.err);
+    },
+  },
 };
+
+/**
+ * 通用出口的判定：只认 2xx。
+ * 这条通道**没有业务码可验**（每家不一样），所以如实说明它的判据比别家弱：
+ * 2xx 只代表对方收下了请求，不代表你的手机响了。
+ */
+export function judgeUrl(status, err) {
+  if (err) return { ok: false, reason: `network: ${err.name || 'error'}` };
+  if (status >= 200 && status < 300) return { ok: true, weak: '2xx 只代表对方收下请求，手机是否响要你自己确认' };
+  return { ok: false, reason: `http-${status}` };
+}
 
 /** ntfy 的 Title 头必须是 ASCII：中文直接给一个固定英文标题，正文里再写中文 */
 function toAsciiHeader(s) {

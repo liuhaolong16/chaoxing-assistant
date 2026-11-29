@@ -1,6 +1,7 @@
 # 迭代报告 · 2026-11-29（第 1–50 轮）
 
-> 本报告汇总本轮迭代的**能力增量、修复、验证与未覆盖项**。
+> 本报告汇总**前 50 轮**的能力增量、修复、验证与未覆盖项。
+> **50 轮之后的工作**见 [`CHANGELOG.md`](../CHANGELOG.md) 的 `[Unreleased]` 段与 [`STATUS.md`](STATUS.md)。
 > 数字全部可在仓库里复核（`manifest.json` / `git log` / `npm test` / `npm run selftest` / `docs/VERIFY-STATUS.json`）。
 
 ## 一、起点 → 现在

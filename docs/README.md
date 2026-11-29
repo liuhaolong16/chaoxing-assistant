@@ -7,7 +7,7 @@
 | 文档 | 一句话 |
 |---|---|
 | [`STATUS.md`](STATUS.md) | **一页状态快照**：数字 / 验证链 / 能跑的功能 / 没做的 / 等你拍板 |
-| [`ITERATION-REPORT.md`](ITERATION-REPORT.md) | 第 1–60 轮迭代报告：能力增量 / 修复 / 验证 / 未覆盖项 / 提交清单 |
+| [`ITERATION-REPORT.md`](ITERATION-REPORT.md) | **前 50 轮**的能力增量 / 修复 / 验证 / 未覆盖项（之后见 CHANGELOG 的 Unreleased 与 STATUS） |
 | [`NOT-DONE.md`](NOT-DONE.md) | **没做的事**五类：等数据 / 未实现 / 成本不做 / 边界外 / 范围外，每项带理由与触发条件 |
 | [`BOUNDARY-CONFLICT.md`](BOUNDARY-CONFLICT.md) | **边界冲突**：代码里实际有什么 vs 声明里说什么（三处冲突 + 三种走法，待用户裁决） |
 | [`VERIFY-STATUS.json`](VERIFY-STATUS.json) | 最近一次交付前验证的**凭证**（提交号 + 时间 + 四项结果） |

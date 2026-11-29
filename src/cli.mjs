@@ -29,6 +29,7 @@ import { ALL_EXAMS, schoolEntries, nextOccurrence } from './info/exams.mjs';
 import { listSources, validateSource, buildAddSourcePrompt, SOURCE_TEMPLATE, SOURCE_KINDS } from './info/sources.mjs';
 import { listPanRoot } from './api/pan.mjs';
 import { fetchJobs, finishDocumentJob, finishReadJob } from './api/job.mjs';
+import { readScanCache, scanCacheFile, scanTargets, writeScanCache } from './api/job-scan.mjs';
 import {
   LIST_QUESTIONS_JS,
   buildChooseJs,
@@ -157,6 +158,8 @@ play 选项：
   --kid <id>        只播单个知识点
   --limit <n>       最多处理 n 个知识点
   --rate <x>        播放速度倍率（默认 1.0；平台可能记录倍率）
+  --refresh         忽略任务点扫描缓存，强制重扫（默认缓存 12 小时）
+  --concurrency <n>  扫描并发（默认 6；太高容易触发平台限流）
   --dry-run         只列出将要播什么，不真正播放
   --headed          用有头浏览器（窗口移到屏幕外），排查 headless 问题时用
   --cpi <id>        personId / cpi，通常可从 courses 输出里拿到
@@ -1685,22 +1688,41 @@ async function cmdPlay() {
     // 记下起点的平台计数，后面每处理一个知识点都拿它做「涨了没」的基线
     state.lastDone = data.progress?.done ?? null;
 
+    // 任务点扫描：缓存 + 并发（以前是串行逐点，165 个点要 17 分钟，用户以为卡死）
+    const scanFile = scanCacheFile(homeDir(), courseId, classId);
+    const scanCache = has('refresh') ? { entries: {} } : readScanCache(scanFile);
+    const scanStart = Date.now();
+    let lastLog = 0;
+    const scan = await scanTargets({
+      targets,
+      fetchJobs: (o) => fetchJobs({ courseId, clazzId: classId, cpi: personId, includePassed: false, ...o }),
+      cache: scanCache,
+      concurrency: num('concurrency', 6),
+      onProgress: ({ done, total, hit, fetched }) => {
+        if (done - lastLog >= 20 || done === total) {
+          lastLog = done;
+          log(`  扫描 ${done}/${total}（缓存命中 ${hit} · 实际请求 ${fetched}）`);
+        }
+      },
+    });
+    writeScanCache(scanFile, scan.cache);
+    const scanSec = ((Date.now() - scanStart) / 1000).toFixed(1);
+    log(
+      `扫描完成：${targets.length} 个知识点 · 缓存命中 ${scan.stats.hit} / 实际请求 ${scan.stats.fetched}` +
+        `${scan.stats.failed ? ` / 失败 ${scan.stats.failed}` : ''} · 用时 ${scanSec}s`,
+    );
+    if (scan.stats.failed) log('  ⚠ 失败的点已跳过（不静默当"没有任务点"）；重跑会重试，或用 --refresh 强制重扫');
+    const scannedAt = new Map(targets.map((t, i) => [String(t.knowledgeId), scan.results[i]]));
+
     if (dryRun) {
-      // dry-run 要开浏览器扫一遍才能知道任务点类型 —— 这是必要成本
-      log(`\n[dry-run] 扫描 ${targets.length} 个知识点的任务点类型（会开浏览器，约 ${Math.ceil((targets.length * 6) / 60)} 分钟）…`);
+      // 扫一遍才知道任务点类型；现在走缓存+并发（以前串行 165 个点要 17 分钟，像卡死）
       const tally = { video: [], document: [], read: [], quiz: [], other: [] };
-      for (let i = 0; i < targets.length; i++) {
-        const item = targets[i];
-        // 用 fetchJobs（纯 HTTP + 按 num 枚举全部任务点），不是 readJobs。
-        // 实测教训：readJobs 只读 num=0，一个知识点只看得见 1 个任务点；
-        // 而平台计数说这门课有 7 个 —— 差额就在 num>0 的那些里。
-        const r = await fetchJobs({ courseId, clazzId: classId, cpi: personId, knowledgeId: Number(item.knowledgeId), includePassed: false });
+      for (const r of scan.results) {
         if (!r.jobs.length) continue;
         for (const j of r.jobs) {
           const bucket = tally[j.type] ? j.type : 'other';
-          tally[bucket].push(`${item.title}${r.jobs.length > 1 ? '#' + j.jobid : ''}`);
+          tally[bucket].push(`${r.target.title}${r.jobs.length > 1 ? '#' + j.jobid : ''}`);
         }
-        if ((i + 1) % 10 === 0) log(`  已扫 ${i + 1}/${targets.length}`);
       }
       log('');
       for (const [kind, items] of Object.entries(tally)) {
@@ -1719,9 +1741,9 @@ async function cmdPlay() {
       const item = targets[i];
       log(`[${i + 1}/${targets.length}] ${item.title}`);
 
-      // 任务点清单走 fetchJobs（纯 HTTP，会按 num 枚举全部任务点）；
-      // 视频播放仍需要浏览器，届时 playKnowledge 自己会 goto。
-      const scanned = await fetchJobs({ courseId, clazzId: classId, cpi: personId, knowledgeId: Number(item.knowledgeId), includePassed: false });
+      // 任务点清单用前面扫描的结果（缓存 + 并发）；视频播放仍需要浏览器，playKnowledge 会自己 goto
+      const scanned = scannedAt.get(String(item.knowledgeId)) || { jobs: [], notOpen: false };
+      if (scanned.error) log(`  ⚠ 这个知识点上次扫描失败：${scanned.error}`);
 
       if (scanned.notOpen) {
         skippedNow += 1;

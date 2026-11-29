@@ -207,8 +207,20 @@ export async function startPlayback(session, { rate = 1.0 } = {}) {
     return 'ok';
   })()`);
   if (base !== 'ok') return base;
-  // 播放起来之后再装守护：先设一次，再由守护在后台持续纠回
-  await session.evaluate(rateGuardScript(rate));
+  // 播放起来之后再装守护：先设一次，再由守护在后台持续纠回。
+  // **装完立刻回读**：装不上就要显形说原因，不能让「其实一直 1x」看起来像正常。
+  const installed = await session
+    .evaluate(rateGuardScript(rate))
+    .then((r) => {
+      try {
+        const g = JSON.parse(String(r));
+        return { ok: true, target: g.target };
+      } catch {
+        return { ok: false, reason: `注入返回不可解析：${String(r).slice(0, 120)}` };
+      }
+    })
+    .catch((e) => ({ ok: false, reason: String(e?.message || e).slice(0, 160) }));
+  if (!installed.ok) return `guard-failed: ${installed.reason}`;
   return 'ok';
 }
 
@@ -359,9 +371,11 @@ export async function playKnowledge(session, opts) {
     });
   }
 
+  // 截止时间要给「倍速没生效」留余量：如果守护被冲掉、实际在 1x 播，
+  // 按 2x 算出的 10 秒永远走不到 testSeconds=20 → 会误报「超时」而掩盖真因。
   const durationMs =
     testSeconds > 0
-      ? (testSeconds / (rate || 1)) * 1000
+      ? (testSeconds / (rate || 1)) * 1000 + Math.max(15000, testSeconds * 1000 * 0.5)
       : ((info.videoEl.duration || 600) / (rate || 1)) * 1000 + 120000;
   const deadline = Date.now() + durationMs;
   const startedAt = Date.now();
@@ -408,11 +422,19 @@ export async function playKnowledge(session, opts) {
     const sample = await samplePlayback(session);
     if (!sample) continue;
 
-    // 每 5 个采样读一次倍速守护：被平台打回了几次、现在是否还在目标倍速
+    // 每次采样都读一次倍速守护（一次 CDP 调用，代价可忽略）。
+    // 不能每 5 次读：短跑（--test-seconds）只采到 1-2 个点就结束，永远读不到统计。
     tick += 1;
-    if (tick % 5 === 0) {
+    {
       const g = await readRateGuard(session).catch(() => null);
-      if (g) rateGuard = g;
+      if (g) {
+        rateGuard = g;
+      } else {
+        // 读不到 = 页面已经导航/重载，window 上的守护被冲掉了。
+        // 这正是「倍速掉回 1x」的真身：不是设不上，是**装完之后页面又刷新了**。
+        await session.evaluate(rateGuardScript(rate)).catch(() => null);
+        rateGuard = { target: rate, fixes: 0, reinstalls: (rateGuard?.reinstalls || 0) + 1, lost: true };
+      }
     }
 
     if (!sample.gone) {

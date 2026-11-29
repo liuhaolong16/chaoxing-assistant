@@ -1,32 +1,50 @@
 /**
  * 只读命令的探针用例表（供 probe-commands / probe-json-contract 共用）。
  *
- * 约定：[能力 id, 参数数组]。参数里统一带 --json，以便检查「机器可读」契约。
- * 课程 id 用真实值（探针需要真实数据才作数）。
+ * 约定：[能力 id, 参数数组, 期望形态]。
+ * 期望形态只断言**结构/类型**，不断言具体数值——数值会随数据变，断言它会让探针天天红。
+ *   { ok: true }         → 输出 JSON 的 ok 字段必须是 true
+ *   { arrays: ['a'] }    → 顶层 a 必须是数组（可以为空数组）
+ *   { numbers: ['n'] }   → 顶层 n 必须是数字
+ * 没有 expect 的条目表示「该命令不提供结构化输出」（只检查 stdout 是合法 JSON）。
  */
 export const COURSE_HY = { cid: '267033648', clz: '154532263' };
 export const COURSE_YQ = { cid: '266357324', clz: '152673108' };
 export const COURSE_XQ = { cid: '265861871', clz: '151346403' };
 
 export const CASES = [
-  ['courses', ['--json']],
-  ['chapters', ['--cid', COURSE_HY.cid, '--clz', COURSE_HY.clz, '--json']],
-  ['stats', ['--cid', COURSE_HY.cid, '--clz', COURSE_HY.clz, '--json']],
-  ['signin', ['--cid', COURSE_HY.cid, '--clz', COURSE_HY.clz, '--json']],
-  ['today', ['--json']],
-  ['work', ['--cid', COURSE_YQ.cid, '--clz', COURSE_YQ.clz, '--json']],
-  ['examlist', ['--cid', COURSE_XQ.cid, '--clz', COURSE_XQ.clz, '--json']],
-  ['score', ['--cid', COURSE_YQ.cid, '--clz', COURSE_YQ.clz, '--json']],
-  ['pbl', ['--cid', COURSE_HY.cid, '--clz', COURSE_HY.clz, '--json']],
-  ['exams', ['--json']],
-  ['notices', ['--json']],
-  ['materials', ['--cid', COURSE_HY.cid, '--clz', COURSE_HY.clz, '--json']],
-  ['schedule', ['--json']],
-  ['plan', ['--json']],
-  ['brief', ['--json']],
-  ['pan', ['--json']],
-  ['doctor', ['--cid', COURSE_HY.cid, '--clz', COURSE_HY.clz, '--json']],
-  ['check', ['--cid', COURSE_HY.cid, '--clz', COURSE_HY.clz, '--json']],
-  ['audit', ['--json']],
-  ['library', ['--json']],
+  ['courses', ['--json'], { arrays: ['courses'] }],
+  ['chapters', ['--cid', COURSE_HY.cid, '--clz', COURSE_HY.clz, '--json'], { ok: true, arrays: ['chapters'] }],
+  ['stats', ['--cid', COURSE_HY.cid, '--clz', COURSE_HY.clz, '--json'], { ok: true, numbers: ['totalStudents', 'myRank', 'done', 'total'] }],
+  ['signin', ['--cid', COURSE_HY.cid, '--clz', COURSE_HY.clz, '--json'], { ok: true, arrays: ['ongoing', 'finished'] }],
+  ['today', ['--json'], { arrays: ['lessons', 'exams', 'work'] }],
+  ['work', ['--cid', COURSE_YQ.cid, '--clz', COURSE_YQ.clz, '--json'], { ok: true, arrays: ['works'] }],
+  ['examlist', ['--cid', COURSE_XQ.cid, '--clz', COURSE_XQ.clz, '--json'], { ok: true, arrays: ['exams'] }],
+  ['score', ['--cid', COURSE_YQ.cid, '--clz', COURSE_YQ.clz, '--json'], { ok: true }],
+  ['pbl', ['--cid', COURSE_HY.cid, '--clz', COURSE_HY.clz, '--json'], { ok: true }],
+  ['exams', ['--json'], { ok: true, arrays: ['exams'] }],
+  ['notices', ['--json'], { ok: true, arrays: ['notices'] }],
+  ['materials', ['--cid', COURSE_HY.cid, '--clz', COURSE_HY.clz, '--json'], null],
+  ['schedule', ['--json'], { ok: true }],
+  ['plan', ['--json'], null],
+  ['brief', ['--json'], { ok: true }],
+  ['pan', ['--json'], null],
+  ['doctor', ['--cid', COURSE_HY.cid, '--clz', COURSE_HY.clz, '--json'], { ok: true, arrays: ['rows'] }],
+  ['check', ['--cid', COURSE_HY.cid, '--clz', COURSE_HY.clz, '--json'], { ok: true }],
+  ['audit', ['--json'], { ok: true }],
+  ['library', ['--json'], null],
 ];
+
+/** 检查一份已解析的输出是否符合期望形态；返回错误描述数组（空数组=通过）。 */
+export function checkExpect(json, expect) {
+  const errs = [];
+  if (!expect) return errs;
+  if (expect.ok && json.ok !== true) errs.push(`ok=${JSON.stringify(json.ok)}（期望 true）`);
+  for (const k of expect.arrays || []) {
+    if (!Array.isArray(json[k])) errs.push(`${k} 不是数组（${typeof json[k]}）`);
+  }
+  for (const k of expect.numbers || []) {
+    if (typeof json[k] !== 'number') errs.push(`${k} 不是数字（${typeof json[k]}）`);
+  }
+  return errs;
+}

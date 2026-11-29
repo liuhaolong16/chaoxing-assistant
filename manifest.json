@@ -123,6 +123,42 @@
       }
     },
     {
+      "id": "today",
+      "cli": "cxa today",
+      "mcp": null,
+      "kind": "read",
+      "since": "0.13.0",
+      "stability": "beta",
+      "summary": "今日聚合：今天课表 + 最近考试 + 待办/作业 +（给 --cid/--clz 时）签到状态。",
+      "inputs": {
+        "required": [],
+        "optional": ["--cid", "--clz", "--json"],
+        "onMissing": "无必填；不给 --cid/--clz 时跳过签到"
+      },
+      "returns": {
+        "ok": "{ok, date, weekday, lessons:[...], exams:[...], work:[...], signin}",
+        "caveat": "签到需给 --cid/--clz；否则 signin=null。"
+      }
+    },
+    {
+      "id": "work",
+      "cli": "cxa work",
+      "mcp": null,
+      "kind": "read",
+      "since": "0.13.0",
+      "stability": "beta",
+      "summary": "作业列表（只读）：状态（待做/待批阅/已完成/已过期）+ 分数 + 开始/截止时间。",
+      "inputs": {
+        "required": ["--cid", "--clz"],
+        "optional": ["--cpi", "--json"],
+        "onMissing": "报错退出"
+      },
+      "returns": {
+        "ok": "{ok, works:[{title,startAt,endAt,status,score}]}",
+        "caveat": "只读列表，不代做作业。"
+      }
+    },
+    {
       "id": "exams",
       "cli": "cxa exams",
       "mcp": "cx_exams",

@@ -54,6 +54,7 @@ import { ChromeSession } from './browser/cdp.mjs';
 import { playKnowledge, inspectKnowledge } from './browser/player.mjs';
 import { fetchCourseStats } from './api/stats.mjs';
 import { fetchSignin } from './api/signin.mjs';
+import { fetchWorkList } from './api/work.mjs';
 import { runGates, summarize } from './gates/index.mjs';
 import { auditAll, renderAuditReport, AUDIT_DOC_FILES } from './audit/rules.mjs';
 import {
@@ -142,6 +143,8 @@ const USAGE = `
       --find <关键词>                      递归搜（配合 --download 一起下载）
       --download <目录>
   cxa play --cid <id> --clz <id>          后台连播视频（题目/文档跳过）
+  cxa today [--cid --clz] [--json]      今日聚合：今天课表 + 最近考试 + 待办/作业 +（可选）签到状态
+  cxa work --cid <id> --clz <id>          作业列表（只读）：状态/分数/开始截止时间
   cxa doctor [--cid --clz]                能力自检：登录/课程/章节/统计/签到各跑一次真实请求
   cxa check [--cid --clz]                 跑判据门
   cxa audit [--json] [--fix] [--with-tests]   交付面审计：文档数字/清单/过时结论 vs 实现
@@ -2822,6 +2825,166 @@ async function cmdQuiz() {
 }
 
 /** 能力自检：把已探通的入口各跑一次真实请求，输出「能力 × 状态」表。skip = 判不了，不是失败。 */
+/** 今日聚合：今天课表 + 最近考试 + 待办/作业 +（给了 --cid/--clz 时）签到状态。 */
+async function cmdToday() {
+  const p2 = (n) => String(n).padStart(2, '0');
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  const dayNames = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
+  const out = {
+    date: `${today.getFullYear()}-${p2(today.getMonth() + 1)}-${p2(today.getDate())}`,
+    weekday: dayNames[today.getDay()],
+    lessons: [],
+    exams: [],
+    work: [],
+    signin: null,
+    warnings: [],
+  };
+
+  // 1) 今天课表
+  try {
+    const r = await fetchSchedule(request);
+    if (r.ok) {
+      const occ = expandOccurrences(r.meta, r.lessons);
+      out.lessons = lessonsOnDate(occ, today)
+        .filter((o) => o.startMin != null)
+        .map((o) => ({
+          name: o.lesson.name,
+          start: o.lesson.startText,
+          end: o.lesson.endText,
+          location: o.lesson.location || '',
+        }));
+    } else {
+      out.warnings.push('课表读取失败：' + r.reason);
+    }
+  } catch (e) {
+    out.warnings.push('课表异常：' + e.message);
+  }
+
+  // 2) 最近考试
+  try {
+    const ex = await pendingExams();
+    if (ex.ok) {
+      out.exams = ex.exams
+        .filter((e) => e.start)
+        .slice(0, 5)
+        .map((e) => ({
+          name: e.name,
+          start: `${e.start.getFullYear()}-${p2(e.start.getMonth() + 1)}-${p2(e.start.getDate())} ${p2(e.start.getHours())}:${p2(e.start.getMinutes())}`,
+          days: Math.ceil(
+            (new Date(e.start.getFullYear(), e.start.getMonth(), e.start.getDate()) - today) / 86400000,
+          ),
+        }));
+    }
+  } catch (e) {
+    out.warnings.push('考试读取异常：' + e.message);
+  }
+
+  // 3) 待办 / 作业（来自通知附件）
+  try {
+    const n = await fetchAllNotices(request, { maxPages: 2 });
+    if (n.ok) {
+      out.work = pickWorkItems(n.notices)
+        .slice(0, 8)
+        .map((w) => ({ kind: w.kind, course: w.courseName, title: w.title, url: w.url || '' }));
+    }
+  } catch (e) {
+    out.warnings.push('通知读取异常：' + e.message);
+  }
+
+  // 4) 签到（只在给了 --cid/--clz 时查，避免为一条入口开 54 次浏览器）
+  const courseId = num('cid');
+  const classId = num('clz');
+  if (courseId && classId) {
+    try {
+      const session = await ChromeSession.launch({ headless: true, cookies: loadCookies() });
+      try {
+        const s = await fetchSignin(session, { courseId, classId });
+        if (s.ok) {
+          out.signin = { ongoing: s.ongoing.length, finished: s.finished.length, items: s.ongoing };
+        }
+      } finally {
+        await session.close();
+      }
+    } catch (e) {
+      out.warnings.push('签到查询异常：' + e.message);
+    }
+  }
+
+  if (has('json')) {
+    log(JSON.stringify(out));
+    return 0;
+  }
+
+  log(`📅 ${out.date}（${out.weekday}）`);
+  log('');
+  if (out.lessons.length) {
+    log('今天有课：');
+    for (const l of out.lessons) log(`  ${l.start}-${l.end}  ${l.name}  ${l.location}`);
+  } else {
+    log('今天没课');
+  }
+  log('');
+  if (out.exams.length) {
+    log('最近考试：');
+    for (const e of out.exams) {
+      const when = e.days === 0 ? '今天' : e.days > 0 ? `还有 ${e.days} 天` : `${-e.days} 天前`;
+      log(`  ${e.start}  ${e.name}  （${when}）`);
+    }
+    log('');
+  }
+  if (out.work.length) {
+    log('待办 / 作业：');
+    for (const w of out.work) log(`  [${w.course}] ${w.title}`);
+    log('');
+  }
+  if (out.signin) {
+    log(
+      out.signin.ongoing
+        ? `⚠ 签到：有 ${out.signin.ongoing} 个进行中活动，尽快处理`
+        : `签到：无进行中（已结束 ${out.signin.finished} 条）`,
+    );
+  }
+  if (out.warnings.length) {
+    log('');
+    for (const w of out.warnings) log(`⚠ ${w}`);
+  }
+  return 0;
+}
+
+/** 作业列表（只读）：状态/分数/开始截止时间。不代做作业。 */
+async function cmdWork() {
+  const rc = await resolveCourseArg();
+  if (!rc.ok) fail(rc.reason);
+  const courseId = rc.course.courseId;
+  const classId = rc.course.clazzId;
+  const personId = rc.course.cpi || num('cpi');
+
+  const session = await ChromeSession.launch({ headless: !has('headed'), cookies: loadCookies() });
+  try {
+    const r = await fetchWorkList(session, { courseId, classId, personId });
+    if (!r.ok) {
+      log('✖ ' + r.reason);
+      if (r.text) log('页面开头: ' + String(r.text).slice(0, 200));
+      return 1;
+    }
+    if (has('json')) {
+      log(JSON.stringify(r));
+      return 0;
+    }
+    log(`课程: ${rc.course.name || courseId} · 作业 ${r.works.length} 条`);
+    for (const w of r.works) {
+      const score = w.score != null ? ` ${w.score}分` : '';
+      log(`  [${w.status}${score}] ${w.title}`);
+      log(`      截止 ${w.endAt}`);
+    }
+    log('（只读列表，不代做作业）');
+    return 0;
+  } finally {
+    await session.close();
+  }
+}
+
 async function cmdDoctor() {
   const rows = [];
   const add = (id, status, detail) => rows.push({ id, status, detail });
@@ -3048,6 +3211,10 @@ async function main() {
       return cmdLibrary({ log, has, arg, num });
     case 'play':
       return cmdPlay();
+    case 'today':
+      return cmdToday();
+    case 'work':
+      return cmdWork();
     case 'doctor':
       return cmdDoctor();
     case 'check':

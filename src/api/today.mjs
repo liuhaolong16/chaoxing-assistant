@@ -64,6 +64,15 @@ export async function fetchToday({
         }));
     } else {
       out.warnings.push('课表读取失败：' + r.reason);
+      // 认证类失败时整个「今天」不可信：继续往下会显示「今天没课」，那是**假成功**
+      // （2026-11-29 冷启动实测：未登录时 today 输出「今天没课」+ exit=-1）。
+      if (/302|login|未登录|auth|会话/i.test(String(r.reason))) {
+        return {
+          ok: false,
+          reason: `未登录或会话失效（课表返回 ${r.reason}）。先跑 cxa auth login`,
+          warnings: out.warnings,
+        };
+      }
     }
   } catch (e) {
     out.warnings.push('课表异常：' + e.message);

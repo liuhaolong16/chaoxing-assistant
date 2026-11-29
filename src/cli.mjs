@@ -226,7 +226,7 @@ async function cmdAuth() {
   // status
   const cookies = loadCookies();
   if (!Object.keys(cookies).length) {
-    log('未找到 cookie。先运行 `cxstudy auth login`');
+    log('未找到 cookie。先运行 `cxa auth login`');
     return 1;
   }
   log(`本地 cookie: ${Object.keys(cookies).length} 个 (${maskCookieNames(cookies).join(', ')})`);
@@ -245,8 +245,9 @@ async function cmdCourses() {
     if (has('json')) {
       log(JSON.stringify({ ok: false, authenticated: false, error: '会话失效，请先 auth login' }));
     } else {
-      log('✖ 会话失效。先跑 `cxstudy auth login`');
-      if (raw) log(JSON.stringify(raw).slice(0, 300));
+      log('✖ 会话失效。先跑 `cxa auth login`');
+      // 原始返回是诊断信息，默认不打印（冷启动时新用户不该看到一串 {"result":0...}）
+      if (raw && has('verbose')) log('原始返回（--verbose）：' + JSON.stringify(raw).slice(0, 300));
     }
     return 1;
   }
@@ -1835,7 +1836,7 @@ async function cmdPlay() {
   const skipVideo = has('skip-video');
 
   const { authenticated, courses } = await listCourses();
-  if (!authenticated) fail('会话失效，先跑 `cxstudy auth login`');
+  if (!authenticated) fail('会话失效，先跑 `cxa auth login`');
   const course = courses.find((c) => String(c.courseId) === String(courseId));
   const personId = num('cpi', course?.personId);
   if (!personId) fail('无法确定 personId，请显式传 --cpi');
@@ -2578,7 +2579,7 @@ async function cmdQuiz() {
     if (!courseId || !classId) fail('--kid 模式需要 --cid 与 --clz');
 
     const { authenticated, courses } = await listCourses();
-    if (!authenticated) fail('会话失效，先跑 `cxstudy auth login`');
+    if (!authenticated) fail('会话失效，先跑 `cxa auth login`');
     const course = courses.find((c) => String(c.courseId) === String(courseId));
     const personId = num('cpi', course?.personId);
     if (!personId) fail('无法确定 personId，请显式传 --cpi');
@@ -2923,6 +2924,12 @@ async function cmdToday() {
     personId: num('cpi'),
     withInbox: has('inbox'),
   });
+  // fetchToday 在「认证类失败」时会返回 {ok:false, reason}——不能继续打印「今天没课」
+  if (out.ok === false) {
+    log('✖ ' + out.reason);
+    for (const w of out.warnings || []) log('  · ' + w);
+    return 1;
+  }
   if (has('json')) {
     log(JSON.stringify(out));
     return 0;

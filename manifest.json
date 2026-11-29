@@ -213,6 +213,24 @@
       }
     },
     {
+      "id": "inbox",
+      "cli": "cxa inbox",
+      "mcp": null,
+      "kind": "read",
+      "since": "0.13.0",
+      "stability": "beta",
+      "summary": "收件箱/站内信（只读）：标题/时间/发件人/群发已读统计。不代发、不标已读、不删信。",
+      "inputs": {
+        "required": [],
+        "optional": ["--json"],
+        "onMissing": "无必填"
+      },
+      "returns": {
+        "ok": "{ok, messages:[{title,time,from,readCount,totalCount}], hasMore}",
+        "caveat": "只含首屏 20 条（页面「加载更多」未展开，hasMore 显形）；已读 a/b 是群发统计，不是「我」的已读状态。"
+      }
+    },
+    {
       "id": "exams",
       "cli": "cxa exams",
       "mcp": "cx_exams",

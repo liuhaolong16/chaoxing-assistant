@@ -59,6 +59,7 @@ import { fetchExamList, examToICS } from './api/examlist.mjs';
 import { fetchScoreSummary } from './api/score.mjs';
 import { fetchToday } from './api/today.mjs';
 import { fetchPbl } from './api/pbl.mjs';
+import { fetchInbox } from './api/inbox.mjs';
 import { runGates, summarize } from './gates/index.mjs';
 import { auditAll, renderAuditReport, AUDIT_DOC_FILES } from './audit/rules.mjs';
 import {
@@ -155,6 +156,7 @@ const USAGE = `
   cxa score --cid <id> --clz <id>         成绩汇总（只读）：作业分 + 考试分（均值/最值；不编绩点）
   cxa score --all [--limit N]             跨课成绩总览（默认 5 门，优先有作业/考试通知的课）
   cxa pbl --cid <id> --clz <id>           分组任务(PBL)列表（只读；有任务时输出页面原文，不假解析）
+  cxa inbox [--json]                      收件箱/站内信（只读）：标题/时间/发件人/已读统计
   cxa doctor [--cid --clz]                能力自检：登录/课程/章节/统计/签到各跑一次真实请求
   cxa check [--cid --clz]                 跑判据门
   cxa audit [--json] [--fix] [--with-tests]   交付面审计：文档数字/清单/过时结论 vs 实现
@@ -3294,6 +3296,32 @@ async function cmdPbl() {
   }
 }
 
+/** 收件箱/站内信（只读）：标题/时间/发件人/已读统计。不代发、不标已读、不删信。 */
+async function cmdInbox() {
+  const session = await ChromeSession.launch({ headless: !has('headed'), cookies: loadCookies() });
+  try {
+    const r = await fetchInbox(session);
+    if (!r.ok) {
+      log('✖ ' + r.reason);
+      if (r.text) log('页面开头: ' + String(r.text).slice(0, 200));
+      return 1;
+    }
+    if (has('json')) {
+      log(JSON.stringify(r));
+      return 0;
+    }
+    log(`收件箱 ${r.messages.length} 条${r.hasMore ? '（页面还有更多，需点「加载更多」）' : ''}`);
+    for (const m of r.messages) {
+      const rc = m.readCount != null ? `  已读 ${m.readCount}/${m.totalCount}` : '';
+      log(`  ${m.time}  [${m.from}] ${m.title}${rc}`);
+    }
+    log('（只读列表，不代发、不标已读、不删信）');
+    return 0;
+  } finally {
+    await session.close();
+  }
+}
+
 async function cmdDoctor() {
   const rows = [];
   const add = (id, status, detail) => rows.push({ id, status, detail });
@@ -3534,6 +3562,8 @@ async function main() {
       return cmdScore();
     case 'pbl':
       return cmdPbl();
+    case 'inbox':
+      return cmdInbox();
     case 'doctor':
       return cmdDoctor();
     case 'check':

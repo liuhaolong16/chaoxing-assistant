@@ -93,6 +93,9 @@ export async function fetchToday({
             (new Date(e.start.getFullYear(), e.start.getMonth(), e.start.getDate()) - today) / 86400000,
           ),
         }));
+    } else {
+      // 失败必须显形：否则调用方看到 exams=[] 会以为「今天没有考试」
+      out.warnings.push('考试读取失败：' + (ex.reason || '未知原因'));
     }
   } catch (e) {
     out.warnings.push('考试读取异常：' + e.message);
@@ -117,6 +120,9 @@ export async function fetchToday({
             url: w.url || '',
           };
         });
+    } else {
+      // 同样：失败不能变成「没有作业」
+      out.warnings.push('通知读取失败：' + (n.reason || '未知原因'));
     }
   } catch (e) {
     out.warnings.push('通知读取异常：' + e.message);
@@ -130,6 +136,8 @@ export async function fetchToday({
         const s = await fetchSignin(session, { courseId, classId, personId });
         if (s.ok) {
           out.signin = { ongoing: s.ongoing.length, finished: s.finished.length, items: s.ongoing };
+        } else {
+          out.warnings.push('签到查询失败：' + (s.reason || '未知原因'));
         }
       } finally {
         await session.close();
@@ -151,6 +159,8 @@ export async function fetchToday({
             hasMore: !!r.hasMore,
             items: r.messages.slice(0, 3),
           };
+        } else {
+          out.warnings.push('收件箱读取失败：' + (r.reason || '未知原因'));
         }
       } finally {
         await session.close();

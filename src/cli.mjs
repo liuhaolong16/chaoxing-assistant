@@ -57,6 +57,7 @@ import { fetchSignin } from './api/signin.mjs';
 import { fetchWorkList, workToICS } from './api/work.mjs';
 import { fetchExamList, examToICS } from './api/examlist.mjs';
 import { fetchScoreSummary } from './api/score.mjs';
+import { fetchToday } from './api/today.mjs';
 import { runGates, summarize } from './gates/index.mjs';
 import { auditAll, renderAuditReport, AUDIT_DOC_FILES } from './audit/rules.mjs';
 import {
@@ -2848,106 +2849,13 @@ async function cmdQuiz() {
   }
 }
 
-/** 今日聚合：今天课表 + 最近考试 + 待办/作业 +（给了 --cid/--clz 时）签到状态。 */
+/** 今日聚合：调用 api 层 fetchToday（CLI/MCP 共用），再打印（文本/--json 两态）。 */
 async function cmdToday() {
-  const p2 = (n) => String(n).padStart(2, '0');
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
-  const dayNames = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
-  const out = {
-    date: `${today.getFullYear()}-${p2(today.getMonth() + 1)}-${p2(today.getDate())}`,
-    weekday: dayNames[today.getDay()],
-    lessons: [],
-    exams: [],
-    work: [],
-    signin: null,
-    warnings: [],
-  };
-
-  // 1) 今天课表
-  try {
-    const r = await fetchSchedule(request);
-    if (r.ok) {
-      const occ = expandOccurrences(r.meta, r.lessons);
-      out.lessons = lessonsOnDate(occ, today)
-        .filter((o) => o.startMin != null)
-        .map((o) => ({
-          name: o.lesson.name,
-          start: o.lesson.startText,
-          end: o.lesson.endText,
-          location: o.lesson.location || '',
-        }));
-    } else {
-      out.warnings.push('课表读取失败：' + r.reason);
-    }
-  } catch (e) {
-    out.warnings.push('课表异常：' + e.message);
-  }
-
-  // 2) 最近考试
-  try {
-    const ex = await pendingExams();
-    if (ex.ok) {
-      out.exams = ex.exams
-        .filter((e) => e.start)
-        .slice(0, 5)
-        .map((e) => ({
-          name: e.name,
-          start: `${e.start.getFullYear()}-${p2(e.start.getMonth() + 1)}-${p2(e.start.getDate())} ${p2(e.start.getHours())}:${p2(e.start.getMinutes())}`,
-          days: Math.ceil(
-            (new Date(e.start.getFullYear(), e.start.getMonth(), e.start.getDate()) - today) / 86400000,
-          ),
-        }));
-    }
-  } catch (e) {
-    out.warnings.push('考试读取异常：' + e.message);
-  }
-
-  // 3) 待办 / 作业（来自通知附件）
-  try {
-    const n = await fetchAllNotices(request, { maxPages: 2 });
-    if (n.ok) {
-      out.work = pickWorkItems(n.notices)
-        .slice(0, 8)
-        .map((w) => {
-          const m = String(w.url || '').match(/courseId=(\d+)/);
-          return {
-            kind: w.kind,
-            course: w.courseName || null,
-            courseId: m ? Number(m[1]) : null,
-            title: w.title,
-            url: w.url || '',
-          };
-        });
-    }
-  } catch (e) {
-    out.warnings.push('通知读取异常：' + e.message);
-  }
-
-  // 4) 签到（只在给了 --cid/--clz 时查，避免为一条入口开 54 次浏览器）
-  const courseId = num('cid');
-  const classId = num('clz');
-  if (courseId && classId) {
-    try {
-      const session = await ChromeSession.launch({ headless: true, cookies: loadCookies() });
-      try {
-        const s = await fetchSignin(session, { courseId, classId });
-        if (s.ok) {
-          out.signin = { ongoing: s.ongoing.length, finished: s.finished.length, items: s.ongoing };
-        }
-      } finally {
-        await session.close();
-      }
-    } catch (e) {
-      out.warnings.push('签到查询异常：' + e.message);
-    }
-  }
-
+  const out = await fetchToday({ courseId: num('cid'), classId: num('clz'), personId: num('cpi') });
   if (has('json')) {
     log(JSON.stringify(out));
     return 0;
   }
-
   log(`📅 ${out.date}（${out.weekday}）`);
   log('');
   if (out.lessons.length) {

@@ -380,6 +380,18 @@ const manifestCli = [
   record('USAGE 参数接线', r.status === 0, r.status === 0 ? last : out.slice(0, 300));
 }
 
+/* ---------------------------------------------------------------- 10. 文档断链 */
+// 同样放在 (8e) 之前：审计用 results.length + 1 数项数，晚于它会少算。
+{
+  const r = spawnSync(process.execPath, [path.join(ROOT, 'scripts', 'check-links.mjs'), ROOT], {
+    encoding: 'utf8',
+    timeout: 60000,
+  });
+  const out = ((r.stdout || '') + (r.stderr || '')).trim();
+  const last = out.split(/\r?\n/).filter(Boolean).pop() || '(无输出)';
+  record('文档断链', r.status === 0, r.status === 0 ? last : out.slice(0, 400));
+}
+
 // (8e) 交付面审计：文档里的**数字**、清单、过时结论
 //
 // 与 `cxa audit` 用同一套纯函数（src/audit/rules.mjs），区别是这里能填真实数字

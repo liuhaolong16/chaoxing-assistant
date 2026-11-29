@@ -59,7 +59,7 @@ node src/cli.mjs play --cid <id> --clz <id> --rate 2  # 有头真实浏览器、
 | 考试时间进手机日历 | 每场开始前 1h 提醒（单课或跨课） | `cxa examlist --ics <目录>` |
 | 自检 | 登录/课程/章节/统计/签到 各跑一次真实请求 | `cxa doctor` |
 
-**33 个命令，20 个 MCP 工具，547 条单测，19 项自检。**
+**33 个命令，20 个 MCP 工具，547 条单测，20 项自检。**
 
 > **拉不下 GitHub？**（没有加速工具 / 公司网络 / 只想要个 zip）
 > 看 [`docs/INSTALL-WITHOUT-GH.md`](docs/INSTALL-WITHOUT-GH.md) —— 三条路：离线包 / 镜像站 / jsDelivr 单文件。
@@ -462,7 +462,7 @@ workbuddy/      跨客户端协作模板（验证码/答题）
 ## 开发
 
 ```bash
-node scripts/selftest.mjs     # 全量自检（19 项，改完代码先跑这个）
+node scripts/selftest.mjs     # 全量自检（20 项，改完代码先跑这个）
 node --test test/*.test.mjs   # 只跑单测
 node scripts/scan-secrets.mjs # 只跑密钥扫描
 ```

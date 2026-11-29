@@ -9,7 +9,7 @@
 | CLI 命令 | **33** | `node src/cli.mjs` / `manifest.json` |
 | MCP 工具 | **20** | `scripts/selftest.mjs` 第 5 项 |
 | 单元测试 | **547 条** | `npm test` |
-| 自检 | **19 项** | `npm run selftest` |
+| 自检 | **20 项** | `npm run selftest` |
 | 版本 | 0.12.0 | `package.json` |
 
 ## 二、验证链（什么时候跑哪个）

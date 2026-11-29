@@ -117,9 +117,84 @@ export async function inspectKnowledge(session) {
   return { ...parsed, kinds: parsed.modules.map(classifyModule) };
 }
 
-/** 开始播放（静音），返回是否成功 */
+/**
+ * 倍速是否「偏离」目标值（纯函数，可单测）。
+ *
+ * 为什么要容差：浏览器把 2 读回来可能是 2.0000001，直接 `!==` 会每个 tick 都判定偏离，
+ * 于是脚本每 500ms 设一次倍速 —— 自己把自己变成抖动源。
+ */
+export function rateOff(current, target, eps = 0.01) {
+  const c = Number(current);
+  const t = Number(target);
+  if (!Number.isFinite(c) || !Number.isFinite(t)) return false;
+  return Math.abs(c - t) > eps;
+}
+
+/**
+ * 生成「倍速守护」注入脚本。
+ *
+ * 为什么需要它（真实反馈）：只设一次 `playbackRate = 2` 会被打回 1.0 ——
+ * 超星播放器自己会在换源、`ratechange`、重新初始化 `<video>` 时把速率重置；
+ * 连播到下一个视频时视频元素是新造的，原来那个 `v` 已经失效。
+ *
+ * 守护做三件事：
+ *   1. 监听 `ratechange`，偏离就纠回（带容差 + 次数上限，避免自己打自己无限循环）
+ *   2. 每 `intervalMs` 轮询一次，重抓 `<video>`（覆盖「元素被替换」）
+ *   3. 把纠正次数与当前速率暴露到 `window.__cxaRateGuard`，供 CLI 报告「被平台打回 N 次」
+ */
+export function rateGuardScript(target, { intervalMs = 800, maxFix = 500 } = {}) {
+  const t = Number(target) || 1;
+  // 注入脚本里不写注释：①减小 CDP 载荷 ②避免任何编码/转义风险（单测断言无中文）
+  return `(function () {
+    var TARGET = ${t};
+    var EPS = 0.01;
+    var MAX_FIX = ${Number(maxFix) || 500};
+    var g = window.__cxaRateGuard || (window.__cxaRateGuard = { target: TARGET, fixes: 0, resets: 0, playing: false, last: TARGET });
+
+    function doc() {
+      var ifr = [].slice.call(document.querySelectorAll('iframe')).filter(function (f) {
+        return String(f.src || '').indexOf('${SELECTORS.videoModule}') !== -1;
+      })[0];
+      return ifr && ifr.contentDocument;
+    }
+    function video() {
+      var d = doc();
+      return d ? d.querySelector('video') : null;
+    }
+    function enforce(reason) {
+      var v = video();
+      if (!v) return false;
+      if (Math.abs((v.playbackRate || 1) - TARGET) > EPS) {
+        if (g.fixes >= MAX_FIX) return false;
+        try { v.playbackRate = TARGET; g.fixes += 1; g.last = reason; } catch (e) { return false; }
+      }
+      return true;
+    }
+    function bind() {
+      var v = video();
+      if (!v || v.__cxaRateBound === TARGET) return;
+      v.__cxaRateBound = TARGET;
+      ['ratechange', 'loadedmetadata', 'play', 'seeking'].forEach(function (ev) {
+        v.addEventListener(ev, function () { setTimeout(function () { enforce(ev); }, 0); }, false);
+      });
+    }
+    if (!g.timer) {
+      g.timer = setInterval(function () {
+        bind();
+        var v = video();
+        g.playing = !!(v && !v.paused);
+        enforce('tick');
+      }, ${Number(intervalMs) || 800});
+    }
+    bind();
+    enforce('install');
+    return JSON.stringify(g);
+  })()`;
+}
+
+/** 开始播放（静音 + 倍速守护），返回是否成功 */
 export async function startPlayback(session, { rate = 1.0 } = {}) {
-  return session.evaluate(`(async () => {
+  const base = await session.evaluate(`(async () => {
     const ifr = [...document.querySelectorAll('iframe')].find(function (f) {
       return String(f.src || '').indexOf('${SELECTORS.videoModule}') !== -1;
     });
@@ -128,10 +203,28 @@ export async function startPlayback(session, { rate = 1.0 } = {}) {
     if (!v) return 'no-video';
     v.muted = true;
     v.volume = 0;
-    try { v.playbackRate = ${Number(rate) || 1.0}; } catch (e) {}
     try { await v.play(); } catch (e) { return 'rejected: ' + e.message; }
     return 'ok';
   })()`);
+  if (base !== 'ok') return base;
+  // 播放起来之后再装守护：先设一次，再由守护在后台持续纠回
+  await session.evaluate(rateGuardScript(rate));
+  return 'ok';
+}
+
+/**
+ * 读回倍速守护的统计：`{target, fixes, playing}`。
+ * `fixes` 就是「被平台打回多少次、我纠回多少次」——这个数字要报给用户，不能自己吞掉。
+ */
+export async function readRateGuard(session) {
+  const raw = await session.evaluate(`(function () {
+    try { return JSON.stringify(window.__cxaRateGuard || null); } catch (e) { return 'null'; }
+  })()`);
+  try {
+    return JSON.parse(raw);
+  } catch {
+    return null;
+  }
 }
 
 /**
@@ -287,6 +380,8 @@ export async function playKnowledge(session, opts) {
   // 比「把进度数字改大」难得多。
   const samples = [];
   let durationSec = null;
+  /** 最近一次读到的倍速守护统计；每 5 个采样读一次，别把 CDP 打爆 */
+  let rateGuard = null;
 
   /** 给任何 return 结果附上证据块（播放层只管采，落盘由调用方做） */
   const ev = (result) => ({
@@ -299,14 +394,26 @@ export async function playKnowledge(session, opts) {
       sampleCount: samples.length,
       playedSec: samples.length ? samples[samples.length - 1].currentTime : 0,
       durationSec,
+      // 倍速守护的实测：被平台打回几次、纠回几次。
+      // 这个数字必须报出来——否则「二倍速其实一直在 1x 播」是看不见的。
+      rateGuard,
       samples,
     },
   });
+
+  let tick = 0;
 
   while (Date.now() < deadline) {
     await new Promise((resolve) => setTimeout(resolve, sampleMs));
     const sample = await samplePlayback(session);
     if (!sample) continue;
+
+    // 每 5 个采样读一次倍速守护：被平台打回了几次、现在是否还在目标倍速
+    tick += 1;
+    if (tick % 5 === 0) {
+      const g = await readRateGuard(session).catch(() => null);
+      if (g) rateGuard = g;
+    }
 
     if (!sample.gone) {
       if (sample.duration) durationSec = Math.round(Number(sample.duration));

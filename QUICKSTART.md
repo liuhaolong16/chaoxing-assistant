@@ -27,8 +27,10 @@ node src/cli.mjs setup
 ```bash
 cxa courses                              # 先拿 cid / clz
 cxa play --cid <id> --clz <id>           # 有头真实浏览器、静默连播
-cxa play --cid <id> --clz <id> --rate 2  # 二倍速（平台可能记录倍率，自己权衡）
+cxa play --cid <id> --clz <id> --rate 2  # 二倍速；跑完会报「被打回几次、纠回几次」
 ```
+
+倍速掉回 1x 是平台重置 `playbackRate`：`play` 会守护并在结尾报「被打回 N 次」，没报=没读到统计、别当 2x 播完了；不稳就用 `--rate 1.5`。
 
 它只替你播，**不伪造任务点或学习时长**。播了进度没涨 → 先跑 `cxa check` 看缺哪条。
 

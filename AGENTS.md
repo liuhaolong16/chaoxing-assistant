@@ -156,6 +156,7 @@ cxa heal --with-tests --apply --yes   连文档数字一起修
 
 | 坑 | 现象 | 解法 |
 |---|---|---|
+| **倍速自己掉回 1x** | 设了 2x，播一会儿变回 1x（同学习惯叫「不稳定」） | 播放器会在 `ratechange`、换源、重新初始化 `<video>` 时重置速率；只设一次必然丢。用 `rateGuardScript()` 守护：事件驱动（`ratechange`/`loadedmetadata`/`play`/`seeking`）+ **800ms 轮询重抓元素**（连播换元素后旧句柄失效）+ `__cxaRateGuard.fixes` 统计。**必须把这个数字报给用户**，「其实一直 1x」不能自己吞掉 |
 | `enc` 是客户端签名 | 直接跳转 cards 不记账 | **不可自行构造** —— 由页面下发，只能从真实页面取（见 `src/browser/player.mjs` 的 `startPlayback`）。**不要试图自己算**：算出来的能播，但不会记账，而且 `cxa check` 的 `authentic` 门会看出「进度涨了但没有本机播放证据」 |
 | 文档任务点 | 滚到底不记账 | 一个 GET 到 `/ananas/job/document` |
 | 字体反爬 | `innerText` 拿到私有区乱码 | 走截图，不给文本解析 |

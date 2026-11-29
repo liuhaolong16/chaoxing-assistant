@@ -1803,6 +1803,23 @@ async function cmdPlay() {
             if (evr.ok) log(`  · 播放证据已记（${result.evidence.sampleCount} 个采样点）`);
             else if (evr.reason) log(`  · 播放证据没写成：${evr.reason}`);
           }
+          // 倍速守护的实测要报出来：被打回几次 / 现在还在不在目标倍速
+          {
+            const g = result.evidence?.rateGuard;
+            if (g && g.target > 1) {
+              const fixes = Number(g.fixes) || 0;
+              if (fixes > 0) {
+                log(
+                  `  · 倍速 ${g.target}x：被平台打回 ${fixes} 次，已逐次纠回` +
+                    (g.playing === false ? '（注意：采到时视频是暂停状态）' : ''),
+                );
+              } else {
+                log(`  · 倍速 ${g.target}x：全程没被打回`);
+              }
+            } else if (rate > 1) {
+              log(`  · ⚠ 没读到倍速守护统计 —— 这段可能一直在 1x 播，别当成 2x 完成了`);
+            }
+          }
           if (result.status === 'played') { handled += 1; touchedThisKid = true; log(`  ✓ 视频播完 ${result.seconds ?? '?'}s`); }
           else if (result.status === 'skipped') { skippedNow += 1; log(`  视频跳过（${result.kind}）`); }
           else { failed += 1; log(`  ✖ 视频 ${result.status}${result.memo ? '：' + result.memo : ''}`); }

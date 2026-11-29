@@ -51,6 +51,6 @@
 
 ## 六、怎么读这个仓库
 
-- **[docs/README.md](docs/README.md)** —— 28 份文档的导航索引（按「你想知道什么」分六组）
+- **[docs/README.md](README.md)** —— 30 份文档的导航索引（按「你想知道什么」分六组）
 - **[ITERATION-REPORT.md](ITERATION-REPORT.md)** —— 迭代全过程与修复清单
 - **[LIVE-COVERAGE.md](LIVE-COVERAGE.md)** —— 所有探针结论（含否定结论）

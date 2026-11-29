@@ -214,6 +214,22 @@
 **共同模式**：这些 PC 端页面都是「服务端渲染 + 列表首屏」，`protocol.goto + innerText` 就能读；
 入口链接统一是 `javascript:switchM(...)`，**不能直接 goto**，必须先正则提取 http 地址。
 
+## 十四、chapters 的逐条完成状态：平台不提供（2026-11-29 实证）
+
+想加 `cxa chapters --todo`（只列没做完的知识点）前先探了数据源，结论是**做不了**：
+
+`cxa chapters --cid 267033648 --clz 154532263 --json` 实测：
+- 165 个知识点，每条只有 `knowledgeId / title / classes`；
+- `classes` **165 条全部是 `chapter_item`**——没有 `done / finished / complete` 之类标记；
+- 全课只有一个总进度 `progress: { done: 2, total: 117 }`；
+- 标题形如 `1.1 新能源的范畴 1` / `1.2 … 区别 0`——末尾的 0/1 是**该节任务点数**，不是完成状态。
+
+→ 要拿到逐条完成状态，只能**逐章打开任务点页**（165 次导航，几分钟且极易被风控）。
+**成本远高于收益**：用户看「已完成 2/117」已足够判断「还差很多」，`--todo` 不做。
+
+**取证方式**：`node .probe/inspect-ch.mjs`（临时脚本，跑完即删；PowerShell 的 `>` 重定向是 UTF-16，不能直接用来存 JSON）。
+
+
 
 
 

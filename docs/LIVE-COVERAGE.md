@@ -208,11 +208,16 @@
 | 小组 | `https://groupweb.chaoxing.com/pc/circle/circleIndex?s=<签名>` | 页面可读（「我的小组/新建小组/全部小组」），**暂无小组** |
 | 笔记 | `https://groupyd2.chaoxing.com/pc/activity/activityList?s=<签名>` | 页面可读，**仅 1 条公开笔记**；详情 `noteyd.chaoxing.com/pc/<uuid>`，我的笔记本 `noteyd.chaoxing.com/pc/note_notebook/myNotebooksLatest/<id>`。价值低，未实现 |
 | PBL | `http://fanyapbl.fy.chaoxing.com/pbl?s=<签名>` | 页面可读；课程内 PBL 见第十一节（两门课都「暂无任务」） |
-| 通讯录 | `https://contactsyd.chaoxing.com/...` | 未探（通讯录与学业无关，优先级低） |
-| 论文检测 | （未拿到） | 付费服务，跳过 |
+| 通讯录 | `https://contactsyd.chaoxing.com/pc/contacts/home?s=<签名>` | 页面可读：tabs「单位通讯录 / 团队 / 关注 / 我关注的 / 关注我的」；**列表需点 tab 加载，未验证有无数据** |
+| 云盘（新前端） | `https://pan-yz.cldisk.com/pcuserpan/index?s=<签名>` | 与 `cxa pan` 用的 **`pan-yz.chaoxing.com` 是不同域名**；疑为同一云盘的新前端。`cxa pan` 走旧域（`/opt/listres` 接口）已验证，新域未验 |
+| 论文检测 | `https://dayauser.chaoxing.com/passport/login?s=<签名>` | 独立产品 + 需登录 + 付费，不做 |
 
 **共同模式**：这些 PC 端页面都是「服务端渲染 + 列表首屏」，`protocol.goto + innerText` 就能读；
 入口链接统一是 `javascript:switchM(...)`，**不能直接 goto**，必须先正则提取 http 地址。
+
+**两个无效/未验证入口**（2026-11-29 补）：
+- 「体验新版」`/mooc-ans/mycourse/studentcourse?courseId=&clazzid=&ut=s&cpi=` → 实测**重定向回个人空间**（`i.mooc.chaoxing.com/space/index.shtml`），该入口当前无效；
+- 「任务」PC 入口 `//mobilelearn.chaoxing.com/widget/pcpick/stu/index?courseId=&jclassId=` → 未探（与 `cxa chapters` 的章节任务点同类）。
 
 ## 十四、chapters 的逐条完成状态：平台不提供（2026-11-29 实证）
 

@@ -44,7 +44,7 @@
 - **备考**：`exam`（备考档案，由 `buildDossier` 生成）、`quiz`、`digest`（课件→复习手册）
 - **校园**：`notices`（通知）、`inbox`（站内信）、`pbl`、`schedule`（课表/导出）
 - **资讯**：`info`（四六级/考研/考公）
-- **诊断**：`doctor`（6 项，`--full` 加 3 项）、`check`（**5 项；带 `--cid/--clz` 时多一项 `target` 共 6 项**，跳过会写明理由）、`audit`（文档一致性）、`feedback`（标记用得对/错，写本机 `usage.jsonl`，**不上报不联网**）、`heal`（自愈**预演**，默认不碰文件）
+- **诊断**：`doctor`（**6 项；`--full` 加 1 项 `today` 共 7 项**）、`check`（**5 项；带 `--cid/--clz` 时多一项 `target` 共 6 项**，跳过会写明理由）、`audit`（文档一致性）、`feedback`（标记用得对/错，写本机 `usage.jsonl`，**不上报不联网**）、`heal`（自愈**预演**，默认不碰文件）
 
 ## 四、没做的（完整清单见 [`NOT-DONE.md`](NOT-DONE.md)）
 

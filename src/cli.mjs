@@ -816,6 +816,25 @@ async function cmdPlan() {
 
   // 空闲汇总（帮助判断"有多少可支配时间"）
   const freeHours = (totalFreeMin / 60).toFixed(1);
+  // 待办 / 作业（通知附件，约 0.4s；完整列表走 cxa work --all）
+  let planWorks = [];
+  try {
+    const nt = await fetchAllNotices(request, { maxPages: 1 });
+    if (nt.ok) planWorks = pickWorkItems(nt.notices);
+  } catch {
+    /* 通知失败不影响计划主体 */
+  }
+  log('--- 待办 / 作业 ---');
+  if (!planWorks.length) {
+    log('  暂无');
+  } else {
+    for (const w of planWorks.slice(0, 6)) log(`  [${w.courseName || '课程'}] ${w.title}`);
+    if (planWorks.length > 6) {
+      log(`  …还有 ${planWorks.length - 6} 条（cxa work --all 看全量）`);
+    }
+  }
+  log('');
+
   log(`--- 汇总 ---`);
   log(`  有课/有考的日子：${busyDays.length} 天`);
   log(`  可支配空闲：约 ${freeHours} 小时（按 8:00-22:00 扣掉上课时间算）`);

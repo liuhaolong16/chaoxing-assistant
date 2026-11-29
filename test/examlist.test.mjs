@@ -68,3 +68,8 @@ test('examToICS 空输入安全', () => {
   assert.doesNotThrow(() => examToICS([]));
   assert.ok(examToICS([]).includes('BEGIN:VCALENDAR'));
 });
+
+test('examToICS 带 course 时 SUMMARY 前缀课程名（跨课导出用）', () => {
+  const ics = examToICS([{ ...icsExams[0], course: '戏曲身段' }]);
+  assert.ok(ics.includes('SUMMARY:考试：戏曲身段 · 新建试卷20261102215416'));
+});

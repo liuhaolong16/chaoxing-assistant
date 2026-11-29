@@ -104,7 +104,7 @@ export function workToICS(works, opts = {}) {
       `UID:${icsEsc(`cx-work-${simpleHash(w.title)}-${dt}`)}@chaoxing-assistant`,
       `DTSTAMP:${stamp}`,
       `DTSTART:${dt}`,
-      `SUMMARY:${icsEsc('作业截止：' + w.title)}`,
+      `SUMMARY:${icsEsc('作业截止：' + (w.course ? w.course + ' · ' : '') + w.title)}`,
       `DESCRIPTION:${icsEsc(
         [w.status, w.score != null ? w.score + '分' : '', '开始 ' + (w.startAt || '')].filter(Boolean).join(' / '),
       )}`,

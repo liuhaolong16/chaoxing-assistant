@@ -104,7 +104,7 @@ export function examToICS(exams, opts = {}) {
       `DTSTAMP:${icsStamp()}`,
       `DTSTART:${start}`,
       ...(end ? [`DTEND:${end}`] : []),
-      `SUMMARY:${icsEsc('考试：' + e.title)}`,
+      `SUMMARY:${icsEsc('考试：' + (e.course ? e.course + ' · ' : '') + e.title)}`,
       `DESCRIPTION:${icsEsc(
         [e.status, e.score != null ? e.score + '分' : ''].filter(Boolean).join(' / '),
       )}`,

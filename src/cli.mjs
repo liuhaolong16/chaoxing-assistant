@@ -148,9 +148,9 @@ const USAGE = `
   cxa play --cid <id> --clz <id>          后台连播视频（题目/文档跳过）
   cxa today [--cid --clz] [--json]      今日聚合：今天课表 + 最近考试 + 待办/作业 +（可选）签到状态
   cxa work --cid <id> --clz <id> [--ics <目录>]  作业列表（只读）：状态/分数/截止；--ics 导出手机日历提醒
-  cxa work --all [--limit N]             跨课汇总待处理作业（默认 5 门，优先有作业通知的课）
+  cxa work --all [--limit N] [--ics <目录>]  跨课汇总待处理作业（默认 5 门，优先有作业通知的课）
   cxa examlist --cid <id> --clz <id> [--ics <目录>]  课程考试列表（只读）：状态/时间/分数；--ics 导出手机日历
-  cxa examlist --all [--limit N]          跨课汇总待处理考试（默认 5 门，优先有考试通知的课）
+  cxa examlist --all [--limit N] [--ics <目录>]  跨课汇总待处理考试（默认 5 门，优先有考试通知的课）
   cxa score --cid <id> --clz <id>         成绩汇总（只读）：作业分 + 考试分（均值/最值；不编绩点）
   cxa doctor [--cid --clz]                能力自检：登录/课程/章节/统计/签到各跑一次真实请求
   cxa check [--cid --clz]                 跑判据门
@@ -2928,6 +2928,16 @@ async function cmdWork() {
     } finally {
       await session.close();
     }
+    if (has('ics')) {
+      const dir = arg('ics');
+      const all = summary
+        .filter((s) => s.works)
+        .flatMap((s) => s.works.map((w) => ({ ...w, course: s.course })));
+      const target = path.join(dir, 'all-work-deadlines.ics');
+      fs.writeFileSync(target, workToICS(all, { name: '全部作业截止' }), 'utf8');
+      log(`已写出 ${target}（${all.length} 条作业，跨 ${summary.length} 门课）`);
+      return 0;
+    }
     if (has('json')) {
       log(JSON.stringify({ ok: true, courses: summary }));
       return 0;
@@ -3024,6 +3034,16 @@ async function cmdExamList() {
       }
     } finally {
       await session.close();
+    }
+    if (has('ics')) {
+      const dir = arg('ics');
+      const all = summary
+        .filter((s) => s.exams)
+        .flatMap((s) => s.exams.map((e) => ({ ...e, course: s.course })));
+      const target = path.join(dir, 'all-exam-schedule.ics');
+      fs.writeFileSync(target, examToICS(all, { name: '全部考试' }), 'utf8');
+      log(`已写出 ${target}（${all.length} 场考试，跨 ${summary.length} 门课）`);
+      return 0;
     }
     if (has('json')) {
       log(JSON.stringify({ ok: true, courses: summary }));

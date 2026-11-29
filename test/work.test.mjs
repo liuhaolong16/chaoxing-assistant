@@ -86,3 +86,8 @@ test('workToICS 空输入安全，且 UID 对同一作业稳定', () => {
   const uid = (s) => (s.match(/UID:([^\r\n]+)/) || [])[1];
   assert.equal(uid(a), uid(b)); // 重导不会把同一条作业当成两条
 });
+
+test('workToICS 带 course 时 SUMMARY 前缀课程名（跨课导出用）', () => {
+  const ics = workToICS([{ ...icsWorks[0], course: '现代仪器分析' }]);
+  assert.ok(ics.includes('SUMMARY:作业截止：现代仪器分析 · 第五章 原子吸收法（2)'));
+});

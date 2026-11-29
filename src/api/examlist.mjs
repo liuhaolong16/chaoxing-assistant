@@ -43,20 +43,22 @@ export function parseExamList(text) {
  * 打开课程首页拿考试入口（data 属性带 enc/openc），再打开考试页解析。
  * @returns {Promise<{ok:boolean, reason?:string, exams?:Array, title?:string}>}
  */
-export async function fetchExamList(session, { courseId, classId, personId, waitMs = 9000 }) {
-  const home = `${ENDPOINTS.courseHome}?courseid=${courseId}&clazzid=${classId}&cpi=${personId || ''}&ut=s`;
-  await session.goto(home, waitMs);
-
-  const href = await session.evaluate(`(function () {
-    var as = document.querySelectorAll('a[data*="exam-ans/exam/test"]');
-    if (!as.length) return '';
-    return (as[as.length - 1].getAttribute('data') || '').replace(/&amp;/g, '&');
-  })()`);
-  if (!href) {
-    return { ok: false, reason: '课程首页没有找到考试入口（data 不含 exam-ans/exam/test）' };
+export async function fetchExamList(session, { courseId, classId, personId, waitMs = 9000, href }) {
+  let dataHref = href || '';
+  if (!dataHref) {
+    const home = `${ENDPOINTS.courseHome}?courseid=${courseId}&clazzid=${classId}&cpi=${personId || ''}&ut=s`;
+    await session.goto(home, waitMs);
+    dataHref = await session.evaluate(`(function () {
+      var as = document.querySelectorAll('a[data*="exam-ans/exam/test"]');
+      if (!as.length) return '';
+      return (as[as.length - 1].getAttribute('data') || '').replace(/&amp;/g, '&');
+    })()`);
+    if (!dataHref) {
+      return { ok: false, reason: '课程首页没有找到考试入口（data 不含 exam-ans/exam/test）' };
+    }
   }
 
-  const url = 'https://mooc1.chaoxing.com' + href;
+  const url = 'https://mooc1.chaoxing.com' + dataHref;
   await session.goto(url, waitMs);
   const data = await session.evaluateJson(`JSON.stringify({
     title: document.title,

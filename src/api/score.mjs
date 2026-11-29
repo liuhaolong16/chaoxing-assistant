@@ -8,6 +8,27 @@
  */
 import { fetchWorkList } from './work.mjs';
 import { fetchExamList } from './examlist.mjs';
+import { ENDPOINTS } from './client.mjs';
+
+/**
+ * 一次首页导航，同时抓「作业」与「考试」两个 data 入口（省一次首页加载）。
+ * @returns {Promise<{workHref:string, examHref:string}>}
+ */
+export async function findCourseTabs(session, { courseId, classId, personId, waitMs = 9000 }) {
+  const home = `${ENDPOINTS.courseHome}?courseid=${courseId}&clazzid=${classId}&cpi=${personId || ''}&ut=s`;
+  await session.goto(home, waitMs);
+  const tabs = await session.evaluateJson(`JSON.stringify((function () {
+    var out = { workHref: '', examHref: '' };
+    var as = document.querySelectorAll('a[data]');
+    for (var i = 0; i < as.length; i++) {
+      var d = (as[i].getAttribute('data') || '').replace(/&amp;/g, '&');
+      if (!out.workHref && d.indexOf('getAllWork') >= 0) out.workHref = d;
+      if (!out.examHref && d.indexOf('exam-ans/exam/test') >= 0) out.examHref = d;
+    }
+    return out;
+  })())`);
+  return tabs || { workHref: '', examHref: '' };
+}
 
 /** 纯函数：works + exams → 分数汇总。 */
 export function summarizeScores({ works = [], exams = [] } = {}) {
@@ -45,8 +66,20 @@ export function summarizeScores({ works = [], exams = [] } = {}) {
  * @returns {Promise<{ok:boolean, reason?:string, work?, exam?, workError?, examError?}>}
  */
 export async function fetchScoreSummary(session, { courseId, classId, personId }) {
-  const wr = await fetchWorkList(session, { courseId, classId, personId });
-  const er = await fetchExamList(session, { courseId, classId, personId });
+  // 一次首页导航同时抓两个入口；某一侧抓不到时 fetch* 会自动回退到自己的首页导航
+  const tabs = await findCourseTabs(session, { courseId, classId, personId });
+  const wr = await fetchWorkList(session, {
+    courseId,
+    classId,
+    personId,
+    href: tabs.workHref || undefined,
+  });
+  const er = await fetchExamList(session, {
+    courseId,
+    classId,
+    personId,
+    href: tabs.examHref || undefined,
+  });
 
   if (!wr.ok && !er.ok) {
     return { ok: false, reason: ['作业：' + wr.reason, '考试：' + er.reason].join('；') };

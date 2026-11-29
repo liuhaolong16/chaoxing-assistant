@@ -2828,7 +2828,6 @@ async function cmdQuiz() {
   }
 }
 
-/** 能力自检：把已探通的入口各跑一次真实请求，输出「能力 × 状态」表。skip = 判不了，不是失败。 */
 /** 今日聚合：今天课表 + 最近考试 + 待办/作业 +（给了 --cid/--clz 时）签到状态。 */
 async function cmdToday() {
   const p2 = (n) => String(n).padStart(2, '0');
@@ -3070,6 +3069,7 @@ async function cmdScore() {
   }
 }
 
+/** 能力自检：把已探通的入口各跑一次真实请求，输出「能力 × 状态」表。skip = 判不了，不是失败。 */
 async function cmdDoctor() {
   const rows = [];
   const add = (id, status, detail) => rows.push({ id, status, detail });

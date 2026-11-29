@@ -1,0 +1,26 @@
+{
+  "at": "2026-11-29 17:32",
+  "commit": "c5fedf8",
+  "allOk": true,
+  "results": [
+    {
+      "name": "live-matrix",
+      "ok": true,
+      "ms": 203671,
+      "summary": "21/21 通过（exit 0 且形态对）"
+    },
+    {
+      "name": "json-contract",
+      "ok": true,
+      "ms": 203729,
+      "summary": "21/21 输出合法 JSON"
+    },
+    {
+      "name": "mcp-contract",
+      "ok": true,
+      "ms": 187647,
+      "summary": "18/18 通过（isError=false 且返回合法 JSON）"
+    }
+  ],
+  "note": "凭证只代表跑的时刻；代码改动后需重跑。三项：live-matrix（真跑+形态）/ json-contract（--json 合法）/ mcp-contract（MCP isError+JSON）"
+}

@@ -105,6 +105,24 @@
       }
     },
     {
+      "id": "signin",
+      "cli": "cxa signin",
+      "mcp": null,
+      "kind": "read",
+      "since": "0.13.0",
+      "stability": "beta",
+      "summary": "签到/课堂活动状态（只读）：进行中活动 + 已结束历史（类型/子类型/结束时间）。不代签。",
+      "inputs": {
+        "required": ["--cid", "--clz"],
+        "optional": ["--json", "--cpi"],
+        "onMissing": "报错退出"
+      },
+      "returns": {
+        "ok": "{ok, ongoing:[{id,type,sub,endAt,icon}], finished:[...]}",
+        "caveat": "只读状态，不代替用户签到；签到需本人按老师要求完成。"
+      }
+    },
+    {
       "id": "exams",
       "cli": "cxa exams",
       "mcp": "cx_exams",

@@ -53,6 +53,7 @@ import { aggregateVideoMinutes } from './study/exam-focus.mjs';
 import { ChromeSession } from './browser/cdp.mjs';
 import { playKnowledge, inspectKnowledge } from './browser/player.mjs';
 import { fetchCourseStats } from './api/stats.mjs';
+import { fetchSignin } from './api/signin.mjs';
 import { runGates, summarize } from './gates/index.mjs';
 import { auditAll, renderAuditReport, AUDIT_DOC_FILES } from './audit/rules.mjs';
 import {
@@ -125,6 +126,7 @@ const USAGE = `
   cxa courses [--json]                    列出课程（--json 出机器可读）
   cxa chapters --cid <id> --clz <id>       列出章节与知识点（含进度）
   cxa stats --cid <id> --clz <id>           课程进度统计：我的排名/任务完成数/讨论数/学习次数/学习天数
+  cxa signin --cid <id> --clz <id>          签到/课堂活动状态（只读）：进行中 + 已结束历史
   cxa exams [--all] [--json]               未结束的考试安排（--all 看全部历史）
   cxa schedule [--week n] [--ics <目录>]   课表；--ics 导出全学期 .ics 给日历导入（带提前提醒）
       --today / --tomorrow                今天/明天上什么课 + 空闲时段
@@ -1648,6 +1650,40 @@ async function cmdStats() {
   }
 }
 
+/** 签到/课堂活动状态（只读）：进行中活动 + 已结束历史。不代签。 */
+async function cmdSignin() {
+  const rc = await resolveCourseArg();
+  if (!rc.ok) fail(rc.reason);
+  const courseId = rc.course.courseId;
+  const classId = rc.course.clazzId;
+
+  const session = await ChromeSession.launch({ headless: !has('headed'), cookies: loadCookies() });
+  try {
+    const s = await fetchSignin(session, { courseId, classId });
+    if (!s.ok) {
+      log('✖ ' + s.reason);
+      return 1;
+    }
+    if (has('json')) {
+      log(JSON.stringify(s));
+      return 0;
+    }
+    log(`课程: ${rc.course.name || courseId}`);
+    log(
+      `进行中活动: ${s.ongoing.length} 个${s.ongoing.length ? '（有待完成事项，尽快处理）' : ''}`,
+    );
+    for (const a of s.ongoing) log(`  · [${a.type || '活动'}] ${a.sub || ''} 结束 ${a.endAt}`);
+    log(`已结束活动: ${s.finished.length} 个`);
+    for (const a of s.finished.slice(0, 10)) {
+      log(`  · [${a.type || '活动'}] ${a.sub || ''} 结束 ${a.endAt}`);
+    }
+    log('（只读状态，不代签；签到请本人按老师要求完成）');
+    return 0;
+  } finally {
+    await session.close();
+  }
+}
+
 async function cmdChapters() {
   // 和 exam / materials 共用同一个解析器：`--course <课程名>` 与 `--cid/--clz` 两种写法都认。
   // 2026-11-29 修：此前这里只认 --cid/--clz，学生照其它命令的习惯写 --course 会被硬拒
@@ -2888,6 +2924,8 @@ async function main() {
       return cmdChapters();
     case 'stats':
       return cmdStats();
+    case 'signin':
+      return cmdSignin();
     case 'exams':
       return cmdExams();
     case 'materials':

@@ -14,11 +14,29 @@ if (!url) {
   process.exit(2);
 }
 const waitMs = Number(process.argv[3]) || 8000;
+const wantHtml = process.argv.includes('--html');
 
 const session = await ChromeSession.launch({ headless: true, cookies: loadCookies() });
 try {
   console.error('OPEN ' + url);
   await session.goto(url, waitMs);
+
+  if (wantHtml) {
+    const html = await session.evaluate(`(function () {
+      var nodes = document.querySelectorAll('*');
+      for (var i = 0; i < nodes.length; i++) {
+        var el = nodes[i];
+        if (el.children.length === 0 && (el.textContent || '').indexOf('进行中') >= 0) {
+          var p = el.parentElement;
+          var root = p && p.parentElement ? p.parentElement : el;
+          return root.outerHTML.slice(0, 12000);
+        }
+      }
+      return '(进行中容器未找到)';
+    })()`);
+    console.log(typeof html === 'string' ? html : JSON.stringify(html));
+    process.exit(0);
+  }
 
   const data = await session.evaluateJson(`JSON.stringify({
     title: document.title,

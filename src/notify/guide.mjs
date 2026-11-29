@@ -50,6 +50,15 @@ export function checkKeyShape(channel, key) {
     }
     return { ok: true };
   }
+  if (channel === 'bark') {
+    // 允许两种：只给 device_key，或给整条 https://api.day.app/<key>/
+    const m = t.match(/https?:\/\/api\.day\.app\/([A-Za-z0-9_-]+)/);
+    const k = m ? m[1] : t;
+    if (!/^[A-Za-z0-9_-]{8,}$/.test(k)) {
+      return { ok: false, reason: 'Bark 的 device_key 是 8 位以上的字母数字（也可以直接粘整条 https://api.day.app/xxxxx/）' };
+    }
+    return { ok: true };
+  }
   if (channel === 'url') {
     if (!/^https?:\/\//i.test(t)) {
       return { ok: false, reason: '通用地址要给完整 URL（https://… 开头），不是 key 或 token' };

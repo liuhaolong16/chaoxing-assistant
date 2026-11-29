@@ -153,6 +153,40 @@ export const CHANNELS = {
   },
 
   /**
+   * Bark（iOS，**官方 App**，免费）—— https://api.day.app
+   * 两种给 key 的方式都认：只给 device_key，或给整条 https://api.day.app/<key>/
+   * 用 POST /push 而不是 URL 路径：能带 group 与 level，中文不用自己编码。
+   * 注意：`ggsuper` 是国产「全能消息推送」（Bark 兼容），不是这个。
+   */
+  bark: {
+    label: 'Bark（iOS 官方 App，免费）',
+    how: 'Bark App 首页复制 device_key（或整条 https://api.day.app/xxxxx/）→ cxa notify setup --channel bark --key <key>',
+    async send({ text, key, title }) {
+      const raw = String(key || '').trim();
+      const m = raw.match(/https?:\/\/api\.day\.app\/([A-Za-z0-9_-]+)/);
+      const k = m ? m[1] : raw;
+      if (!/^[A-Za-z0-9_-]{8,}$/.test(k)) {
+        return { ok: false, reason: 'key 不像 Bark 的 device_key（应为 8 位以上的字母数字）' };
+      }
+      const res = await fetch('https://api.day.app/push', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          device_key: k,
+          title: title || 'cxstudy 提醒',
+          body: String(text || ''),
+          group: 'cxstudy',
+          level: 'active',
+        }),
+      }).catch((e) => ({ status: 0, err: e }));
+      if (res.err) return { ok: false, reason: `network: ${res.err.name || 'error'}` };
+      const body = await res.json().catch(() => ({}));
+      if (res.status === 200 && (body.code === 200 || body.code === '200')) return { ok: true };
+      return { ok: false, reason: `bark 返回 ${res.status}：${JSON.stringify(body).slice(0, 120)}` };
+    },
+  },
+
+  /**
    * 通用出口：任何「给你一条 URL 就能收推送」的 App/服务都能用。
    * 先 POST（把正文当 text/plain，中文标题进 body），POST 不通再退回 GET（带 query）。
    * 国内那些「全能推送 / Bark 兼容」客户端大多吃这两种之一。

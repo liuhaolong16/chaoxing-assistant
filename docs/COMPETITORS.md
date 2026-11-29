@@ -4,11 +4,19 @@
 > **来源限制（如实标注）**：本轮 `web_search` 可用，但 `web_fetch` 对 github.com 被本机网络策略拒绝
 > （解析到非公网 IP），所以**只能依据搜索返回的摘要**，未逐篇读 README。下面的功能描述来自摘要，**未经二次核实**。
 
-## 一、找到的 8 个相关项目
+## 一、找到的 12 个相关项目
+
+> **2026-11-29 补充（第 98 轮）**：又搜到 5 个新项目，其中 **2 个是 DSH 插件**（与本项目同形态）。
+> 同样是**摘要级**（未逐篇读 README，见上方的来源限制）。
 
 | 项目 | 形态 | 摘要里的核心功能 | 来源 |
 |---|---|---|---|
 | `xuexitong_addon` | 浏览器脚本 / 插件 | 学习通全能助手：**自动抓取、导出题库、自动答题** | [GitHub](https://github.com/dongfang281127/xuexitong_addon) |
+| `QwQBiG/dsh-chaoxing` | **DSH 插件** | 读整份作业 → AI 答 → 填选项/填空 → **永不提交**（stops before Submit） | [GitHub](https://github.com/QwQBiG/dsh-chaoxing) |
+| `weichen704/dsh-chaoxing-assistant` | **DSH 插件** | 真实 Edge/CDP、视频与文档任务、测验/作业、侧栏面板；**遇人验证就停**、**不交空白卷** | [GitHub](https://github.com/weichen704/dsh-chaoxing-assistant) |
+| `pang-qin/chaoxing-toolkit` | 全自动刷课 | 任务点自动跳转、视频静音播放、**测验/作业/考试自动答题**、自建题库 + DeepSeek 解题 | [GitHub](https://github.com/pang-qin/chaoxing-toolkit) |
+| `wjrmnc/chaoxing-auto-study` | 自动刷课 | 视频播放计时 + **AI 自动答题** | [GitHub](https://github.com/wjrmnc/chaoxing-auto-study) |
+| `Kerxs/XueXiTong-Plus` | Windows 桌面客户端 | 基于 `Samueli924/chaoxing`（GPL-3.0） | [GitHub](https://github.com/Kerxs/XueXiTong-Plus) |
 | `chaoxing-script-ai` | 脚本猫（Tampermonkey 系） | 自动化刷课答题，接 OpenAI 兼容接口，把付费题库改成自建 API 答题 | [GitHub](https://github.com/kukuqi666/chaoxing-script-ai) |
 | `chaoxing-sign-app` | Electron + Capacitor | 全平台**签到**工具 | [AtomGit](https://atomgit.com/gh_mirrors/chao/chaoxing-sign-app) |
 | `university-helper` | FastAPI + React + Postgres | **学习通签到与课程任务 + 智慧树扫码/密码登录刷课**；后端异步执行、关网页不中断；多租户；Docker 一键部署 | [GitHub](https://github.com/sweetcornna/university-helper) |
@@ -22,6 +30,20 @@
 1. **签到**（chaoxing-sign-app、university-helper）——自动或半自动签到；
 2. **刷课**（chaoxing-script-ai、university-helper）——自动播完任务点；
 3. **答题 / 题库**（xuexitong_addon、chaoxing-script-ai、Firefox 全能助手）——导出题库、接 AI 代答。
+
+## 二·五、同形态竞品的边界选择（2026-11-29 补充，直接关系到我们的 P0-1）
+
+两个 **DSH 插件**（与我们同形态）在「提交」与「人验证」上的默认选择值得并列出来：
+
+| 项目 | 对「提交」的默认 | 对「人验证」的默认 |
+|---|---|---|
+| `QwQBiG/dsh-chaoxing` | **永不提交**（填完就停，等人来交） | — |
+| `weichen704/dsh-chaoxing-assistant` | 不交空白卷 | **遇到人验证就停** |
+
+**为什么记这个**：这两条都是「**把不提交 / 不绕验证做成默认**」，而不是「默认开、留个开关关」。
+
+对照我们现在的 `quiz --submit`（有 `--yes` 确认，但能力存在）与 `auto-play-cdp` 的 **OCR 默认开**——
+**同形态竞品的默认选择比我们更保守**。这为 [`BOUNDARY-CONFLICT.md`](BOUNDARY-CONFLICT.md) 的 **B 方案（保留能力但默认关）** 提供了外部参照，**不代替用户裁决**。
 
 ## 三、我们的定位与边界（有意不同）
 

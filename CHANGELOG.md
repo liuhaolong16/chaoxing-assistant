@@ -34,6 +34,14 @@
 - 新增 `docs/STATUS.md`（一页状态快照）、`docs/RUNTIME-DIR.md`（运行目录能删什么）、`docs/BOUNDARY-CONFLICT.md`（**边界冲突的决策材料，待用户裁决**）。
 - 修正：README 工具表补 `cx_inbox`（原表 19 个在役 + 1 个已移除的墓碑，缺真实的那个）；`llms.txt` 的工具数/自检项数/check 门数；`docs/ROADMAP.md` 的章节编号（原 `4.5/5/4/5/6` 乱序且重号）。
 
+### 文档卫生（让「文档写的」与「代码做的」对得上）
+
+- **断链检查**：`scripts/check-links.mjs` + selftest 第 20 项——40 个 md 的 `[x](y.md)` 全部按所在文件解析（反引号里的示例先抹掉），修掉 `docs/STATUS.md` 一处真断链（`docs/README.md` 在 docs/ 下会解析成 `docs/docs/README.md`）。
+- **`since` 检查**：selftest 第 21 项——每个能力的 `since` 不得大于 `package.version`；此前 10 个命令标了 `since: 0.13.0` 而包是 `0.12.0`，**没有任何门抓到**。
+- **审计白名单扩到 14 份**：`AUDIT_DOC_FILES` 加入 `AGENTS.md` / `docs/README.md` / `docs/STATUS.md` / `manifest.json`——这四处的过期数字此前永远不被检查。
+- **`ITERATION-REPORT` 口径**：它汇总的是**前 50 轮**，索引里误写「第 1–60 轮」→ 已改正并指向本文件的 `[Unreleased]`。
+- **覆盖率透明化**：`STATUS.md` 记下实测 **72.45% 行 / 81.86% 分支**，并说明低覆盖集中在**网络/浏览器/安装**类（`today` 18% / `quiz-flow` 15% / `login` 28% / `install-remind` 35% / `cli` 14% 分发层）——给它们写单测只能 mock 页面，**测的是 mock 不是平台**，故有意保留。
+
 ---
 
 ## [0.12.0] - 2026-11-29

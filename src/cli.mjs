@@ -838,7 +838,7 @@ async function cmdPlan() {
 /**
  * 生成简报文本（Markdown）。cmdBrief 与 cxa notify 共用这一份，避免两条路各写一套。
  */
-function buildBriefText(meta, lessons, occ, exams, days) {
+function buildBriefText(meta, lessons, occ, exams, days, works = []) {
   const p = (n) => String(n).padStart(2, '0');
   const dayNames = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
   const today = new Date();
@@ -870,6 +870,19 @@ function buildBriefText(meta, lessons, occ, exams, days) {
     out.push(`空闲：${freeToday.map((s) => `${s.startText}-${s.endText}`).join(' · ')}（合计约 ${(total / 60).toFixed(1)} 小时）`);
     out.push('');
   }
+
+  // 待办 / 作业（用通知附件，快；完整列表走 cxa work --all）
+  out.push('## 待办 / 作业');
+  if (!works.length) {
+    out.push('暂无。');
+  } else {
+    const top = works.slice(0, 8);
+    for (const w of top) out.push(`- [${w.courseName || '课程'}] ${w.title}`);
+    if (works.length > top.length) {
+      out.push(`- …还有 ${works.length - top.length} 条（cxa work --all 看全量）`);
+    }
+  }
+  out.push('');
 
   out.push(`## 未来 ${days} 天`);
   let any = false;
@@ -924,8 +937,17 @@ async function cmdBrief() {
   const ex = await pendingExams();
   const exams = ex.ok ? ex.exams : [];
 
+  // 待办 / 作业用通知附件（快，约 0.4s）；完整作业列表走 cxa work（20s，不放简报里）
+  let works = [];
+  try {
+    const nt = await fetchAllNotices(request, { maxPages: 1 });
+    if (nt.ok) works = pickWorkItems(nt.notices);
+  } catch {
+    /* 通知失败不影响简报主体 */
+  }
+
   // 文本生成抽到 buildBriefText，cxa notify 也用它，避免两条路各写一套
-  const text = buildBriefText(meta, lessons, occ, exams, days);
+  const text = buildBriefText(meta, lessons, occ, exams, days, works);
 
   /**
    * 这里本来有个 --copy（直接进剪贴板）。

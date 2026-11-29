@@ -367,6 +367,19 @@ const manifestCli = [
   );
 }
 
+/* ---------------------------------------------------------------- 9. USAGE 参数接线 */
+// 必须在 (8e) 交付面审计之前跑：审计用 results.length + 1 推算「实际自检项数」，
+// 晚于它会少算一项（2026-11-29 实际踩到：README 写 19，审计说实际 18）。
+{
+  const r = spawnSync(process.execPath, [path.join(ROOT, 'scripts', 'probe-usage-args.mjs')], {
+    encoding: 'utf8',
+    timeout: 60000,
+  });
+  const out = ((r.stdout || '') + (r.stderr || '')).trim();
+  const last = out.split(/\r?\n/).filter(Boolean).pop() || '(无输出)';
+  record('USAGE 参数接线', r.status === 0, r.status === 0 ? last : out.slice(0, 300));
+}
+
 // (8e) 交付面审计：文档里的**数字**、清单、过时结论
 //
 // 与 `cxa audit` 用同一套纯函数（src/audit/rules.mjs），区别是这里能填真实数字
@@ -411,20 +424,6 @@ const manifestCli = [
       ? failedItems.map((f) => `${f.label}：${f.detail}`).join(' / ')
       : `通过 ${a.pass}，跳过 ${a.skip}${a.skip ? '（跳过的不算通过）' : ''}`,
   );
-}
-
-/* ---------------------------------------------------------------- 9. USAGE 参数接线 */
-// 纯静态：读 cli.mjs，核对 USAGE 里每个 --参数在对应 cmd 函数体里有没有用到。
-// 2026-11-29 的 `schedule --ics` 就是「toICS 有、import 有、注释有，cmdSchedule 没调」——
-// 这类 bug 只有实跑才暴露；这项检查把它变成每次自检都能抓。
-{
-  const r = spawnSync(process.execPath, [path.join(ROOT, 'scripts', 'probe-usage-args.mjs')], {
-    encoding: 'utf8',
-    timeout: 60000,
-  });
-  const out = ((r.stdout || '') + (r.stderr || '')).trim();
-  const last = out.split(/\r?\n/).filter(Boolean).pop() || '(无输出)';
-  record('USAGE 参数接线', r.status === 0, r.status === 0 ? last : out.slice(0, 300));
 }
 
 /* ---------------------------------------------------------------- 汇总 */

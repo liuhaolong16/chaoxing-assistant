@@ -269,8 +269,8 @@ test('auditVersions：拿不到 package.json 版本 = skip', () => {
 /* 汇总与渲染                                                          */
 /* ------------------------------------------------------------------ */
 
-test('auditAll：六组都在，且总数等于六组之和', () => {
-  // ⚠️ 这条断言的标准变过三次（每次都是「实现缺了一块」，不是测试写错）：
+test('auditAll：七组都在，且总数等于七组之和', () => {
+  // ⚠️ 这条断言的标准变过四次（每次都是「实现缺了一块」，不是测试写错）：
   //   2026-11-28 早期：3 组 → 4 组，新增「版本一致性」独立成组
   //                    （之前它散在 selftest 里，`cxa audit` 看不到版本漂移）
   //   2026-11-28 晚期：4 组 → 5 组，新增「Skill 覆盖」
@@ -281,6 +281,9 @@ test('auditAll：六组都在，且总数等于六组之和', () => {
   //                    原因：入口文档原本 5 份共 ~95KB，新人/AI 都得先读完才敢动；
   //                    没有任何判据卡住「短」→ 入口一膨胀没人发现。现在把
   //                    QUICKSTART 的字符/行数上限做成会红的门。
+  //   2026-11-30：6 组 → 7 组，新增「Skill 长度」
+  //                    原因：SKILL.md 从 435 行脱水到 220 行（删掉模型早知道的通用步骤），
+  //                    但**没有任何门防止它长回去**；入口文档有门、Skill 没有 → 补上。
   const a = auditAll({
     docs: [{ file: 'a.md', text: '17 个命令，277 条单测。' }],
     manifest: OK_MANIFEST,
@@ -289,10 +292,10 @@ test('auditAll：六组都在，且总数等于六组之和', () => {
     pkgVersion: '0.5.0',
     actual: { cliCommands: 17, unitTests: 277, mcpTools: 2, selftestItems: 13 },
   });
-  assert.equal(a.groups.length, 6, '数字 / 清单 / Skill 覆盖 / 版本 / 过时结论 / 入口文档');
+  assert.equal(a.groups.length, 7, '数字 / 清单 / Skill 覆盖 / 版本 / 过时结论 / 入口文档 / Skill 长度');
   assert.deepEqual(
     a.groups.map((g) => g.name),
-    ['数字一致性', '清单一致性', 'Skill 覆盖', '版本一致性', '过时结论', '入口文档'],
+    ['数字一致性', '清单一致性', 'Skill 覆盖', '版本一致性', '过时结论', '入口文档', 'Skill 长度'],
   );
   const sum = a.groups.reduce(
     (acc, g) => ({ pass: acc.pass + g.pass, fail: acc.fail + g.fail, skip: acc.skip + g.skip }),

@@ -552,6 +552,51 @@ export function auditEntryDocs(docs) {
   return summarizeVerdicts(results);
 }
 
+/**
+ * SKILL 的硬上限。
+ *
+ * 为什么要有：SKILL.md 是「模型每次都要读的手册」，不是文档仓库。
+ * 435 行时它把模型早知道的通用步骤也写了进去；脱水到 220 行后要防止它长回去。
+ * 上限取 300 行 / 9000 字符——当前 220 行留约 36% 余量：既有约束，又不会改一句就红。
+ */
+export const SKILL_LIMITS = { maxChars: 9000, maxLines: 300 };
+
+/**
+ * Skill 长度门。三态：
+ *   pass = 在限内 / fail = 超限 / **skip = 读不到（判不了，不冒充通过）**。
+ */
+export function auditSkillSize(docs) {
+  const skill = (docs || []).find((d) => d.file === 'dsh/skills/cxstudy/SKILL.md');
+  if (!skill) {
+    return summarizeVerdicts([
+      {
+        ruleId: 'skill-size',
+        label: 'SKILL 够短',
+        verdict: 'skip',
+        detail: 'AUDIT_DOC_FILES 里没读到 SKILL.md——判不了（不是通过）',
+      },
+    ]);
+  }
+
+  const text = String(skill.text || '');
+  const chars = text.length;
+  const lines = text.split('\n').length;
+  const tooLong = [];
+  if (chars > SKILL_LIMITS.maxChars) tooLong.push(`${chars} 字符 > ${SKILL_LIMITS.maxChars}`);
+  if (lines > SKILL_LIMITS.maxLines) tooLong.push(`${lines} 行 > ${SKILL_LIMITS.maxLines}`);
+
+  return summarizeVerdicts([
+    {
+      ruleId: 'skill-size',
+      label: 'SKILL 够短',
+      verdict: tooLong.length ? 'fail' : 'pass',
+      detail: tooLong.length
+        ? `手册膨胀了：${tooLong.join('，')}——先删「模型早知道的通用步骤」，只留它不知道的（私有边界 / 实测结论 / 坑）`
+        : `${lines} 行 / ${chars} 字符（上限 ${SKILL_LIMITS.maxLines} / ${SKILL_LIMITS.maxChars}）`,
+    },
+  ]);
+}
+
 /* ------------------------------------------------------------------ */
 /* 汇总                                                                */
 /* ------------------------------------------------------------------ */
@@ -583,6 +628,7 @@ export function auditAll(input) {
     { name: '版本一致性', ...auditVersions(manifest, pkgVersion) },
     { name: '过时结论', ...auditStaleClaims(docs) },
     { name: '入口文档', ...auditEntryDocs(docs) },
+    { name: 'Skill 长度', ...auditSkillSize(docs) },
   ];
 
   const total = groups.reduce(

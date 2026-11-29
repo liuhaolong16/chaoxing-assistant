@@ -24,6 +24,7 @@ import { loginInteractive } from './auth/login.mjs';
 import { listCourses, matchCourse } from './api/courses.mjs';
 import { listChapters } from './api/chapters.mjs';
 import { request, ENDPOINTS } from './api/client.mjs';
+import { fetchDiscuss } from './api/discuss.mjs';
 import { listExams, pendingExams } from './api/exams.mjs';
 import { listMaterials, findMaterials, downloadMaterial, flattenMaterials } from './api/materials.mjs';
 import { fetchSchedule, expandOccurrences, toICS, formatWeek, weekOfDate, lessonsOnDate, freeSlotsOnDate } from './api/schedule.mjs';
@@ -134,6 +135,7 @@ const USAGE = `
   cxa courses [--json]                    列出课程（--json 出机器可读）
   cxa chapters --cid <id> --clz <id>       列出章节与知识点（含进度）
   cxa stats --cid <id> --clz <id>           课程进度统计：我的排名/任务完成数/讨论数/学习次数/学习天数
+  cxa discuss --cid <id> --clz <id>         课程讨论区（只读）：判空 / 取条目区原文（不解析字段）
   cxa signin --cid <id> --clz <id> [--watch [--push]]  签到/活动状态（只读）；--watch 轮询，--push 有新活动推手机
   cxa exams [--all] [--json]               未结束的考试安排（--all 看全部历史）
   cxa schedule [--week n] [--ics <目录>]   课表；--ics 导出全学期 .ics 给日历导入（带提前提醒）
@@ -1786,6 +1788,52 @@ async function cmdStats() {
       `讨论数: ${s.discussions ?? '?'} · 章节学习次数: ${s.studyTimes ?? '?'} · 学习天数: ${s.studyDays ?? '?'}`,
     );
     log('（这是进度统计，不是成绩/分数；分数看老师是否发布成绩）');
+    return 0;
+  } finally {
+    await session.close();
+  }
+}
+
+/**
+ * 课程讨论区（**只读**）：课程首页 → 讨论入口 → 判空 / 取条目区原文。
+ *
+ * 不解析条目字段：手头没有一条真实条目样本，照编的结构写正则等于自证。
+ * 现在只保证「不崩、不假空、不说假话」——有内容时把原文交出来。
+ */
+async function cmdDiscuss() {
+  const rc = await resolveCourseArg();
+  if (!rc.ok) fail(rc.reason);
+  const courseId = rc.course.courseId;
+  const classId = rc.course.clazzId;
+  const personId = rc.course.cpi || num('cpi');
+  if (!personId) fail('无法确定 personId，请显式传 --cpi');
+
+  const session = await ChromeSession.launch({ headless: !has('headed'), cookies: loadCookies() });
+  try {
+    const d = await fetchDiscuss(session, {
+      courseId,
+      classId,
+      personId,
+      courseHome: ENDPOINTS.courseHome,
+    });
+    if (!d.ok) {
+      log('✖ ' + d.reason);
+      if (d.sample) log('页面开头: ' + String(d.sample).slice(0, 200));
+      return 1;
+    }
+    if (has('json')) {
+      log(JSON.stringify(d));
+      return 0;
+    }
+    log(`课程: ${rc.course.name || courseId}`);
+    if (d.title) log(`讨论页: ${d.title}`);
+    if (d.empty) {
+      log('0 条 —— ' + d.note);
+    } else {
+      log(`条目区有内容（${String(d.unparsed || '').length} 字符），但条目结构未验证：`);
+      log('  ' + String(d.unparsed || '').slice(0, 300));
+      log('  （没有真实条目样本前不猜字段；见 docs/DISCUSS.md）');
+    }
     return 0;
   } finally {
     await session.close();
@@ -3713,6 +3761,8 @@ async function main() {
       return cmdChapters();
     case 'stats':
       return cmdStats();
+    case 'discuss':
+      return cmdDiscuss();
     case 'signin':
       return cmdSignin();
     case 'exams':

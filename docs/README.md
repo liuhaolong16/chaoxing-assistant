@@ -52,6 +52,7 @@
 | [`RUNTIME-DIR.md`](RUNTIME-DIR.md) | 运行目录（默认 `~/.cxstudy-toolkit`，可用 `CXA_HOME` 改）里有什么、哪些能删、凭证在哪 |
 | [`UNINSTALL.md`](UNINSTALL.md) | **怎么彻底卸载**：全局命令 / 计划任务 / 配置目录分别是什么、怎么删、删了什么后果 |
 | [`RELEASE.md`](RELEASE.md) | **怎么发版**：`npm version` → `git push --follow-tags`；发布工作流做哪些门、Trusted Publishing 怎么配 |
+| [`DISCUSS.md`](DISCUSS.md) | **课程讨论区**（`cxa discuss`）：三态返回、为什么先不解析条目字段、2026-11-30 的实测推翻记录 |
 
 ## 六、开发向
 

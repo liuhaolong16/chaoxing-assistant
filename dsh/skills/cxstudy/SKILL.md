@@ -48,6 +48,7 @@ cxa courses               # 拿 courseId / clazzId / cpi，后面几乎每个命
 | 我有哪几门课 | `cxa courses` |
 | 这门课还差多少 / 有哪些章 | `cxa chapters --cid --clz` |
 | 我的排名 / 完成数 / 学习天数 | `cxa stats --cid --clz`（进度统计，不是分数） |
+| 这门课有没有讨论 | `cxa discuss --cid --clz`（只读：判空 / 给条目区原文，**不解析作者时间等字段**） |
 | 今天有没有签到 | `cxa signin --cid --clz`（只读，不代签）；`--watch --push` 持续轮询并推手机 |
 | 今天要做什么 | `cxa today [--cid --clz]`（课表 + 最近考试 + 待办 + 可选签到） |
 | 有哪些作业 / 多少分 | `cxa work --cid --clz`（只读）；`--all --limit N` 跨课；`--ics <目录>` 导日历 |
@@ -212,7 +213,7 @@ cxa quiz ... --answers .cxstudy-questions/quiz-<kid>/ANSWERS.json --save-only
 ## 九、给其他 AI 客户端
 
 - **支持 MCP** → `node mcp/server.mjs`，21 个工具：`cx_status` `cx_courses` `cx_chapters` `cx_exams` `cx_notices` `cx_materials` `cx_schedule` `cx_play` `cx_quiz` `cx_library` `cx_gates` `cx_stats` `cx_signin` `cx_doctor` `cx_today` `cx_work` `cx_examlist` `cx_score` `cx_inbox` `cx_pbl` `cx_handout`
-- **有 shell** → `cxa <子命令> --json`（34 个命令，`--json` 出机器可读）
+- **有 shell** → `cxa <子命令> --json`（35 个命令，`--json` 出机器可读）
 - **只能读写文件** → `.captcha-tmp/`、`.cxstudy-questions/` 里的 JSON
 - **只能读文档** → `llms.txt`（一份自包含的完整说明）
 

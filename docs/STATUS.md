@@ -35,7 +35,7 @@
 - **成绩**：`score` / `score --all`（跨课，**不编绩点**）
 - **提醒**：`remind`（窗口内事件、幂等、推送/ICS）+ 计划任务 `cxa-remind`（已装，工作日 07:30）
 - **课程内容**：`chapters`（165 个知识点）、`play`（真实播放）、`materials`（资料/搜索/下载）、`pan`（云盘）
-- **备考**：`dossier`（备考档案）、`quiz`、`digest`（课件→复习手册）
+- **备考**：`exam`（备考档案，由 `buildDossier` 生成）、`quiz`、`digest`（课件→复习手册）
 - **校园**：`notices`（通知）、`inbox`（站内信）、`pbl`、`schedule`（课表/导出）
 - **资讯**：`info`（四六级/考研/考公）
 - **诊断**：`doctor`（6 项，`--full` 加 3 项）、`check`（5 项判据，跳过会写明理由）、`audit`（文档一致性）

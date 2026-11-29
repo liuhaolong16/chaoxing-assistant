@@ -1,4 +1,4 @@
-# 超星学习通小助手
+﻿# 超星学习通小助手
 
 > 把学习通里的「上课、考试、作业、课件、通知」整理出来，后台播放过任务点（**真实播放，不是刷课**），说一句「我要考试了」就出一份备考档案。
 >
@@ -9,7 +9,7 @@
 ## 30 秒开始
 
 ```bash
-git clone https://github.com/liuhao16/chaoxing-assistant.git
+git clone https://github.com/liuhaolong16/chaoxing-assistant.git
 cd chaoxing-assistant
 node src/cli.mjs setup        # 环境 → 登录 → 验证 →（可选）提醒/推送
 ```

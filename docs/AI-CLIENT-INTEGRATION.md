@@ -57,9 +57,12 @@ WorkBuddy 的连接器面板在对话输入框的 `+` 里。配 stdio MCP：
 }
 ```
 
-配好后能用 11 个工具：`cx_status` / `cx_courses` / `cx_exams` / `cx_materials` /
-`cx_quiz` /
-`cx_schedule` / `cx_chapters` / `cx_notices` / `cx_play` / `cx_quiz` / `cx_gates`。
+配好后能用 **21 个工具**（与 `manifest.json` 的 `capabilities[].mcp` 一致，
+`npm run selftest` 会校验这个数不会漂）：
+
+`cx_status` `cx_courses` `cx_chapters` `cx_exams` `cx_notices` `cx_materials`
+`cx_schedule` `cx_play` `cx_quiz` `cx_library` `cx_gates` `cx_stats` `cx_signin`
+`cx_doctor` `cx_today` `cx_work` `cx_examlist` `cx_score` `cx_inbox` `cx_pbl` `cx_handout`
 
 > **`cx_http` 已移除**（0.9.1）。它曾是唯一一个「能发任意请求」的通道 ——
 > 模型拿到后可以绕过封装好的工具直接改平台状态，而用户完全看不见。

@@ -27,5 +27,8 @@ jobs:
       - name: 凭据扫描
         run: node scripts/scan-secrets.mjs
 
+      - name: 仓库地址一致（文档里的 clone URL 不能错）
+        run: node scripts/check-repo-url.mjs
+
       - name: 打包预检
         run: node scripts/pack-check.mjs

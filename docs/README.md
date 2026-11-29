@@ -49,7 +49,8 @@
 | [`REMIND-DELIVERY.md`](REMIND-DELIVERY.md) / [`REMIND-SCHEDULE.md`](REMIND-SCHEDULE.md) / [`PUSH-GUIDE.md`](PUSH-GUIDE.md) | 提醒与推送（定时、通道、消息格式） |
 | [`CAPTCHA-AI-HELP.md`](CAPTCHA-AI-HELP.md) / [`QUIZ-AI-HELP.md`](QUIZ-AI-HELP.md) | 验证码 / 答题时的**人工协助**流程（不是自动绕过） |
 | [`EXAM-PREP-PRIORITY.md`](EXAM-PREP-PRIORITY.md) | 备考优先级：课件证据分级规则 |
-| [`RUNTIME-DIR.md`](RUNTIME-DIR.md) | 运行目录（`D:\DeepSeek\_cxstudy`）里有什么、哪些能删、凭证在哪 |
+| [`RUNTIME-DIR.md`](RUNTIME-DIR.md) | 运行目录（默认 `~/.cxstudy-toolkit`，可用 `CXA_HOME` 改）里有什么、哪些能删、凭证在哪 |
+| [`UNINSTALL.md`](UNINSTALL.md) | **怎么彻底卸载**：全局命令 / 计划任务 / 配置目录分别是什么、怎么删、删了什么后果 |
 
 ## 六、开发向
 

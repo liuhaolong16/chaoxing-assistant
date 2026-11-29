@@ -17,13 +17,13 @@
 ## B · 手机日历（推荐先做这个）
 
 ```bat
-node "D:\deep seek工作区3\cxstudy-toolkit\src\cli.mjs" remind --ics "E:\DeepSeek\cxstudy-digest\日历" --days 30
+cxa remind --ics "D:\你的日历目录\教务日历" --days 30
 ```
 
 或者导全学期课表（含提前 20 分钟提醒）：
 
 ```bat
-node "D:\deep seek工作区3\cxstudy-toolkit\src\cli.mjs" schedule --ics "E:\DeepSeek\cxstudy-digest\日历" --alarm 20
+cxa schedule --ics "D:\你的日历目录\教务日历" --alarm 20
 ```
 
 导出后命令会直接印导入步骤。要点：

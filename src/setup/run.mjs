@@ -226,9 +226,14 @@ export async function runSetupWizard(argv = []) {
       say('  cxa schedule --today                        今天上什么课、在哪');
       say('  cxa notices --work                          老师发了什么、有哪些作业');
       say('');
+      say('想让你的 AI 来用（不用记命令）：');
+      say('  · 支持 MCP 的客户端 → 配 node mcp/server.mjs（README「接 AI」一节有现成片段）');
+      say('  · 其他 AI → 把 docs/AI-DISPATCH.md 给它，里面写了「用户这么说 → 调哪个工具」');
+      say('');
       say('想改或关掉：');
       say('  cxstudy setup --step install                        重来一次（可以不装）');
-      say('  node scripts/install-remind.mjs --uninstall --yes   删掉计划任务');
+      say('  node scripts/install-remind.mjs --uninstall --yes   只删计划任务');
+      say('  node scripts/uninstall.mjs                          看「彻底卸载」会删什么（预演，不删）');
       return { status: 'ok' };
     },
   };

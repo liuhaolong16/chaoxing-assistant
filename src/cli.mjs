@@ -159,6 +159,7 @@ const USAGE = `
   cxa pbl --cid <id> --clz <id>           分组任务(PBL)列表（只读；有任务时输出页面原文，不假解析）
   cxa inbox [--json]                      收件箱/站内信（只读）：标题/时间/发件人/已读统计
   cxa doctor [--cid --clz]                能力自检：登录/课程/章节/统计/签到各跑一次真实请求
+  cxa doctor --full                       再加跑 pbl / inbox / today（约多 60 秒）
   cxa check [--cid --clz]                 跑判据门
   cxa audit [--json] [--fix] [--with-tests]   交付面审计：文档数字/清单/过时结论 vs 实现
   cxa heal [--apply --yes] [--commit]     自愈：按配方自动改代码（默认预演，不碰文件）
@@ -3363,6 +3364,31 @@ async function cmdDoctor() {
     add('courses', 'skip', '未登录（先 cxa auth login）');
   }
 
+  // --full 的纯 HTTP 部分（不依赖浏览器）
+  if (has('full')) {
+    if (!hasCookie) {
+      add('today', 'skip', '未登录');
+    } else {
+      try {
+        const t = await fetchToday({
+          courseId: num('cid') || undefined,
+          classId: num('clz') || undefined,
+          withSignin: false,
+        });
+        const warn = (t.warnings || []).length;
+        add(
+          'today',
+          warn ? 'fail' : 'pass',
+          warn
+            ? `${warn} 个来源失败：${t.warnings[0]}`
+            : `待办 ${t.work?.length ?? 0}/${t.workTotal ?? 0} · 考试 ${t.exams?.length ?? 0}/${t.examTotal ?? 0}`,
+        );
+      } catch (e) {
+        add('today', 'fail', e.message);
+      }
+    }
+  }
+
   const courseId = num('cid');
   const classId = num('clz');
   if (!courseId || !classId) {
@@ -3408,6 +3434,21 @@ async function cmdDoctor() {
         );
       } catch (e) {
         add('signin', 'fail', e.message);
+      }
+      // --full：把后来新增的能力也跑一遍（默认不跑，避免每次自检多花 ~60 秒）
+      if (has('full')) {
+        try {
+          const p = await fetchPbl(session, { courseId, classId, personId, waitMs: 8000 });
+          add('pbl', p.ok ? 'pass' : 'fail', p.ok ? (p.hasTasks ? '有任务（结构未验证，只输出原文）' : '暂无任务') : p.reason);
+        } catch (e) {
+          add('pbl', 'fail', e.message);
+        }
+        try {
+          const i = await fetchInbox(session);
+          add('inbox', i.ok ? 'pass' : 'fail', i.ok ? `${i.messages.length} 条消息${i.hasMore ? '（页面还有更多）' : ''}` : i.reason);
+        } catch (e) {
+          add('inbox', 'fail', e.message);
+        }
       }
     } finally {
       await session.close();

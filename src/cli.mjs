@@ -1896,7 +1896,9 @@ async function cmdPlay() {
           const prevDone = state.lastDone ?? null;
           nowDone = cur.progress?.done ?? null;
           if (nowDone != null && prevDone != null) grew = nowDone > prevDone;
-          log(`  计数: ${prevDone ?? '?'} → ${nowDone ?? '?'}${grew ? '（涨了）' : '（没涨，下次重试）'}`);
+          log(
+        `  计数: ${prevDone ?? '?'} → ${nowDone ?? '?'}${grew ? '（涨了）' : '（当场没涨，以结尾回读为准）'}`,
+      );
         } catch (e) {
           log(`  计数回读失败（不记完成）：${e.message}`);
         }

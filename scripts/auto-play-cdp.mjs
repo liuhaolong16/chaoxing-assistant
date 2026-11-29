@@ -65,14 +65,14 @@ const FINISH_RATIO = num('ratio', 0.55);
 const STALL_PROGRESS_SEC = num('stall-progress', 60);
 /** 验证码 OCR：最多尝试几次（用户要求严格限次，默认 2 次后放弃） */
 const CAPTCHA_MAX_TRIES = num('captcha-tries', 2);
-/** 是否允许 OCR 自动解验证码（默认开；--no-ocr 可关） */
-const CAPTCHA_OCR = !has('no-ocr');
+/** 是否允许 OCR 自动解验证码（**默认关**；`--ocr` 显式开启。2026-11-29 用户裁决 B：默认不做绕过风控的动作） */
+const CAPTCHA_OCR = has('ocr');
 /** 等 AI 答复的秒数（--ai-wait） */
 const AI_WAIT_MS = num('ai-wait', 120) * 1000;
 /** 是否启用 AI 求助（--no-ai 可关） */
 const AI_HELP = !has('no-ai');
-/** 是否发真人属性心跳（--no-heartbeat 可关） */
-const HEARTBEAT = !has('no-heartbeat');
+/** 是否发真人属性心跳（**默认关**；`--heartbeat` 显式开启。2026-11-29 用户裁决 B） */
+const HEARTBEAT = has('heartbeat');
 /** 是否优先用 API 完成文档/阅读任务点（--no-api 可关，退回纯浏览器路径） */
 const USE_API = !has('no-api');
 

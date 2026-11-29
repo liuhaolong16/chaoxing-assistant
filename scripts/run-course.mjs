@@ -329,8 +329,8 @@ async function main() {
       report.totals.read += r.ok ? 1 : 0;
     }
 
-    /* 心跳 */
-    if (!DRY) {
+    /* 心跳（**默认关**：`--heartbeat` 显式开启。2026-11-29 用户裁决 B） */
+    if (!DRY && has('heartbeat')) {
       try { await sendHeartbeat({ courseId: COURSE, clazzId: CLAZZ, cpi: CPI, chapterId: kid }); } catch (e) {}
     }
 

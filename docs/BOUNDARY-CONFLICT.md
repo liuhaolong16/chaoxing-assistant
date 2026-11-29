@@ -54,3 +54,16 @@
 理由：①两处**只在历史脚本里**，改默认值不影响任何 CLI 功能；②「默认关」让「不绕过验证码」这条立场在**默认行为**上成立，而不只是嘴上说；③保留代码给愿意显式开启的人，代价最小。
 
 **但这是你的裁决，我不动**。你回一句「A / B / C」，我就照做（A 删脚本、B 改两处默认值 + DISCLAIMER、C 只改 DISCLAIMER）。
+
+## 六、裁决记录
+
+**2026-11-29 · 用户回复「B」→ 已执行。**
+
+| 文件 | 改动 | 验证 |
+|---|---|---|
+| `scripts/auto-play-cdp.mjs:69` | `CAPTCHA_OCR = !has('no-ocr')` → **`has('ocr')`** | `node --check` 通过 |
+| `scripts/auto-play-cdp.mjs:75` | `HEARTBEAT = !has('no-heartbeat')` → **`has('heartbeat')`** | 同上 |
+| `scripts/run-course.mjs:333` | `if (!DRY)` → **`if (!DRY && has('heartbeat'))`** | 同上 |
+| `DISCLAIMER.md` | 第 2 条加「对应代码已默认关闭」+ 新增「关于两个历史遗留脚本」段 | 文档 |
+
+**未动**：`cxa quiz --submit` 保持现状（有 `--yes` 确认）。同形态竞品 `QwQBiG/dsh-chaoxing` 选的是「永不提交」——若之后想再收紧，那是可参照的先例，**但这次不动**。

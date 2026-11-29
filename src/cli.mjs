@@ -568,7 +568,8 @@ async function cmdDigest() {
  * 而且都写在本机配置目录，不碰学习通平台。
  *
  * 为什么要 .ics 而不是常驻进程：手机日历自带推送，用户不用为了"提醒"开一个后台。
- * 真要定时推送，那属于持久副作用，得由用户拍板后再单独做（`cxa remind --tick` 还没实现）。
+ * 真要定时推送：`cxa remind --tick` **已实现**（幂等，只推窗口内要开始的事），
+ * 但**装计划任务属于持久副作用**，得由用户拍板（`cxa remind --schedule windows` 只打印命令，不替你装）。
  */
 async function cmdRemind() {
   const days = num('days', 7);

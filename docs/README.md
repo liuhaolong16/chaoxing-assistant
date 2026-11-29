@@ -1,11 +1,12 @@
 # docs 索引
 
-> 28 份文档，按「你想知道什么」分组。**不知道读哪份就从这里进**。
+> **30 份文档**，按「你想知道什么」分组。**不知道读哪份就从这里进**。
 
 ## 一、想知道「现在能干什么 / 到什么程度」
 
 | 文档 | 一句话 |
 |---|---|
+| [`STATUS.md`](STATUS.md) | **一页状态快照**：数字 / 验证链 / 能跑的功能 / 没做的 / 等你拍板 |
 | [`ITERATION-REPORT.md`](ITERATION-REPORT.md) | 第 1–60 轮迭代报告：能力增量 / 修复 / 验证 / 未覆盖项 / 提交清单 |
 | [`NOT-DONE.md`](NOT-DONE.md) | **没做的事**三类：等数据 / 边界外 / 范围外，每项带理由与触发条件 |
 | [`VERIFY-STATUS.json`](VERIFY-STATUS.json) | 最近一次交付前验证的**凭证**（提交号 + 时间 + 四项结果） |
@@ -44,6 +45,7 @@
 | [`REMIND-DELIVERY.md`](REMIND-DELIVERY.md) / [`REMIND-SCHEDULE.md`](REMIND-SCHEDULE.md) / [`PUSH-GUIDE.md`](PUSH-GUIDE.md) | 提醒与推送（定时、通道、消息格式） |
 | [`CAPTCHA-AI-HELP.md`](CAPTCHA-AI-HELP.md) / [`QUIZ-AI-HELP.md`](QUIZ-AI-HELP.md) | 验证码 / 答题时的**人工协助**流程（不是自动绕过） |
 | [`EXAM-PREP-PRIORITY.md`](EXAM-PREP-PRIORITY.md) | 备考优先级：课件证据分级规则 |
+| [`RUNTIME-DIR.md`](RUNTIME-DIR.md) | 运行目录（`D:\DeepSeek\_cxstudy`）里有什么、哪些能删、凭证在哪 |
 
 ## 六、开发向
 

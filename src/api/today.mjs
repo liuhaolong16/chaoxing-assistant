@@ -11,6 +11,7 @@ import { fetchSchedule, expandOccurrences, lessonsOnDate } from './schedule.mjs'
 import { pendingExams } from './exams.mjs';
 import { fetchAllNotices, pickWorkItems } from './notices.mjs';
 import { fetchSignin } from './signin.mjs';
+import { fetchInbox } from './inbox.mjs';
 import { ChromeSession } from '../browser/cdp.mjs';
 import { loadCookies } from '../auth/cookies.mjs';
 
@@ -41,6 +42,7 @@ export async function fetchToday({
   personId,
   request = clientRequest,
   withSignin = true,
+  withInbox = false,
 } = {}) {
   const today = new Date();
   today.setHours(0, 0, 0, 0);
@@ -125,6 +127,27 @@ export async function fetchToday({
       }
     } catch (e) {
       out.warnings.push('签到查询异常：' + e.message);
+    }
+  }
+
+  // 5) 站内信（可选：要开浏览器，所以默认不做；--inbox 才拉）
+  if (withInbox) {
+    try {
+      const session = await ChromeSession.launch({ headless: true, cookies: loadCookies() });
+      try {
+        const r = await fetchInbox(session);
+        if (r.ok) {
+          out.inbox = {
+            total: r.messages.length,
+            hasMore: !!r.hasMore,
+            items: r.messages.slice(0, 3),
+          };
+        }
+      } finally {
+        await session.close();
+      }
+    } catch (e) {
+      out.warnings.push('收件箱异常：' + e.message);
     }
   }
 

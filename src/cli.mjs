@@ -149,6 +149,7 @@ const USAGE = `
       --download <目录>
   cxa play --cid <id> --clz <id>          后台连播视频（题目/文档跳过）
   cxa today [--cid --clz] [--json]      今日聚合：今天课表 + 最近考试 + 待办/作业 +（可选）签到状态
+  cxa today --inbox                      今日聚合 + 最近站内信（多开一次浏览器，约 10 秒）
   cxa work --cid <id> --clz <id> [--ics <目录>]  作业列表（只读）：状态/分数/截止；--ics 导出手机日历提醒
   cxa work --all [--limit N] [--ics <目录>]  跨课汇总待处理作业（默认 5 门，优先有作业通知的课）
   cxa examlist --cid <id> --clz <id> [--ics <目录>]  课程考试列表（只读）：状态/时间/分数；--ics 导出手机日历
@@ -2914,7 +2915,12 @@ async function cmdQuiz() {
 
 /** 今日聚合：调用 api 层 fetchToday（CLI/MCP 共用），再打印（文本/--json 两态）。 */
 async function cmdToday() {
-  const out = await fetchToday({ courseId: num('cid'), classId: num('clz'), personId: num('cpi') });
+  const out = await fetchToday({
+    courseId: num('cid'),
+    classId: num('clz'),
+    personId: num('cpi'),
+    withInbox: has('inbox'),
+  });
   if (has('json')) {
     log(JSON.stringify(out));
     return 0;
@@ -2953,6 +2959,11 @@ async function cmdToday() {
         ? `⚠ 签到：有 ${out.signin.ongoing} 个进行中活动，尽快处理`
         : `签到：无进行中（已结束 ${out.signin.finished} 条）`,
     );
+  }
+  if (out.inbox) {
+    log(`最近站内信：${out.inbox.total} 条${out.inbox.hasMore ? '（页面还有更多）' : ''}`);
+    for (const m of out.inbox.items) log(`  ${m.time}  [${m.from}] ${m.title}`);
+    log('（cxa inbox 看全部；只读，不代发）');
   }
   if (out.warnings.length) {
     log('');

@@ -142,3 +142,13 @@
 
 **工具**：`node scripts/mcp-probe.mjs list` / `call <工具> @args.json`。
 ⚠️ 内联 JSON 会被 PowerShell 吃掉引号（`'{"a":1}'` 到 node 变成 `{a:1}`），**一律走 `@文件`**。
+
+## 十、2026-11-29 13:2x 全量只读回归（特意从非项目目录跑）
+
+13 条：11 条 exit 0；`check` exit 3（progress 门 fail——没给目标时这是「判不了」，应改 skip）；
+`audit` 修前 exit 1「找不到 manifest.json」。
+
+**修掉的缺陷**：`audit` / `heal` 都用 `process.cwd()` 读 `manifest.json`，用户从任意目录跑就失败。
+改为按 `cli.mjs` 所在位置解析仓库根（`src/../`）；修后从 `D:\deep seek工作区3` 跑
+`cxa audit --json` → `ok:true`。逐条结果见 `docs/ROADMAP.md` 第 1 节。
+

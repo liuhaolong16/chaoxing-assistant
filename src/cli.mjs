@@ -9,6 +9,10 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+/** 仓库根：cli.mjs 在 src/ 下，根 = src/..。审计/自愈要读仓库文件，不能依赖 cwd。 */
+const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
 import { loadCookies, saveCookies, readCookieFile, homeDir, maskCookieNames } from './auth/cookies.mjs';
 import { buildEvents, renderEvents, eventsToICS, diffInbox, fmt } from './remind/events.mjs';
@@ -2032,7 +2036,7 @@ async function collectActualFromTests(cwd) {
  * 自动改文案只会把错误改得更隐蔽。
  */
 async function cmdAudit() {
-  const cwd = process.cwd();
+  const cwd = REPO_ROOT;
   const readIf = (rel) => {
     const p = path.join(cwd, rel);
     return fs.existsSync(p) ? fs.readFileSync(p, 'utf8') : null;
@@ -2207,7 +2211,7 @@ async function cmdAudit() {
  * 改自己的源码是有后果的。两道开关不是防你，是防手滑和防脚本自动跑。
  */
 async function cmdHeal() {
-  const cwd = process.cwd();
+  const cwd = REPO_ROOT;
   const readIf = (rel) => {
     const p = path.join(cwd, rel);
     return fs.existsSync(p) ? fs.readFileSync(p, 'utf8') : null;

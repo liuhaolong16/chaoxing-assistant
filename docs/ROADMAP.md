@@ -1,0 +1,76 @@
+# 迭代路线图（2026-11-29 起）
+
+> 目标：把「学生校园场景 + 学习通相关场景」逐步覆盖完整。
+> 纪律：**候选进实现前先探针**（真实请求 + 留 fixture）；探针失败写「平台不支持」，
+> 不用空数组冒充「没有数据」；只读能力优先，写类能力必须显式确认。
+
+## 1. 现状快照（2026-11-29 13:30）
+
+- 24 个命令 / 11 个 MCP 工具 / **508 单测全绿** / **selftest 18 项全绿**
+- 最新提交：`4bc7247`（倍速守护三漏洞 + 7 条 vm 行为测试）
+- 本轮**全量只读回归**（13 条，特意从非项目目录 `D:\deep seek工作区3` 跑）：
+
+| 命令 | 结果 |
+|---|---|
+| `check --json` | exit=3（progress 门 fail，见问题 2） |
+| `audit --json` | **修复前 exit=1 找不到 manifest**；修复后 ok:true |
+| `brief` / `plan` / `info cet` / `info sources` | ✓ exit 0 |
+| `library where --class TP242` / `library zones` | ✓ exit 0（3 楼东·工业技术借阅Ⅱ区） |
+| `setup --dry-run --json` / `heal` 预演 | ✓ exit 0 |
+| `materials --course 氢能与燃料电池` | ✓ 资料区根目录 0 项（待确认，见问题 3） |
+| `chapters --cid 267033648 --clz 154532263` | ✓ 8.8s，0/117，165 个知识点 |
+| `pan` | ✓ 9.8s，云盘根目录 2 项 |
+
+## 2. 本轮回归发现的问题
+
+1. **`audit` / `heal` 依赖 cwd**（已修）：两者都 `process.cwd()` 读 `manifest.json`，
+   用户从任意目录跑就报「找不到 manifest.json」。改为按 `cli.mjs` 所在位置解析仓库根
+   （`src/../`）。修后从 `D:\deep seek工作区3` 跑 `audit --json` → `ok:true`。
+2. **`check` 未给目标时 `progress` 门判 fail**（待修）：没给 `--cid/--clz` 就没有
+   播放前后读数，这是「判不了」不是「没通过」。按三态纪律应显形 `skip`。
+3. **某课资料区 0 项**（待确认）：需要区分「课程真没有资料」/「接口形态不同」/
+   「解析失败」三种情况，不能只看 0 就下结论。
+
+## 3. 外部调研（2026-11-29）
+
+- [Yatori 能力位设计](https://yatori-dev.github.io/yatori-docs/yatori-go-core/v3/capabilities.html)：
+  CapLogin/CapCookieLogin/CapCourses/CapTree/CapStudy/CapWorks/CapExams/CapSignIn/CapQRCodeLogin；
+  其中学习通**签到**标为「不支持」——说明要先探针，不能照抄。
+- 开源竞品：[MiXue-ChaoXing](https://github.com/MiXue-Lo/MiXue-ChaoXing)、
+  [Razewang/chaoxing-web](https://github.com/Razewang/chaoxing-web)、
+  [dsh-chaoxing-assistant](https://github.com/weichen704/dsh-chaoxing-assistant)。
+- [uXueScript 2.0](https://github.com/unraous/uxuescript)：脚本化学习通。
+- 学生痛点（媒体调研）：[校园 App 功能重叠、广告多](https://finance.sina.cn/2025-12-09/detail-inhafmix1226488.d.html)；
+  [学习通六种签到方式](https://sj.qq.com/blog/1774607874938)（位置/二维码/手势/拍照/签到码/普通）。
+
+**从竞品/文献抽到的可借鉴点**：能力位（capability bits）把「能力存在 / 本账号有数据 /
+已登录」三段分开；签到是「提醒」而非「代签」的降级路径；成绩与绩点是学生最高频诉求且纯只读。
+
+## 4. 扩展候选矩阵
+
+| 候选能力 | 学生价值 | 平台风险 | 依赖接口 | 探针动作 | 优先级 |
+|---|---|---|---|---|---|
+| 成绩 / 绩点查询 | 极高（只读） | 低 | `mooc2-ans` 课程页成绩 tab 或成绩接口 | 打开课程页抓成绩入口 + 一次真实请求 | **P0** |
+| `check` 三态修正 | 高（判据可信度） | 无 | 本地 | 不给目标时 progress/authentic 判 skip | **P0** |
+| 签到状态 / 待签到提醒 | 极高 | 中（失败=漏签） | `/work/` 侧是否有可读状态 | 先探针；探不到就维持「按课表课前提醒」 | P1 |
+| 能力位（capability bits） | 高（报错更准） | 无 | 本地设计 | 把「返回空数组」拆成「无此能力/无数据/未登录」 | P1 |
+| 直播 / 回放任务点 | 高 | 中 | 直播模块接口 | 探 `play` 对直播源的记账是否成立 | P1 |
+| 讨论区 / 回帖 | 中 | 中（回帖是写） | 讨论区接口 | 只读探针：列表/详情 | P2 |
+| 作业互评 | 中 | 中（写） | 互评接口 | 探针：互评列表与权限 | P2 |
+| 成绩绩点计算器 | 高（配合成绩） | 无 | 本地计算 | 依赖成绩接口落地后做 | P1（依赖 P0） |
+| 多校适配 | 中 | 低 | 已有 library 的 `library.json` 分层 | 抽 2 所学校验证 | P2 |
+
+## 5. 轮次计划
+
+- **第 1 轮（本轮，已完成）**：全量只读回归；修 `audit`/`heal` 的 cwd bug；本路线图。
+- **第 2 轮**：P0 成绩页探针（一次真实请求 + fixture，失败写「平台不支持」）；
+          `check` 未给目标时三态修正。
+- **第 3 轮**：能力位设计 + 签到探针（只读状态，不代签）。
+- **第 4 轮**：直播/回放任务点探针；成绩 → 绩点计算器。
+- **第 5 轮**：讨论区只读探针；按探针结果决定是否进实现。
+
+## 6. 判据纪律（沿用既有边界）
+
+- 候选进实现前先探针；**探针失败写「平台不支持」**，不空数组冒充。
+- 只读优先；写类（提交/回帖/代签）一律显式确认，不做多账号。
+- 六条硬边界不变：不伪造任务点、不做考试中答题、不绕过验证码、不做多账号、不分发盗版、不编造复习重点。

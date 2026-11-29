@@ -67,11 +67,23 @@ cxa courses          # 输出 courseId / clazzId / cpi —— 后面几乎所有
 | 有哪些课 | `cxa courses` |
 | 这门课有哪些章、还差多少 | `cxa chapters --cid <id> --clz <id>` |
 | 我的排名 / 完成数 / 讨论数 / 学习天数 | `cxa stats --cid <id> --clz <id>`（进度统计，不是分数） |
-| 今天有没有签到 / 课堂活动 | `cxa signin --cid <id> --clz <id>`（只读状态，不代签） |
+| 今天有没有签到 / 课堂活动 | `cxa signin --cid <id> --clz <id>`（只读状态，不代签）；加 `--watch [--push]` 持续轮询、有新活动推手机 |
 | 今天要做什么 | `cxa today [--cid --clz]`（课表 + 最近考试 + 待办/作业 + 可选签到） |
-| 有哪些作业 / 作业多少分 | `cxa work --cid <id> --clz <id>`（状态/分数/截止，只读） |
-| 有哪些考试 / 考试多少分 | `cxa examlist --cid <id> --clz <id>`（状态/时间/分数，只读，不代考） |
-| 这门课我多少分 / 平均分 | `cxa score --cid <id> --clz <id>`（作业分+考试分汇总，不编绩点） |
+| 有哪些作业 / 作业多少分 | `cxa work --cid <id> --clz <id>`（状态/分数/截止，只读）；加 `--all [--limit N]` 跨课汇总待处理，加 `--ics <目录>` 导出手机日历 |
+| 有哪些考试 / 考试多少分 | `cxa examlist --cid <id> --clz <id>`（状态/时间/分数，只读，不代考）；加 `--all` 跨课，加 `--ics <目录>` 导出日历 |
+| 这门课我多少分 / 平均分 | `cxa score --cid <id> --clz <id>`（作业分+考试分汇总，不编绩点）；加 `--all` 跨课总览 |
+
+### 跨课与导出（2026-11-29 新增）
+
+| 想做的事 | 命令 |
+|---|---|
+| 一次看所有课的待交作业 | `cxa work --all [--limit 5]`（优先有作业通知的课，每门 10-30 秒） |
+| 一次看所有课的待考考试 | `cxa examlist --all` |
+| 跨课成绩总览 | `cxa score --all`（总平均按条数加权，不是各课平均再平均） |
+| 作业截止进手机日历 | `cxa work --cid --clz --ics <目录>` → `work-deadlines.ics`（每条截止前 24h 提醒） |
+| 考试时间进手机日历 | `cxa examlist --cid --clz --ics <目录>` → `exam-schedule.ics`（开始前 1h 提醒） |
+| 跨课作业/考试日历 | `cxa work --all --ics <目录>` / `cxa examlist --all --ics <目录>`（标题带课程名） |
+| 挂机防漏签 | `cxa signin --cid --clz --watch [--push]`（Ctrl+C 退出；有新活动按 id 去重推送） |
 | 各入口现在通不通 | `cxa doctor [--cid --clz]`（逐项跑真实请求，skip ≠ 失败） |
 | 有什么考试 | `cxa exams`（默认只要未结束的，`--all` 看全部） |
 | 有什么通知 / 没交的作业 | `cxa notices` / `cxa notices --work` |

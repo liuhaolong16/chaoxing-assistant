@@ -45,7 +45,9 @@
     "brief": "node src/cli.mjs brief",
     "remind": "node src/cli.mjs remind",
     "today": "node src/cli.mjs schedule --today",
-    "setup": "node scripts/setup.mjs"
+    "setup": "node scripts/setup.mjs",
+    "live:matrix": "node scripts/probe-commands.mjs",
+    "live:matrix:write": "node scripts/probe-commands.mjs --write"
   },
   "keywords": [
     "chaoxing",

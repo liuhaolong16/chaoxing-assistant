@@ -10,7 +10,7 @@
 | CLI 命令 | 27 | **33** | +6（today / work / examlist / score / pbl / inbox） |
 | MCP 工具 | 14 | **20** | +6（cx_today / cx_work / cx_examlist / cx_score / cx_inbox / cx_pbl） |
 | 单测 | 515 | **547** | +32 |
-| 自检 | 18 项全绿 | 18 项全绿 | — |
+| 自检 | 18 项全绿 | **19 项**全绿（新增「USAGE 参数接线」） | +1 |
 | 只读命令 live 矩阵 | 无 | **21/21**（exit 0 + 形态对） | 新增 |
 | CLI `--json` 契约探针 | 无 | **21/21**（合法 JSON） | 新增 |
 | MCP 工具契约探针 | 无 | **18 个只读工具**（isError=false + 合法 JSON） | 新增 |

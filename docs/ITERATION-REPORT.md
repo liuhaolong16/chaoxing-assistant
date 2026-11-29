@@ -1,0 +1,102 @@
+# 迭代报告 · 2026-11-29（第 1–30 轮）
+
+> 本报告汇总本轮迭代的**能力增量、修复、验证与未覆盖项**。
+> 数字全部可在仓库里复核（`manifest.json` / `git log` / `npm test` / `npm run selftest`）。
+
+## 一、起点 → 现在
+
+| 项 | 起点（df3bf6f 之前） | 现在 | 变化 |
+|---|---|---|---|
+| CLI 命令 | 27 | **32** | +5（today / work / examlist / score / pbl） |
+| MCP 工具 | 14 | **18** | +4（cx_today / cx_work / cx_examlist / cx_score） |
+| 单测 | 515 | **538** | +23 |
+| 自检 | 18 项全绿 | 18 项全绿 | — |
+| 只读命令 live 矩阵 | 无 | **20/20**（exit 0 + 形态对） | 新增 |
+| `--json` 契约探针 | 无 | **20/20**（合法 JSON） | 新增 |
+
+## 二、新增能力
+
+| 命令 | 做什么 | live 证据 |
+|---|---|---|
+| `cxa today` | 今天课表 + 最近考试 + 待办/作业 +（给 id 时）签到 | 今天没课 + 8 条真实待办 |
+| `cxa work` | 作业列表：状态/分数/截止；`--all` 跨课；`--ics` 进日历 | 现代仪器分析 10 条，有分 7（80/92/100/90/94.4/85.8/89.9） |
+| `cxa examlist` | 课程考试列表：状态/时间/分数；`--all` 跨课；`--ics` 进日历 | 戏曲身段 1 条（待批阅） |
+| `cxa score` | 成绩汇总（作业+考试，均值/最值，**不编绩点**）；`--all` 跨课 | 平均 90.3 · 最高 100 · 最低 80 |
+| `cxa pbl` | 分组任务（只读；有任务输出原文，不假解析） | 氢能课「暂无任务」 |
+| `cxa signin --watch [--push]` | 签到守卫：轮询 + 有新活动推手机（按 id 去重） | 轮询正常（无活动时未触发推送） |
+| `cxa work/examlist --ics` | 作业截止（提前 24h）/ 考试开始（提前 1h）进手机日历 | 127 行 ICS（中文正常） |
+
+**跨课汇总的定位策略**：不遍历 54 门课（26 分钟），先用通知里的作业/考试附件定位「有事的课」，`--limit` 默认 5。
+
+## 三、修复的缺陷
+
+| 缺陷 | 影响 | 修法 |
+|---|---|---|
+| `cmdToday` 内联 136 行、与 `today.mjs` 重复 | CLI/MCP 逻辑漂移 | 改调 `fetchToday`（净 -92 行） |
+| `score` 三次导航（课程首页 ×2） | 38.2s 偏慢 | `findCourseTabs` 一次首页抓两入口 → 29.2s |
+| doctor 注释错位 | 误导读者 | 归位到 `cmdDoctor` 前 |
+| `chapters --json` 被忽略 | 调用方 `JSON.parse` 会炸 | 补 `{ok, progress, chapters}` |
+| `materials/plan/pan/library` 忽略 `--json` | 同上 | 返回 `{ok:false, error, hint}`（**显式报不支持**） |
+| `stateFile`/`loadState` 函数粘连 | 代码异味 | 补换行 |
+| `today` 的 `[null]` 课程名 | 用户看不懂 | 从 url 解析 courseId → `[课程266357324]` |
+
+## 四、探针与文档
+
+| 工具 | 作用 | 入口 |
+|---|---|---|
+| `scripts/probe-commands.mjs` | 20 条只读命令真跑 + 形态检查 | `npm run live:matrix` / `live:matrix:write` |
+| `scripts/probe-json-contract.mjs` | 20 条 `--json` 输出合法性 | `npm run json:contract` |
+| `scripts/probe-issues.mjs` | 讨论/PBL 入口探针 | 手动 |
+| `docs/COMMAND-LIVE-MATRIX.md` | 矩阵结果 | 生成 |
+| `docs/LIVE-COVERAGE.md` | 各入口探针结论（含否定结论） | — |
+| `docs/ROADMAP.md` | 候选矩阵与调研来源 | — |
+
+## 五、未覆盖项与触发条件（不假装覆盖）
+
+| 项 | 状态 | 触发条件 / 下一步 |
+|---|---|---|
+| 讨论区列表 | 页面可打开（tab + 编辑器），**列表区为空** | 找一门**有讨论**的课再验；旧结论「JS 抓不到」已修正为「可能没讨论」 |
+| 分组任务(PBL) 任务条目 | 页面可读，两门课都「暂无任务」 | 找一门**有 PBL 任务**的课 |
+| 签到推送的真实发送 | 代码就绪、通道已配（ggsuper） | 只在**有进行中活动**时触发；今天没有 |
+| 评教 | 个人空间与课程页都**没有入口** | **评教因校而异**（多在教务系统），不假设存在 |
+| 直播任务点 | 不替人看直播（边界） | — |
+| 多账号 | 禁止（边界） | — |
+
+## 六、本轮提交（26 条，从旧到新）
+
+```
+f790aad docs(roadmap)    作业/考试入口探通 + 学生诉求调研
+26cbb07 feat(today,work)  cxa today + cxa work（含分数）
+e5052aa feat(examlist)    cxa examlist
+616a8f4 feat(mcp)         cx_today/cx_work/cx_examlist（14→17）
+da60c2b feat(score)       cxa score
+7fec273 feat(mcp)         cx_score（17→18）
+2d24732 perf(score)       score 38.2s→29.2s + doctor 注释
+00037ac feat(work)        work --ics
+23c0de2 feat(examlist)    examlist --ics + ics.mjs
+53543df feat(signin)      signin --watch
+8b4503c feat(work)        work --all
+05ea14a feat(examlist)    examlist --all
+48bb01b refactor(cli)     cmdToday 合并
+d43497a feat(work,examlist) --all --ics
+73888b4 feat(score)       score --all
+69a192e feat(signin)      --watch --push
+4257e80 docs(probe)       讨论/PBL 探针 + 修正旧判断
+39c9866 docs(coverage)    命令 live 矩阵 19/19
+68f26f7 docs(skill)       SKILL 补新能力 + live:matrix
+9c704e1 feat(pbl)         cxa pbl
+c8941ab docs(coverage)    矩阵加 pbl + 评教结论
+cd146c5 docs(readme)      能力表补 13 条
+4809a23 docs(readme)      MCP 工具表补 9 个
+76bde2c fix(cli)          --json 契约修复
+d96b869 docs(contract)    --json 契约清单 + json:contract
+e60d03c test(coverage)    矩阵升级为形态检查
+```
+
+## 七、结论
+
+- 学生日常四件事（**课表 / 作业 / 考试 / 签到**）现在都有只读命令 + 跨课汇总 + 日历导出；
+- 成绩（作业分 + 考试分）可查，且**明确不编绩点**；
+- 所有新增能力同时进了 **CLI 与 MCP**（AI 客户端可用）；
+- 覆盖证据是**可复跑的探针**（live 矩阵 + JSON 契约），不是口头声明；
+- 未覆盖项都有**明确的触发条件**，没有把「没数据」说成「已完成」。

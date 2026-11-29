@@ -1,5 +1,8 @@
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import path from 'node:path';
 import { test } from 'node:test';
+import { fileURLToPath } from 'node:url';
 
 import {
   batContent,
@@ -9,6 +12,17 @@ import {
   pickRunnerDir,
   preflight,
 } from '../src/remind/install-helpers.mjs';
+
+const HERE = path.dirname(fileURLToPath(import.meta.url));
+const SCRIPT = path.resolve(HERE, '..', 'scripts', 'install-remind.mjs');
+
+test('install-remind --help：交付面必须有 --push-url（粘一条地址就能用）与 --yes 门槛', () => {
+  const out = execFileSync(process.execPath, [SCRIPT, '--help'], { encoding: 'utf8' });
+  assert.match(out, /--push-url/, '给别的用户最省事的入口不能缺');
+  assert.match(out, /--notify/, '通道+key 也要留着');
+  assert.match(out, /--yes/, '必须说明要显式 --yes 才真装');
+  assert.match(out, /持久副作用|必须显式/, '要写明这是持久副作用');
+});
 
 test('durationArg 必须给 H:mm（"12:00"），不能给裸小时——schtasks 会报「无效持续时间值」', () => {
   assert.equal(durationArg('07:30', '19:30'), '12:00');

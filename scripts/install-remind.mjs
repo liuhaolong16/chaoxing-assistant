@@ -46,6 +46,7 @@ const arg = (k, d = '') => {
 
 const P = {
   yes: has('yes'),
+  help: has('help') || has('h'),
   uninstall: has('uninstall'),
   status: has('status'),
   name: arg('name', 'cxa-remind'),
@@ -55,10 +56,37 @@ const P = {
   allDays: has('all-days'),
   notify: arg('notify', ''),
   key: arg('key', ''),
+  pushUrl: arg('push-url', ''),
   runDir: process.env.CXSTUDY_RUNDIR || arg('rundir', ''),
 };
 
 const log = (s = '') => console.log(s);
+
+const HELP = `
+一键安装「到点提醒」（默认不装，只预演）
+
+  node scripts/install-remind.mjs                          预演：打印计划，不动系统
+  node scripts/install-remind.mjs --yes                    真装（工作日 07:30→19:30，每小时）
+  node scripts/install-remind.mjs --yes --from 08:00 --to 18:00 --every 30
+  node scripts/install-remind.mjs --yes --all-days         每天都跑（默认只周一到周五）
+  node scripts/install-remind.mjs --status                 看已装状态（只读）
+  node scripts/install-remind.mjs --uninstall --yes        卸载（任务 + bat）
+
+配推送（任选其一，装完顺手真发一条验证）：
+  --push-url <完整地址>        最省事：把任何「给你条地址就能收推送」的服务地址粘进来
+                               （走通用 url 通道：先 POST，不通再 GET；不认任何 token 格式）
+  --notify <通道> --key <key>  指定通道与凭据，如 --notify ggsuper --key <32位token>
+                               通道清单：cxa notify channels
+
+其它：
+  --name <任务名>      默认 cxa-remind（可用来装多份/测试）
+  --rundir <目录>      放 .bat 的目录，必须纯 ASCII 无空格（也可用 CXSTUDY_RUNDIR）
+  --help               看这段
+
+安全：装计划任务是持久副作用，**必须显式 --yes** 才会真的装；装完回读任务 XML 并真跑一次，
+      任一项不通过会自动回滚（删任务 + 删 bat）。
+`.trim();
+
 const run = (cmd, args) => execFileSync(cmd, args, { encoding: 'utf8', windowsHide: true });
 const tryRun = (cmd, args) => {
   try {
@@ -158,6 +186,7 @@ function install() {
   log(`  计划     ${P.from} 起 / 每 ${P.everyMin} 分钟 / 持续 ${du} 小时 / 星期 ${days}`);
   log(`  命令     schtasks ${create.join(' ')}`);
   if (P.notify) log(`  推送     装完顺手配 ${P.notify}${P.key ? '（key 已给）' : '（没给 key，只装任务）'}`);
+  if (P.pushUrl) log(`  推送     装完顺手配通用地址：${P.pushUrl}`);
 
   if (bad.length) {
     log('');
@@ -218,14 +247,28 @@ function install() {
   }
   log(`   ✓ 日志行数 ${before} → ${after}`);
 
-  if (P.notify && P.key) {
+  if (P.pushUrl || (P.notify && P.key)) {
     log('');
-    log(`⑤ 配推送（${P.notify}）…`);
-    try {
-      run(process.execPath, [CLI, 'notify', 'setup', '--channel', P.notify, '--key', P.key]);
-      log('   ✓ 推送已配好（并真发了一条）');
-    } catch (e) {
-      log(`   ⚠ 推送配置失败（任务本身已装好）：${String(e.stdout || e.message).slice(0, 300)}`);
+    if (P.pushUrl) {
+      if (!/^https?:\/\//i.test(P.pushUrl)) {
+        log('⚠ --push-url 看起来不是完整地址（要以 http:// 或 https:// 开头），跳过配推送。');
+      } else {
+        log('⑤ 配推送（通用地址 url 通道）…');
+        try {
+          run(process.execPath, [CLI, 'notify', 'setup', '--channel', 'url', '--key', P.pushUrl]);
+          log('   ✓ 推送已配好（并真发了一条；记得去手机上确认收到）');
+        } catch (e) {
+          log(`   ⚠ 推送配置失败（任务本身已装好）：${String(e.stdout || e.message).slice(0, 300)}`);
+        }
+      }
+    } else {
+      log(`⑤ 配推送（${P.notify}）…`);
+      try {
+        run(process.execPath, [CLI, 'notify', 'setup', '--channel', P.notify, '--key', P.key]);
+        log('   ✓ 推送已配好（并真发了一条）');
+      } catch (e) {
+        log(`   ⚠ 推送配置失败（任务本身已装好）：${String(e.stdout || e.message).slice(0, 300)}`);
+      }
     }
   }
 
@@ -238,4 +281,4 @@ function install() {
   return 0;
 }
 
-process.exit(P.status ? status() : P.uninstall ? uninstall() : install());
+process.exit(P.help ? (log(HELP), 0) : P.status ? status() : P.uninstall ? uninstall() : install());

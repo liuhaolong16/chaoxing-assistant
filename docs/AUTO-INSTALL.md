@@ -14,6 +14,9 @@ node scripts/install-remind.mjs --yes
 # 3) 装完顺手配推送（会真发一条验证）
 node scripts/install-remind.mjs --yes --notify ggsuper --key <32位token>
 
+# 3') 更省事：粘一条推送地址就行（不认 token 格式，走通用 url 通道）
+node scripts/install-remind.mjs --yes --push-url "https://某服务/给你的那条地址"
+
 # 4) 看状态（只读） / 卸载
 node scripts/install-remind.mjs --status
 node scripts/install-remind.mjs --uninstall --yes
@@ -41,6 +44,7 @@ node scripts/install-remind.mjs --uninstall --yes
 | `--name` | `cxa-remind` | 任务名（可用来装多份/测试用） |
 | `--rundir` | 自动 | 放 `.bat` 的目录，**必须纯 ASCII、无空格**（也可用环境变量 `CXSTUDY_RUNDIR`） |
 | `--notify <通道> --key <key>` | 无 | 装完顺手配推送；通道见 `cxa notify channels` |
+| `--push-url <地址>` | 无 | **最省事**：粘一条推送地址即可（走通用 url 通道，不认任何 token 格式） |
 | `--status` / `--uninstall` | — | 查看 / 卸载 |
 
 ## 它替你绕开了哪些坑（都不是理论问题）

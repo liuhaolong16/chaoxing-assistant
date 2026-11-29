@@ -391,6 +391,16 @@ async function cmdSchedule() {
     return 0;
   }
 
+  // --ics：导出全学期日历。toICS 早就在 schedule.mjs 里、cli 也早 import 了，
+  // 但 cmdSchedule 一直没接——USAGE 第 137 行却承诺「--ics 导出全学期 .ics」（2026-11-29 修）
+  if (has('ics')) {
+    const dir = arg('ics');
+    const target = path.join(dir, 'class-schedule.ics');
+    fs.writeFileSync(target, toICS(occ, { name: meta.semesterLabel || '课程表' }), 'utf8');
+    log(`已写出 ${target}（${occ.length} 个上课时段）`);
+    return 0;
+  }
+
   // ---- --today / --tomorrow：今天/明天上什么课 + 空闲时段 ----
   if (has('today') || has('tomorrow')) {
     const when = new Date();

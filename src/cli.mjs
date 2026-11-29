@@ -1839,6 +1839,8 @@ async function cmdChapters() {
           ok: true,
           progress: data.progress || null,
           chapters: data.chapters,
+          // 解析失败时带 reason，避免调用方把「读不到」当成「没有知识点」
+          ...(data.reason ? { reason: data.reason } : {}),
         }),
       );
       return 0;

@@ -38,7 +38,8 @@ export async function listChapters(session, { courseId, classId, personId, waitM
     }).filter(Boolean)
   })`);
 
-  if (!data) return { progress: null, chapters: [], rawText: '' };
+  // 解析失败必须带 reason：否则上层看到 chapters=[] 会以为「这门课没有知识点」
+  if (!data) return { progress: null, chapters: [], rawText: '', reason: '页面解析失败（evaluateJson 返回 null，可能页面没加载出来）' };
   return {
     progress: parseProgress(data.bodyText),
     chapterTitle: data.chapterTitle,

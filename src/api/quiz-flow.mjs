@@ -131,14 +131,16 @@ export async function quizByKid({ courseId, classId, personId, kid, session, out
   const rects = await session.evaluate(
     "JSON.stringify((() => { const f = document.querySelector('iframe[jobid]'); if (!f) return null; const fr = f.getBoundingClientRect(); const d = f.contentDocument; const out = []; d.querySelectorAll('.TiMu').forEach((tm) => { const r = tm.getBoundingClientRect(); out.push({ iframeTop: fr.top, innerTop: r.top, left: fr.left + r.left, w: r.width, h: Math.min(r.height, 1600) }); }); return out; })())",
   );
+  // warnings 必须先于坐标解析就位：解析失败要能记录，而不是静默让所有题都没截图
+  const warnings = [];
   let rectList = [];
   try {
     rectList = JSON.parse(rects) || [];
-  } catch {
+  } catch (e) {
     rectList = [];
+    warnings.push('题目坐标解析失败（' + (e.message || '非 JSON') + '）：所有题都不会有截图——这是截图缺了，不是题目缺了');
   }
 
-  const warnings = [];
   const out = [];
   for (const q of qs) {
     let shotPath = null;

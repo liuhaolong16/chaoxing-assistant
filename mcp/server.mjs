@@ -18,6 +18,8 @@ import { listChapters } from '../src/api/chapters.mjs';
 import { request } from '../src/api/client.mjs';
 import { listExams, pendingExams } from '../src/api/exams.mjs';
 import { listMaterials, findMaterials, downloadMaterial } from '../src/api/materials.mjs';
+import { extractFile } from '../src/dig/extract.mjs';
+import { buildHandout } from '../src/study/handout.mjs';
 import { fetchSchedule, expandOccurrences, toICS, formatWeek } from '../src/api/schedule.mjs';
 import { fetchNoticesPage, fetchAllNotices, pickWorkItems } from '../src/api/notices.mjs';
 import { quizByKid, quizByKidSubmit } from '../src/api/quiz-flow.mjs';
@@ -181,6 +183,68 @@ const tools = {
         count: r.items.length,
         items: r.items.map((i) => ({ kind: i.kind, type: i.type, name: i.name, downloadable: i.downloadable })),
         hint: '加 keyword 递归搜；再加 saveDir 一起下载',
+      };
+    },
+  },
+
+  cx_handout: {
+    description:
+      '**把一门课的课件整理成「给 AI 的材料包」**：自动搜课件 → 下载 → 抽正文 → 组装成一份 Markdown' +
+      '（含「怎么答」的指令 + 「没依据就说没写」的边界 + 题目与答案）。' +
+      '**用户说「帮我准备 XX 课的材料 / 这门课我该怎么复习」时直接调它**——不要让用户复制粘贴，也不要自己配 AI。' +
+      '跑完把返回的 markdown **当作你已经读过的材料**来回答用户的问题。' +
+      '⚠️ 会写磁盘（下到系统临时目录）且可能跑 1-2 分钟；抽不出正文的文件列在 skipped 里，不静默吞。',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        courseId: { type: 'number' },
+        classId: { type: 'number' },
+        personId: { type: 'number', description: '不传则自动从课程列表推断' },
+        maxChars: { type: 'number', description: '正文上限，默认 60000' },
+      },
+      required: ['courseId', 'classId'],
+      additionalProperties: false,
+    },
+    async run(args) {
+      const path = await import('node:path');
+      const os = await import('node:os');
+      const { courses } = await listCourses();
+      const hit = courses.find((c) => String(c.courseId) === String(args.courseId));
+      const course = { courseId: args.courseId, clazzId: args.classId, cpi: args.personId || hit?.personId };
+
+      const r = await findMaterials(course, '课件', { maxDepth: 3 });
+      if (!r.ok) return { error: r.reason };
+      const files = r.hits.filter((h) => h.kind === 'file');
+      if (!files.length) return { error: '这门课没搜到课件（关键词「课件」）', hits: r.hits.length };
+
+      const dir = path.join(os.tmpdir(), `cxstudy-handout-${Date.now()}`);
+      fs.mkdirSync(dir, { recursive: true });
+      const texts = [];
+      const skipped = [];
+      for (const f of files) {
+        const d = await downloadMaterial(course, f, dir);
+        if (!d.ok) {
+          skipped.push({ path: f.path, reason: d.reason });
+          continue;
+        }
+        const e = extractFile(d.path);
+        if (!e.ok || !e.text) {
+          skipped.push({ path: f.path, reason: `抽取失败：${e.reason || e.kind || '空正文'}` });
+          continue;
+        }
+        texts.push({ name: path.basename(d.path), text: e.text });
+      }
+      if (!texts.length) return { error: '课件都下载/抽取失败了', skipped };
+
+      const md = buildHandout({ files: texts, course: hit?.name || '', maxChars: args.maxChars ?? 60000 });
+      return {
+        ok: true,
+        course: hit?.name || '',
+        files: texts.length,
+        skipped,
+        chars: md.length,
+        hint: '这是一份给 AI 的材料包；你可以直接基于它回答用户的问题。用户要文件的话，把 markdown 存成 .md 给他。',
+        markdown: md,
       };
     },
   },

@@ -43,6 +43,8 @@ const TOOLS = [
   ['cx_score', YQ],
   ['cx_materials', HY],
   ['cx_pbl', HY],
+  // cx_handout 会真下载+抽正文，跑 1-2 分钟；契约必须验，所以放最后
+  ['cx_handout', HY],
 ];
 
 const rows = [];

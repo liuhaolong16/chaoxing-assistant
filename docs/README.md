@@ -1,0 +1,63 @@
+# docs 索引
+
+> 28 份文档，按「你想知道什么」分组。**不知道读哪份就从这里进**。
+
+## 一、想知道「现在能干什么 / 到什么程度」
+
+| 文档 | 一句话 |
+|---|---|
+| [`ITERATION-REPORT.md`](ITERATION-REPORT.md) | 第 1–60 轮迭代报告：能力增量 / 修复 / 验证 / 未覆盖项 / 提交清单 |
+| [`NOT-DONE.md`](NOT-DONE.md) | **没做的事**三类：等数据 / 边界外 / 范围外，每项带理由与触发条件 |
+| [`VERIFY-STATUS.json`](VERIFY-STATUS.json) | 最近一次交付前验证的**凭证**（提交号 + 时间 + 四项结果） |
+
+## 二、想验证「它真的能跑」
+
+| 文档 | 一句话 |
+|---|---|
+| [`COMMAND-LIVE-MATRIX.md`](COMMAND-LIVE-MATRIX.md) | 21 条只读命令的 live 结果（exit + 数据形态 + 耗时），由 `npm run live:matrix:write` 生成 |
+
+复跑入口：`npm run selftest`（18 项自检）· `npm run smoke`（6 个命令的关键段齐全）· `npm run verify`（四项合并 + 写凭证）
+
+## 三、想查某个入口 / 功能的探针结论
+
+| 文档 | 一句话 |
+|---|---|
+| [`LIVE-COVERAGE.md`](LIVE-COVERAGE.md) | **全部探针结论**：能读的页面、读不到的、否定结论、个人空间入口清单、截断审计 |
+| [`PROGRESS-FINDINGS.md`](PROGRESS-FINDINGS.md) | 任务点完成判定的实测记录（**第 7 节是修正，先读它**） |
+| [`RECON.md`](RECON.md) | 逆向笔记：这个工具怎么被摸出来的、哪些路走不通 |
+
+## 四、想找竞品 / 文献 / 用户诉求
+
+| 文档 | 一句话 |
+|---|---|
+| [`COMPETITORS.md`](COMPETITORS.md) | 8 个开源项目对比 + 我们的边界与差异化 |
+| [`STUDENT-NEEDS.md`](STUDENT-NEEDS.md) | 学生诉求（核心是「漏交作业」）+ 提醒链三证核实 |
+| [`LITERATURE.md`](LITERATURE.md) | 4 篇文献（**只能支撑方向，不能当参数依据**） |
+
+## 五、想用起来
+
+| 文档 | 一句话 |
+|---|---|
+| 根目录 `README.md` | 快速开始 + 能力表 |
+| [`AI-CLIENT-INTEGRATION.md`](AI-CLIENT-INTEGRATION.md) | 各家 AI 客户端（Claude Code / Cursor / WorkBuddy…）怎么接 |
+| [`INSTALL-WITHOUT-GH.md`](INSTALL-WITHOUT-GH.md) / [`AUTO-INSTALL.md`](AUTO-INSTALL.md) | 安装：无 GitHub / 自动安装 |
+| [`REMIND-DELIVERY.md`](REMIND-DELIVERY.md) / [`REMIND-SCHEDULE.md`](REMIND-SCHEDULE.md) / [`PUSH-GUIDE.md`](PUSH-GUIDE.md) | 提醒与推送（定时、通道、消息格式） |
+| [`CAPTCHA-AI-HELP.md`](CAPTCHA-AI-HELP.md) / [`QUIZ-AI-HELP.md`](QUIZ-AI-HELP.md) | 验证码 / 答题时的**人工协助**流程（不是自动绕过） |
+| [`EXAM-PREP-PRIORITY.md`](EXAM-PREP-PRIORITY.md) | 备考优先级：课件证据分级规则 |
+
+## 六、开发向
+
+| 文档 | 一句话 |
+|---|---|
+| [`API.md`](API.md) | 接口与数据形态 |
+| [`ARCHITECTURE.md`](ARCHITECTURE.md) | 模块分层（cli / api / browser / gates…） |
+| [`TOOLCHAIN.md`](TOOLCHAIN.md) | 工具链与依赖边界 |
+| [`EXTENSION.md`](EXTENSION.md) | 扩展点（自己的学校 / library.json） |
+| [`EXTERNAL-SOURCES.md`](EXTERNAL-SOURCES.md) | 外部数据源（`cxa info` 的来源） |
+| [`ROADMAP.md`](ROADMAP.md) | 迭代路线与候选矩阵 |
+| [`SKILL-EVAL.md`](SKILL-EVAL.md) / [`PEER-INSIGHTS.md`](PEER-INSIGHTS.md) | 技能评估 / 同行洞察 |
+
+---
+
+**维护约定**：同一事实只写在**一份**文档里，其他文档引用它（`[名字](文件.md)`）。
+2026-11-29 的教训：评教结论曾同时写在 `LIVE-COVERAGE` 与 `ITERATION-REPORT`，结论被推翻后两份都过期。

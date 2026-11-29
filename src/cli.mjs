@@ -54,7 +54,7 @@ import { ChromeSession } from './browser/cdp.mjs';
 import { playKnowledge, inspectKnowledge } from './browser/player.mjs';
 import { fetchCourseStats } from './api/stats.mjs';
 import { fetchSignin } from './api/signin.mjs';
-import { fetchWorkList } from './api/work.mjs';
+import { fetchWorkList, workToICS } from './api/work.mjs';
 import { fetchExamList } from './api/examlist.mjs';
 import { fetchScoreSummary } from './api/score.mjs';
 import { runGates, summarize } from './gates/index.mjs';
@@ -146,7 +146,7 @@ const USAGE = `
       --download <目录>
   cxa play --cid <id> --clz <id>          后台连播视频（题目/文档跳过）
   cxa today [--cid --clz] [--json]      今日聚合：今天课表 + 最近考试 + 待办/作业 +（可选）签到状态
-  cxa work --cid <id> --clz <id>          作业列表（只读）：状态/分数/开始截止时间
+  cxa work --cid <id> --clz <id> [--ics <目录>]  作业列表（只读）：状态/分数/截止；--ics 导出手机日历提醒
   cxa examlist --cid <id> --clz <id>      课程考试列表（只读）：状态/时间/分数
   cxa score --cid <id> --clz <id>         成绩汇总（只读）：作业分 + 考试分（均值/最值；不编绩点）
   cxa doctor [--cid --clz]                能力自检：登录/课程/章节/统计/签到各跑一次真实请求
@@ -2982,6 +2982,14 @@ async function cmdWork() {
     }
     if (has('json')) {
       log(JSON.stringify(r));
+      return 0;
+    }
+    if (has('ics')) {
+      const dir = arg('ics');
+      const target = path.join(dir, 'work-deadlines.ics');
+      fs.writeFileSync(target, workToICS(r.works, { name: rc.course.name || '作业截止' }), 'utf8');
+      log(`已写出 ${target}`);
+      log('（手机日历导入后，每条截止前 24 小时提醒）');
       return 0;
     }
     log(`课程: ${rc.course.name || courseId} · 作业 ${r.works.length} 条`);

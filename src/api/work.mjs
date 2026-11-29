@@ -79,3 +79,73 @@ export async function fetchWorkList(session, { courseId, classId, personId, wait
   }
   return { ok: true, works, title: data.title };
 }
+
+/** ICS 文本转义（RFC 5545：反斜杠、分号、逗号、换行）。 */
+function icsEsc(s) {
+  return String(s == null ? '' : s)
+    .replace(/\\/g, '\\\\')
+    .replace(/;/g, '\\;')
+    .replace(/,/g, '\\,')
+    .replace(/\r?\n/g, '\\n');
+}
+
+/** 'YYYY-MM-DD HH:mm' → 'YYYYMMDDTHHmmSS'（本地时间，不加 Z） */
+function icsLocal(ts) {
+  const m = String(ts || '').match(/(\d{4})-(\d{2})-(\d{2})\s+(\d{2}):(\d{2})/);
+  return m ? `${m[1]}${m[2]}${m[3]}T${m[4]}${m[5]}00` : '';
+}
+
+function simpleHash(s) {
+  let h = 0;
+  for (let i = 0; i < String(s).length; i++) h = (h * 31 + String(s).charCodeAt(i)) | 0;
+  return Math.abs(h).toString(36);
+}
+
+/**
+ * 把作业截止写进 ICS（手机日历导入后按时提醒）。
+ * @param {Array} works  parseWorkList 的结果
+ * @param {{name?:string, alarmHours?:number}} [opts] alarmHours 默认 24；传 0 不加提醒
+ * @returns {string}
+ */
+export function workToICS(works, opts = {}) {
+  const pad2 = (n) => String(n).padStart(2, '0');
+  const now = new Date();
+  const stamp = `${now.getUTCFullYear()}${pad2(now.getUTCMonth() + 1)}${pad2(now.getUTCDate())}T${pad2(now.getUTCHours())}${pad2(now.getUTCMinutes())}${pad2(now.getUTCSeconds())}Z`;
+  const alarmHours = opts.alarmHours == null ? 24 : Number(opts.alarmHours);
+  const lines = [
+    'BEGIN:VCALENDAR',
+    'VERSION:2.0',
+    'PRODID:-//chaoxing-assistant//work deadlines//CN',
+    'CALSCALE:GREGORIAN',
+    'METHOD:PUBLISH',
+    `X-WR-CALNAME:${icsEsc(opts.name || '作业截止')}`,
+  ];
+
+  for (const w of works || []) {
+    const dt = icsLocal(w.endAt);
+    if (!dt) continue; // 没有截止时间的不进日历（不编时刻）
+    lines.push(
+      'BEGIN:VEVENT',
+      `UID:${icsEsc(`cx-work-${simpleHash(w.title)}-${dt}`)}@chaoxing-assistant`,
+      `DTSTAMP:${stamp}`,
+      `DTSTART:${dt}`,
+      `SUMMARY:${icsEsc('作业截止：' + w.title)}`,
+      `DESCRIPTION:${icsEsc(
+        [w.status, w.score != null ? w.score + '分' : '', '开始 ' + (w.startAt || '')].filter(Boolean).join(' / '),
+      )}`,
+    );
+    if (alarmHours > 0) {
+      lines.push(
+        'BEGIN:VALARM',
+        'ACTION:DISPLAY',
+        `DESCRIPTION:${icsEsc('作业快到截止：' + w.title)}`,
+        `TRIGGER:-PT${alarmHours}H`,
+        'END:VALARM',
+      );
+    }
+    lines.push('END:VEVENT');
+  }
+
+  lines.push('END:VCALENDAR');
+  return lines.join('\r\n') + '\r\n';
+}

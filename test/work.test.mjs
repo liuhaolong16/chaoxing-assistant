@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { parseWorkList } from '../src/api/work.mjs';
+import { parseWorkList, workToICS } from '../src/api/work.mjs';
 
 /** 夹具取自 2026-11-29 真实作业页（现代仪器分析，body innerText 归一化后）。 */
 const REAL =
@@ -39,4 +39,50 @@ test('parseWorkList 不把页头当标题', () => {
   const list = parseWorkList(REAL);
   assert.ok(list.every((w) => !w.title.includes('某大学')));
   assert.ok(list.every((w) => !w.title.includes('我的作业')));
+});
+
+/* ---------------- workToICS（作业截止 → 手机日历） ---------------- */
+
+const icsWorks = [
+  {
+    title: '第五章 原子吸收法（2)',
+    startAt: '2026-11-28 21:23',
+    endAt: '2026-12-02 22:23',
+    status: '待做',
+    score: null,
+  },
+  {
+    title: '第四章 紫外可见吸收光谱法（ ...',
+    startAt: '2026-11-12 16:53',
+    endAt: '2026-11-17 22:53',
+    status: '已完成',
+    score: 80,
+  },
+  { title: '缺截止时间的作业', startAt: '', endAt: '', status: '待做', score: null },
+];
+
+test('workToICS 每条有截止的作业一个 VEVENT，缺时间的跳过', () => {
+  const ics = workToICS(icsWorks, { name: '现代仪器分析' });
+  assert.equal((ics.match(/BEGIN:VEVENT/g) || []).length, 2);
+  assert.ok(ics.includes('DTSTART:20261202T222300'));
+  assert.ok(ics.includes('SUMMARY:作业截止：第五章 原子吸收法（2)'));
+  assert.ok(ics.includes('X-WR-CALNAME:现代仪器分析'));
+  assert.ok(!ics.includes('缺截止时间的作业'));
+});
+
+test('workToICS 默认带提前 24 小时提醒；alarmHours=0 则不带', () => {
+  const ics = workToICS(icsWorks);
+  assert.equal((ics.match(/BEGIN:VALARM/g) || []).length, 2);
+  assert.ok(ics.includes('TRIGGER:-PT24H'));
+  const noAlarm = workToICS(icsWorks, { alarmHours: 0 });
+  assert.equal((noAlarm.match(/BEGIN:VALARM/g) || []).length, 0);
+});
+
+test('workToICS 空输入安全，且 UID 对同一作业稳定', () => {
+  assert.doesNotThrow(() => workToICS([]));
+  assert.ok(workToICS([]).includes('BEGIN:VCALENDAR'));
+  const a = workToICS(icsWorks);
+  const b = workToICS(icsWorks);
+  const uid = (s) => (s.match(/UID:([^\r\n]+)/) || [])[1];
+  assert.equal(uid(a), uid(b)); // 重导不会把同一条作业当成两条
 });

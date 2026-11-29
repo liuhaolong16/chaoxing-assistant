@@ -42,6 +42,7 @@ const TOOLS = [
   ['cx_examlist', XQ],
   ['cx_score', YQ],
   ['cx_materials', HY],
+  ['cx_pbl', HY],
 ];
 
 const rows = [];

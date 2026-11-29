@@ -30,6 +30,7 @@ import { fetchWorkList } from '../src/api/work.mjs';
 import { fetchExamList } from '../src/api/examlist.mjs';
 import { fetchScoreSummary } from '../src/api/score.mjs';
 import { fetchInbox } from '../src/api/inbox.mjs';
+import { fetchPbl } from '../src/api/pbl.mjs';
 import { runGates, summarize } from '../src/gates/index.mjs';
 import fs from 'node:fs';
 
@@ -634,6 +635,40 @@ const tools = {
       const session = await ChromeSession.launch({ headless: true, cookies });
       try {
         const r = await fetchInbox(session);
+        return r.ok ? r : { error: r.reason };
+      } finally {
+        await session.close();
+      }
+    },
+  },
+
+  cx_pbl: {
+    description:
+      '分组任务(PBL)列表（只读）：无任务返回 hasTasks=false；有任务返回页面原文（**结构未验证，不假解析**）。' +
+      '约 10 秒。',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        courseId: { type: 'number' },
+        classId: { type: 'number' },
+        personId: { type: 'number', description: '不传则自动从课程列表推断' },
+      },
+      required: ['courseId', 'classId'],
+      additionalProperties: false,
+    },
+    async run(args) {
+      const cookies = loadCookies();
+      const { courses } = await listCourses({ cookies });
+      const personId =
+        args.personId || courses.find((c) => String(c.courseId) === String(args.courseId))?.personId;
+      if (!personId) return { error: '无法确定 personId，请显式传入' };
+      const session = await ChromeSession.launch({ headless: true, cookies });
+      try {
+        const r = await fetchPbl(session, {
+          courseId: args.courseId,
+          classId: args.classId,
+          personId,
+        });
         return r.ok ? r : { error: r.reason };
       } finally {
         await session.close();

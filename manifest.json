@@ -197,7 +197,7 @@
     {
       "id": "pbl",
       "cli": "cxa pbl",
-      "mcp": null,
+      "mcp": "cx_pbl",
       "kind": "read",
       "since": "0.13.0",
       "stability": "beta",

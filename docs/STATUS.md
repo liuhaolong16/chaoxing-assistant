@@ -30,7 +30,7 @@
 | `npm run mcp:contract` | 18 个只读 MCP 工具契约 | ~3min | 改了 MCP |
 | **`npm run verify`** | 上面四项合并 + 写 `docs/VERIFY-STATUS.json` 凭证 | **~10.5min** | 交付/发版前 |
 
-**最近一次凭证**：`docs/VERIFY-STATUS.json`——commit `aa7741c` · 2026-11-29 19:32 · **四项全过**（命令矩阵 + JSON 契约 + MCP 契约 + 输出完整性）。
+**最近一次凭证**：`docs/VERIFY-STATUS.json`——commit `a8f4271` · 2026-11-29 20:17 · **四项全过**（命令矩阵 + JSON 契约 + MCP 契约 + 输出完整性）。
 （凭证只代表跑的时刻；之后再有提交就过期，发版前重跑一次 `verify`。）
 
 ## 三、能跑通的功能（按场景）

@@ -2,7 +2,34 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import { deliveryGuide, icsImportGuide } from '../src/remind/delivery.mjs';
-import { schedulerRecipes } from '../src/remind/tick.mjs';
+import { schedulerRecipes, minutesBetween, hhmmToMin } from '../src/remind/tick.mjs';
+
+test('工作日时段配方：只在周一~周五、07:30 起、每 60 分钟、/DU 自动算成 12 小时', () => {
+  const g = schedulerRecipes({
+    kind: 'windows',
+    from: '07:30',
+    to: '19:30',
+    everyMin: 60,
+    batPath: 'E:\\DeepSeek\\cxstudy\\cxa-remind.bat',
+  });
+  assert.match(g, /\/SC WEEKLY \/D MON,TUE,WED,THU,FRI/);
+  assert.match(g, /\/ST 07:30/);
+  assert.match(g, /\/RI 60/);
+  assert.match(g, /\/DU 12 /, '/DU 必须按 07:30→19:30 = 12 小时算，不能写死');
+  assert.ok(!g.includes('""'), '仍然不能出现连续双引号');
+  assert.match(g, /SCHTASKS|schtasks/);
+});
+
+test('minutesBetween / hhmmToMin：时间跨度算法与非法输入兜底', () => {
+  assert.equal(hhmmToMin('07:30'), 450);
+  assert.equal(hhmmToMin('19:30'), 1170);
+  assert.equal(hhmmToMin('25:00'), null);
+  assert.equal(hhmmToMin('7点30'), null);
+  assert.equal(minutesBetween('07:30', '19:30'), 720);
+  assert.equal(minutesBetween('08:00', '09:00'), 60);
+  assert.equal(minutesBetween('19:30', '07:30'), 720, '跨天/倒序退回 12 小时默认值');
+  assert.equal(minutesBetween('乱写', '乱写'), 720);
+});
 
 test('schedulerRecipes(windows)：**不能**在 /TR 里塞嵌套双引号（cmd 会解析坏，实测报参数错误）', () => {
   const g = schedulerRecipes({

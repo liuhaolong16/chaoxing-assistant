@@ -68,11 +68,42 @@ export function saveState(file, state, now = Date.now()) {
  * 各平台怎么装。**只返回文字，不执行任何命令。**
  * 用 `cxa` 而不是绝对路径——这样别人装完（npm i -g）直接能用，不依赖我的目录结构。
  */
-export function schedulerRecipes({ kind, nodePath, cliPath, batPath } = {}) {
+/** "HH:MM" → 分钟数；解析不出来返回 null（不抛，配方只是给人抄的命令文本） */
+export function hhmmToMin(s) {
+  const m = String(s || '').match(/^(\d{1,2})[:：](\d{2})$/);
+  if (!m) return null;
+  const h = Number(m[1]);
+  const mi = Number(m[2]);
+  if (h > 23 || mi > 59) return null;
+  return h * 60 + mi;
+}
+
+/** 两个 "HH:MM" 之间的分钟数；任一解析失败或跨天时退回 720（12 小时） */
+export function minutesBetween(from, to) {
+  const a = hhmmToMin(from);
+  const b = hhmmToMin(to);
+  if (a == null || b == null || b <= a) return 720;
+  return b - a;
+}
+
+export function schedulerRecipes({ kind, nodePath, cliPath, batPath, from, to, everyMin, weekdaysOnly, preset } = {}) {
   const k = String(kind || '').toLowerCase();
   const cmd = 'cxa remind --tick --window 30';
   const head =
     '下面这些命令我都没有执行，你自己复制粘贴。装完记得先用 `cxa remind --tick` 手动跑一次，确认它能通。';
+
+  // 「只在工作日的工作时段跑」：用户常见诉求（07:30–19:30，每小时一次）
+  const isWeekdayHours = preset === 'weekday' || (from && to) || weekdaysOnly;
+  const F = from || '07:30';
+  const T = to || '19:30';
+  const every = Number(everyMin) > 0 ? Number(everyMin) : 60;
+  const spanMin = minutesBetween(F, T);
+  const durH = Math.floor(spanMin / 60);
+  const durM = spanMin % 60;
+  const durArg = durM ? `${durH}:${String(durM).padStart(2, '0')}` : String(durH);
+  const weekdayTask = (target) =>
+    `schtasks /Create /TN "cxa-remind" /SC WEEKLY /D MON,TUE,WED,THU,FRI /ST ${F} ` +
+    `/RI ${every} /DU ${durArg} /TR "${target}" /F`;
 
   const body = (which) => {
     if (which === 'windows') {
@@ -84,7 +115,7 @@ export function schedulerRecipes({ kind, nodePath, cliPath, batPath } = {}) {
           : 'node "<项目目录>\\src\\cli.mjs" remind --tick --window 30';
       const bat = batPath || '<项目目录>\\cxa-remind.bat';
       const lines = [
-        '【Windows · 计划任务】每 15 分钟跑一次（当前用户，不需要管理员）',
+        '【Windows · 计划任务】',
         '',
         '① 如果 `cxa` 已经在 PATH 里（npm i -g 装的），一条就够：',
         `schtasks /Create /TN "cxa-remind" /SC MINUTE /MO 15 /TR "${cmd}" /F`,
@@ -93,22 +124,33 @@ export function schedulerRecipes({ kind, nodePath, cliPath, batPath } = {}) {
         '   cmd 会把嵌套引号解析坏，最后报「参数错误」）。先建这个 .bat：',
         '',
         `   ${bat}`,
-        '   内容两行：',
+        '   内容两行（**全 ASCII**，中文注释会让 cmd 解析崩）：',
         '     @echo off',
         `     ${abs}`,
         '',
         '   然后指向它：',
         `   schtasks /Create /TN "cxa-remind" /SC MINUTE /MO 15 /TR "${bat}" /F`,
+        '',
+        '③ 只在「工作日 + 工作时段」跑（比如 07:30–19:30 每小时一次）：',
+        `   ${weekdayTask(bat)}`,
+        `   ↑ /DU 已按 ${F}→${T} 算成 ${durArg}（最后一次 ${T}——` +
+          `注意 /RI 是「每隔」，不是「到几点停」）`,
+        '   **实测坑**：/TR 里的路径若含空格（如 D:\\deep seek工作区3\\…），schtasks 会把',
+        '   Command 截成 D:\\deep、Arguments 截成剩下的——任务建成功但永不执行。',
+        '   所以 .bat 要放在**纯 ASCII、无空格**的目录里；代码目录有空格就建个 junction 指过去。',
       ];
+      if (isWeekdayHours) {
+        lines.push('', `   你这次的参数：${F} 开始 / 每 ${every} 分钟 / 到 ${T} / 仅周一~周五`);
+      }
       lines.push(
         '',
         '查看： schtasks /Query /TN "cxa-remind" /V /FO LIST',
+        '看真实计划（避开中文本地化）： schtasks /Query /TN "cxa-remind" /XML',
         '删除： schtasks /Delete /TN "cxa-remind" /F',
         '立刻验证一次： schtasks /Run /TN "cxa-remind"',
         '',
         '注意：',
-        '- 计划任务的输出默认看不到，失败是**静默**的。想留证据就在命令末尾加重定向：',
-        `  ... /TR "cmd /c ${abs} >> \\"%USERPROFILE%\\cxa-remind.log\\" 2>&1"`,
+        '- 计划任务的输出默认看不到，失败是**静默**的。所以 .bat 里要重定向到日志文件。',
         '- 计划任务默认在用户未登录时不跑；锁屏一般仍在跑，**关机/睡眠不跑**。',
         '- 电脑睡眠时错过的提醒，唤醒后 tick 会在 5 分钟宽限内补推；超过就跳过（不会半夜补一堆）。',
       );

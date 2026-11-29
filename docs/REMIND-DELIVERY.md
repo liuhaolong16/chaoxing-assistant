@@ -63,6 +63,31 @@ schtasks /Delete /TN "cxa-remind" /F
 - 计划任务的输出默认看不到——失败是静默的。要留证据，把输出重定向到日志文件
 - `ggsuper` 通道 **1 小时最多 3 条**，所以 tick 只在「有 30 分钟内要开始的事」时才发；同一批会合并成一条
 
+### 只在「工作日 + 工作时段」跑（推荐）
+
+学生真正要的是「上课日早上到晚上才提醒」，夜间和周末别响：
+
+```bat
+schtasks /Create /TN "cxa-remind" /SC WEEKLY /D MON,TUE,WED,THU,FRI /ST 07:30 /RI 60 /DU 12 /TR "<bat 路径>" /F
+```
+
+- `/SC WEEKLY /D MON…FRI` → 只在周一~周五
+- `/ST 07:30` → 每天 07:30 开始
+- `/RI 60` → 每隔 60 分钟一次
+- `/DU 12` → 持续 12 小时 → **最后一次 19:30**（`/RI` 是「每隔」，`/DU` 才是「跑多久」）
+
+> 这个配方也可以让工具生成：`cxa remind --schedule windows`（会按 `from/to/everyMin` 算 `/DU`）
+
+**两个实测坑**（都是我在本机踩到才写进来的）：
+
+1. **`/TR` 里的路径不能含空格**。`D:\deep seek工作区3\…` 这种会被 schtasks 截成
+   `Command=D:\deep` + `Arguments=seek工作区3\…`——**任务建成功但永不执行**。
+   办法：把 `.bat` 放在纯 ASCII、无空格的目录（如 `E:\DeepSeek\cxstudy\`），
+   代码目录有空格就建一个 junction 指过去。
+2. **`.bat` 必须全 ASCII**。中文注释会被 cmd 按 ANSI 解码成乱码，直接报
+   `'读' is not recognized as an internal or external command`。用 `%~dp0` 或 ASCII 目录，
+   不要在里面写中文路径。
+
 ## 相关命令速查
 
 | 想干什么 | 命令 |

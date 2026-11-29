@@ -196,5 +196,24 @@
 
 **结论**：22 处里只有 3 处缺总数（today / courses 提示 / brief），已修；其余或已有总数、或属诊断输出。
 
+## 十三、2026-11-29 21:00 个人空间入口清单与数据状态
+
+个人空间 `i.mooc.chaoxing.com` 把全部入口暴露在链接里（都是 `javascript:switchM('图标','<真实URL>')` 形式，
+需从 href 里正则提取 http 地址）：
+
+| 入口 | 真实 URL | 状态 |
+|---|---|---|
+| **收件箱** | `https://notice.chaoxing.com/pc/notice/myNotice?s=<签名>` | ✅ **已实现 `cxa inbox`**（20 条真实消息，含老师私信） |
+| 消息 API | `http://msg.mooc.chaoxing.com/message/getList.json` | ❌ **502**（后端不可达），改走收件箱页面 |
+| 小组 | `https://groupweb.chaoxing.com/pc/circle/circleIndex?s=<签名>` | 页面可读（「我的小组/新建小组/全部小组」），**暂无小组** |
+| 笔记 | `https://groupyd2.chaoxing.com/pc/activity/activityList?s=<签名>` | 页面可读，**仅 1 条公开笔记**；详情 `noteyd.chaoxing.com/pc/<uuid>`，我的笔记本 `noteyd.chaoxing.com/pc/note_notebook/myNotebooksLatest/<id>`。价值低，未实现 |
+| PBL | `http://fanyapbl.fy.chaoxing.com/pbl?s=<签名>` | 页面可读；课程内 PBL 见第十一节（两门课都「暂无任务」） |
+| 通讯录 | `https://contactsyd.chaoxing.com/...` | 未探（通讯录与学业无关，优先级低） |
+| 论文检测 | （未拿到） | 付费服务，跳过 |
+
+**共同模式**：这些 PC 端页面都是「服务端渲染 + 列表首屏」，`protocol.goto + innerText` 就能读；
+入口链接统一是 `javascript:switchM(...)`，**不能直接 goto**，必须先正则提取 http 地址。
+
+
 
 

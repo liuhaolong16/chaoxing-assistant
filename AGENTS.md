@@ -93,7 +93,7 @@ dsh/skills/cxstudy/SKILL.md            DSH 技能（操作手册）
 **两门要一起看**：单看 `progress` 会把「别人自己刷的进度」也算成成功。
 用法：`cxa check --before 0 --after 2 --total 117`。
 
-全量自检 `node scripts/selftest.mjs` 检查 **18 项**：
+全量自检 `node scripts/selftest.mjs` 检查 **19 项**：
 
 | 阶段 | 查什么 |
 |---|---|
@@ -101,7 +101,7 @@ dsh/skills/cxstudy/SKILL.md            DSH 技能（操作手册）
 | 2 | 单测（**空输出算失败**，不能"没 FAIL 就算过"） |
 | 3 | 密钥扫描 |
 | 4 | USAGE 里的命令都能路由到处理器 |
-| 5 | MCP 工具数 == 11（真跑一次 `tools/list`） |
+| 5 | MCP 工具数 == 20（真跑一次 `tools/list`） |
 | 6 | 关键文档都在且非空 |
 | 7 | 配置目录可解析 |
 | 8 | **交付层一致性门（8 条）** |
@@ -121,7 +121,7 @@ dsh/skills/cxstudy/SKILL.md            DSH 技能（操作手册）
 8. **接口层完备**（0.9.0 加）：`manifest.capabilities[]` 每条必须有 `inputs` 与 `returns`
 
 **这些已经逐条证伪过**（`D:\deep seek工作区3\.cxstudy-tmp\prove-gates.mjs`）：
-往 manifest 写 `coursez`、往 SKILL.md 写 `cxa fakecommand`、版本号漂移，
+往 manifest 写 `coursez`、往 SKILL.md 写 `cxa <不存在的命令>`、版本号漂移，
 各自都能让对应项变红。**加新判据时也要这么做，不然等于没加。**
 
 任一项失败退出码非 0；**空输出算失败**。
@@ -175,7 +175,7 @@ cxa heal --with-tests --apply --yes   连文档数字一起修
 ## 提交前
 
 ```bash
-node scripts/selftest.mjs   # 18 项全绿（含交付层一致性门）
+node scripts/selftest.mjs   # 19 项全绿（含交付层一致性门）
 ```
 
 **改了命令/工具/版本号，`manifest.json` 必须同步**，否则第 8 阶段会红。

@@ -47,6 +47,7 @@
 export const AUDIT_DOC_FILES = [
   'QUICKSTART.md',
   'AGENT-CONTRACT.md',
+  'AGENTS.md',
   'dsh/skills/cxstudy/SKILL.md',
   'llms.txt',
   'README.md',
@@ -55,6 +56,9 @@ export const AUDIT_DOC_FILES = [
   '.cursorrules',
   'GEMINI.md',
   'docs/AI-CLIENT-INTEGRATION.md',
+  'docs/README.md',
+  'docs/STATUS.md',
+  'manifest.json',
 ];
 
 export const NUMBER_RULES = [

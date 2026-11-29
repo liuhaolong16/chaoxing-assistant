@@ -902,7 +902,7 @@
         "node scripts/selftest.mjs"
       ],
       "forbidden": [],
-      "evidence": "check 6 门 / audit 5 组 / selftest 16 项，红项必须带 evidence",
+      "evidence": "check 6 门 / audit 5 组 / selftest 19 项，红项必须带 evidence",
       "note": "heal 会改文件，但只改确定性数字，且改完必须验证通过、否则自动回滚。"
     }
   ]

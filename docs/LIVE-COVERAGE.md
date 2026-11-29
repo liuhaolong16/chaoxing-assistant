@@ -152,3 +152,25 @@
 改为按 `cli.mjs` 所在位置解析仓库根（`src/../`）；修后从 `D:\deep seek工作区3` 跑
 `cxa audit --json` → `ok:true`。逐条结果见 `docs/ROADMAP.md` 第 1 节。
 
+## 十一、2026-11-29 17:35 讨论 / 分组任务入口探针
+
+**脚本**：`node scripts/probe-discuss.mjs <courseId> <classId> <personId>`
+
+**讨论区真实 URL**（此前残缺，缺 `clazzid` 与 `showChooseClazzId`）：
+```
+/mooc-ans/bbscircle/grouptopic?courseId=&clazzid=&showChooseClazzId=&ut=s&enc=&cpi=&openc=
+```
+
+**探针结果**：页面可打开（title「XX-讨论」），bodyText 有
+`回复我的 / 我的话题 / 全部话题` 三个 tab 与编辑器（添加图片/添加附件/添加录音），
+但氢能燃料电池课**列表区为空**。
+
+**结论修正**：此前记「讨论列表 JS 异步渲染抓不到」→ 更可能是**该课本来就没有讨论**。
+要判定「抓不到」必须找一门**有讨论的课**再验；在拿到反例前，不把「抓不到」当事实。
+
+**分组任务(PBL) 入口**（顺带抓到）：
+```
+//mobilelearn.chaoxing.com/page/renwuNew/stuRenwuList?courseid=&clazzid=&fid=&cpi=
+```
+
+

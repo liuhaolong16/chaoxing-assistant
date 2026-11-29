@@ -3078,7 +3078,10 @@ async function cmdWork() {
         continue;
       }
       const todo = s.works.filter((w) => w.status === '待做' || w.status === '待批阅');
-      log(`\n【${s.course}】共 ${s.works.length} 条，待处理 ${todo.length} 条`);
+      // 「待批阅」是已提交、老师待批改——学生不用动，不能和「待做」混成一个数
+      const doCount = s.works.filter((w) => w.status === '待做').length;
+      const reviewCount = s.works.filter((w) => w.status === '待批阅').length;
+      log(`\n【${s.course}】共 ${s.works.length} 条 · 待做 ${doCount} · 待批阅 ${reviewCount}`);
       for (const w of todo) log(`  [${w.status}] ${w.title} · 截止 ${w.endAt}`);
     }
     return 0;

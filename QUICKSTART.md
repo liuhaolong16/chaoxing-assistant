@@ -22,7 +22,7 @@ node src/cli.mjs setup
 
 不想起浏览器：自己导出 cookie 文件后 `cxa auth import <文件>`。验证：`cxa auth status`。
 
-## 3. 最主要的功能：刷课过任务点
+## 3. 最主要的功能：后台播放过任务点（真实播放，不是刷课）
 
 ```bash
 cxa courses                              # 先拿 cid / clz

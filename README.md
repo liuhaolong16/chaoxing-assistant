@@ -1,6 +1,6 @@
 # 超星学习通小助手
 
-> 把学习通里的「上课、考试、作业、课件、通知」整理出来，刷课过任务点，说一句「我要考试了」就出一份备考档案。
+> 把学习通里的「上课、考试、作业、课件、通知」整理出来，后台播放过任务点（**真实播放，不是刷课**），说一句「我要考试了」就出一份备考档案。
 >
 > 命令行 `cxa`（旧别名 `cxstudy`）· 也可作为 MCP server 被任何 AI 客户端调用。
 
@@ -14,7 +14,7 @@ cd chaoxing-assistant
 node src/cli.mjs setup        # 环境 → 登录 → 验证 →（可选）提醒/推送
 ```
 
-登录后立刻能用的最主要功能是**刷课过任务点**：
+登录后立刻能用的最主要功能是**后台播放过任务点**（真实播放，不是刷课）：
 
 ```bash
 node src/cli.mjs courses                              # 拿 cid / clz
@@ -38,7 +38,7 @@ node src/cli.mjs play --cid <id> --clz <id> --rate 2  # 有头真实浏览器、
 | 看考试安排 | 未结束的考试、倒计时 | `cxa exams` |
 | 看作业 | 通知里的作业入口，每条都带可直接打开的链接 | `cxa notices --work` |
 | 看老师通知 | 未读、按课程分 | `cxa notices` |
-| 刷课过任务点 | 后台静默连播视频 | `cxa play` |
+| 后台播放过任务点 | 真实播放视频任务点（不是刷课） | `cxa play` |
 | 让 AI 帮你干 | 20 个 MCP 工具，或把简报粘给手机 AI | `cxa mcp` / `cxa brief` |
 | 推到手机 | 企业微信 / 飞书 / 钉钉 / Server酱 / PushPlus | `cxa notify brief` |
 | 查升学资讯 | 四六级 / 计算机等级 / 考研 / 考公 的官方入口与一般规律 | `cxa info cet` |
@@ -322,7 +322,7 @@ cxa materials --cid <id> --clz <id>            # 多门同名课时指定
 cxa exam --course <名> [--out <目录>] [--json]
 ```
 
-### 刷课
+### 后台播放过任务点
 
 ```bash
 cxa play --cid <id> --clz <id>
@@ -387,7 +387,7 @@ node scripts/selftest.mjs    # 全量自检（语法/单测/密钥/命令/MCP/�
 
 | 文档 | 给谁 | 讲什么 |
 |---|---|---|
-| [`QUICKSTART.md`](QUICKSTART.md) | **人 + 任何 AI** | **入口**：70 行内跑通装→登录→验证→刷课→（可选）提醒 |
+| [`QUICKSTART.md`](QUICKSTART.md) | **人 + 任何 AI** | **入口**：70 行内跑通装→登录→验证→后台播放→（可选）提醒 |
 | [`AGENT-CONTRACT.md`](AGENT-CONTRACT.md) | **所有 AI** | **契约**：能力边界、决策树、五个必踩的坑、演进规则 |
 | [`manifest.json`](manifest.json) | **机器** | 能力清单（JSON）：命令、MCP 工具、参数、`kind`、弃用、边界 |
 | [`dsh/skills/cxstudy/SKILL.md`](dsh/skills/cxstudy/SKILL.md) | **DSH** | 技能：33 条命令什么时候用、坏了怎么查 |

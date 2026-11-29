@@ -44,6 +44,12 @@ export function checkKeyShape(channel, key) {
     }
     return { ok: true };
   }
+  if (channel === 'ggsuper') {
+    if (!/^[0-9a-fA-F]{32}$/.test(t)) {
+      return { ok: false, reason: 'ggsuper 的 token 是 32 位十六进制，检查是不是复制成了别的字段' };
+    }
+    return { ok: true };
+  }
   if (channel === 'url') {
     if (!/^https?:\/\//i.test(t)) {
       return { ok: false, reason: '通用地址要给完整 URL（https://… 开头），不是 key 或 token' };
@@ -179,6 +185,32 @@ const GUIDE_URL = `通用地址接入（任何一个「给你条 URL 就能收�
     能用官方 App（ntfy / Bark）就别用第三方聚合的。
   · 收不到时先确认 App 有「通知权限」和「后台运行/自启动」白名单。`;
 
+const GUIDE_GGSUPER = `全能消息推送（www.ggsuper.com.cn）接入 —— 国产 App，走它自己的服务器
+
+⚠️ 先看这条限制：**普通用户 1 小时最多收 3 条**（官方文档写明）。
+   所以它只适合"一天几条"的提醒；**不要**拿它做高频推送，1 小时内第 4 条会返回 code 300。
+   本项目的 remind 会把同一次的多条提醒合并成一条发，正常不会撞。
+
+第 1 步 · App 里复制 token
+  「全能消息推送 Bark」App → 我的 / 设置 → 复制那串 **32 位 token**
+
+第 2 步 · 一条命令接上并当场验证
+  cxa notify setup --channel ggsuper --key <32位token>
+
+  成功时服务端返回 {"code":"80000000","msg":"Success"}。
+  **这个码是字符串，不是数字 200**——本项目按字符串比，别被 200 误导。
+
+第 3 步 · 手机上确认真的收到（必须亲眼看一次）
+  2xx + 80000000 只说明服务端收下了；手机没收到时按第九节排错。
+
+错误码对照（官方文档）
+  0     网络原因或无效数据
+  200   token 错误或已失效
+  300   请求过于频繁（1 小时最多 3 次）
+  400   接收方当天次数已用完
+  500   已被对方拉黑
+  1000  风控判定异常，已封号`;
+
 /** 按通道返回分步指南；不传或未知通道时给总览。 */
 export function pushGuide(channel) {
   const c = String(channel || '').toLowerCase();
@@ -186,6 +218,7 @@ export function pushGuide(channel) {
   if (c === 'serverchan' || c === 'server') return GUIDE_SERVERCHAN;
   if (c === 'wecom') return GUIDE_WECOM;
   if (c === 'ntfy') return GUIDE_NTFY;
+  if (c === 'ggsuper') return GUIDE_GGSUPER;
   if (c === 'url') return GUIDE_URL;
   if (c === 'file') return GUIDE_FILE;
   return [
@@ -196,6 +229,7 @@ export function pushGuide(channel) {
     '    url        任何「给你条 URL 就能收」的推送 App（国产聚合客户端多属这类）',
     '    file       写本地文件，不花钱也不会响',
     '  免费有额度：',
+    '    ggsuper    国产 App，1 小时最多 3 条（够日常提醒，别做高频）',
     '    pushplus   推到微信，扫码即用（个人额度够用）',
     '    serverchan 推到微信（备选）',
     '  有组织才能用：',

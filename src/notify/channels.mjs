@@ -178,7 +178,52 @@ export const CHANNELS = {
       return judgeUrl(res.status, res.err);
     },
   },
+
+  /**
+   * 全能消息推送 Bark（www.ggsuper.com.cn）——官方 OpenAPI。
+   * 参数：title / msg / token / issecure=0 / msgType=1
+   * 成功码是字符串 "80000000"（不是数字 200），必须按字符串比。
+   */
+  ggsuper: {
+    label: '全能消息推送（国产 App，走它自己的服务器）',
+    how: 'App 里复制 32 位 token → cxa notify setup --channel ggsuper --key <token>',
+    async send({ text, key, title }) {
+      const res = await fetch('https://www.ggsuper.com.cn/push/api/v1/sendMsg3_New.php', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          title: title || 'cxstudy 提醒',
+          msg: String(text || ''),
+          token: String(key || '').trim(),
+          issecure: 0,
+          msgType: 1,
+          sender: 'cxstudy',
+        }),
+      });
+      const body = await res.json().catch(() => ({}));
+      return judgeGgsuper(res.status, body);
+    },
+  },
 };
+
+/**
+ * 全能消息推送的判定（纯函数）。错误码来自官方文档：
+ * 0 网络/无效数据 · 200 token 错 · 300 频繁（1 小时最多 3 次）· 400 当天次数用完 · 500 被拉黑 · 1000 风控封号
+ */
+export function judgeGgsuper(status, body) {
+  const code = body && body.code != null ? String(body.code) : '';
+  if (status === 200 && code === '80000000') return { ok: true, receipt: '80000000' };
+  const why = {
+    '0': '网络原因或无效数据',
+    '200': 'token 错误或已失效',
+    '300': '请求过于频繁——普通用户 1 小时最多 3 次',
+    '400': '接收方当天次数已用完',
+    '500': '已被对方拉黑',
+    '1000': '风控判定异常行为，已封号',
+  };
+  if (!code) return { ok: false, reason: `http-${status}（响应里没有 code）` };
+  return { ok: false, reason: `code-${code}${why[code] ? `：${why[code]}` : ''}` };
+}
 
 /**
  * 通用出口的判定：只认 2xx。

@@ -10,7 +10,29 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import { checkKeyShape, pushGuide } from '../src/notify/guide.mjs';
-import { judgePushplus, judgeServerchan, judgeNtfy, judgeUrl } from '../src/notify/channels.mjs';
+import { judgePushplus, judgeServerchan, judgeNtfy, judgeUrl, judgeGgsuper } from '../src/notify/channels.mjs';
+
+test('judgeGgsuper：成功码是字符串 "80000000"，不是数字 200', () => {
+  const ok = judgeGgsuper(200, { code: '80000000', msg: 'Success' });
+  assert.equal(ok.ok, true);
+  assert.match(judgeGgsuper(200, { code: 200 }).reason, /token 错误/);
+  assert.match(judgeGgsuper(200, { code: '300' }).reason, /1 小时最多 3 次/);
+  assert.match(judgeGgsuper(200, {}).reason, /没有 code/);
+  // 负控：把成功码当作数字 80000000 也必须认（服务端可能回数字型）
+  assert.equal(judgeGgsuper(200, { code: 80000000 }).ok, true);
+});
+
+test('checkKeyShape：ggsuper token 必须是 32 位十六进制', () => {
+  assert.equal(checkKeyShape('ggsuper', '6ce44d3c45684a889eaec9693ca4ac23').ok, true);
+  assert.match(checkKeyShape('ggsuper', 'abc123').reason, /32 位十六进制/);
+});
+
+test('guide：ggsuper 指南必须写明「1 小时最多 3 条」这个硬限制', () => {
+  const g = pushGuide('ggsuper');
+  assert.match(g, /1 小时/);
+  assert.match(g, /最多 3 条|最多收 3 条/);
+  assert.match(g, /80000000/);
+});
 
 test('judgeUrl：只认 2xx，且必须显式说明「2xx 也只代表收下请求」', () => {
   const ok = judgeUrl(200);

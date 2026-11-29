@@ -97,7 +97,7 @@ if (mode === 'list') {
 }
 
 const name = process.argv[3];
-const spec = process.argv[4] || '{}';
+const spec = process.argv.slice(4).find((a) => !a.startsWith('--')) || '{}';
 const args = spec.startsWith('@') ? JSON.parse(fs.readFileSync(spec.slice(1), 'utf8')) : JSON.parse(spec);
 
 const started = Date.now();

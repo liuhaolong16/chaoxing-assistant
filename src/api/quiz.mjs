@@ -184,17 +184,39 @@ export function buildChooseJs(questionNo, letters) {
     var lis = el.querySelectorAll('ul.Zy_ulTop li');
     if (!lis.length) lis = el.querySelectorAll('li');
     var clicked = [];
+    var multiQid = '';
     for (var j = 0; j < lis.length; j++) {
       var li = lis[j];
       var numEl = li.querySelector('.num_option');
       var inp = li.querySelector('input[type=radio], input[type=checkbox]');
       var letter = numEl ? (numEl.innerText || '').trim() : (inp ? inp.value : '');
       var key = canon(letter);
-      if (wanted.indexOf(key) >= 0) {
-        try { li.click(); } catch (e) {}
-        if (inp) { try { inp.click(); } catch (e) {} }
+      var hit = wanted.indexOf(key) >= 0;
+      if (hit) {
+        if (inp && inp.type === 'checkbox') {
+          // 多选：**不要**靠点击去累加。平台把多选答案存在 hidden #answer<qid> 里
+          // （值是拼起来的字母，例如 "ABC"），点击 li/input 不保证更新它 ——
+          // 2026-11-30 实测：勾上了 checkbox，但 toadd 仍报「还有未做完的多选题」。
+          inp.checked = true;
+          multiQid = String(inp.name).replace(/^answercheck/, '').replace(/^answer/, '');
+        } else if (inp) {
+          // 单选 / 判断：显式置 checked，再点一次 li 让页面自己的样式与隐藏域同步。
+          // （只靠 li.click() 在判断题上实测读回来是空的）
+          inp.checked = true;
+          try { li.click(); } catch (e) {}
+        } else {
+          try { li.click(); } catch (e) {}
+        }
         clicked.push(key);
+      } else if (inp && inp.type === 'checkbox') {
+        inp.checked = false;
       }
+    }
+    // 多选答案落到 hidden 累加器上（提交时平台读的就是它）
+    var multiValue = null;
+    if (multiQid) {
+      var acc = document.getElementById('answer' + multiQid);
+      if (acc) { acc.value = clicked.join(''); multiValue = acc.value; }
     }
     // 两种页面结构都要认：
     //   夹具/老页面：题外有 <input type=hidden name="answer<qid>"> 存答案
@@ -209,6 +231,7 @@ export function buildChooseJs(questionNo, letters) {
     return {
       ok: clicked.length > 0,
       clicked: clicked,
+      multiValue: multiValue,
       missing: wanted.filter(function(l){ return clicked.indexOf(l) < 0; }),
       stored: stored,
       qid: qidOut
@@ -323,13 +346,21 @@ export const SUBMIT_QUIZ_JS = `JSON.stringify((function(){
  * 点完这一步，页面会跳到成绩页，任务点才真正变成「已完成」。
  */
 export const CONFIRM_SUBMIT_JS = `JSON.stringify((function(){
+  // 2026-11-30 实测（doHomeWorkNew）：确认框是**页面内 div** #confirmSubWin（不是原生 confirm，
+  // 也没有 #popok）。它里面的「确定」按钮 onclick="submitCheckTimes()"，
+  // 那个函数才真正 form1submit() → POST /mooc-ans/work/addStudentWorkNewWeb。
+  var sc = document.querySelector('#confirmSubWin a[onclick*="submitCheckTimes"]');
+  if (sc && sc.offsetParent !== null) {
+    try { sc.click(); } catch (e) {}
+    return { ok: true, via: 'submitCheckTimes', text: (sc.innerText || '').trim() };
+  }
   var el = document.querySelector('#popok');
   if (el && el.offsetParent !== null) {
     try { el.click(); } catch (e) {}
     return { ok: true, via: '#popok', text: (el.innerText || '').trim() };
   }
-  // 兜底：弹层里文字为「提交」的按钮
-  var cands = document.querySelectorAll('.popBottom a, .layui-layer-btn a, [class*="pop"] a');
+  // 兜底：弹层里文字为「提交/确定」的按钮
+  var cands = document.querySelectorAll('#confirmSubWin a, .popBottom a, .layui-layer-btn a, [class*="pop"] a');
   for (var i = 0; i < cands.length; i++) {
     var t = (cands[i].innerText || '').trim();
     if (t === '提交' || t === '确定') {
@@ -337,7 +368,7 @@ export const CONFIRM_SUBMIT_JS = `JSON.stringify((function(){
       return { ok: true, via: 'fallback', text: t };
     }
   }
-  return { ok: false, reason: '没找到确认弹窗的「提交」(#popok)' };
+  return { ok: false, reason: '没找到确认弹窗（#confirmSubWin 的 submitCheckTimes / #popok 都没有）' };
 })())`;
 
 /**

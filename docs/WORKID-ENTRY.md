@@ -92,7 +92,35 @@ cxa quiz --url "<上面那条 URL>" --dump                    # 取题截图
 | 打开作业页并取题 | ✅ | `--url <resolved> --dump` → 6 张 PNG 落 `D:\DeepSeek\_cxstudy\quiz-shots\55675485\` |
 | 单选题字母 | ✅ | letters=[A,B,C,D]，answerable=true |
 | **判断题** | ✅ 取题与点选 | 2026-11-30：options=`对/错`，点「对」→ `stored=true`（真浏览器实测） |
-| `--kid` 一键全流程 | ✅ | `quiz --kid <kid> --dump` 自动解入口并切到 `--url` 模式，一条命令出 6 题 |
+| **多选题** | ✅ | 答案落在 hidden `#answer<qid>`（拼字母，如 `ABC`），不是 checkbox 的 checked |
+| **OCR 读题** | ✅ | `scripts/ocr.ps1` 直读题图，选项文字可辨认（题面乱码也能读） |
+| **交卷** | ✅ 2026-11-30 打通 | 两份测验真提交成功，课程进度 5/117 → **7/117** |
+
+## 5.1 交卷协议（2026-11-30 实测打通，三份证据）
+
+```
+点选答案 → toadd([''])        校验 + 弹「确认提交」框（页面内 div #confirmSubWin）
+        → submitCheckTimes()  真正 form1submit() → POST /mooc-ans/work/addStudentWorkNewWeb
+        → 回读页面            出现「已完成 + 本次成绩」才算交上
+```
+
+**三个坑**（都实测踩过）：
+
+1. **提交前不要先「暂存」**。暂存会刷新 token/状态，之后 toadd + form1submit 的 POST 不被接受，
+   页面停在「待完成」。只有 `--save-only` 才保存。
+2. **多选答案在 hidden `#answer<qid>`**：值是拼起来的字母（`ABC`）。勾 checkbox 不更新它，
+   `toadd` 读不到就报「还有未做完的多选题」。
+3. **确认框是页面内 div，不是原生 confirm**，且异步渲染；「找按钮点」容易在框出现前落空，
+   直接调 `submitCheckTimes()` 最稳。
+
+## 5.2 实测结果
+
+| 测验 | 答案 | 结果 |
+|---|---|---|
+| 1.7 氢的循环利用 3 | D / B / ABC / ABCD / 对 / 错 | 已完成，成绩 **2.5**（满分 3） |
+| 2.2 Hindenburg和Challenger空难 1 | C / B / ABCD / ABCD / 对 | 已完成，成绩 **3**（满分 3） |
+
+课程进度 5/117 → **7/117**（两次各 +1，`chapters` 独立复核）。
 | 交卷 | ⚠️ 未真提交 | 有「不交半份」门（实测拦住 3/6），真提交需要真实答案，交卷不可逆 |
 
 ## 5.1 批量实测（2026-11-30，氢能与燃料电池 9 个 workid）

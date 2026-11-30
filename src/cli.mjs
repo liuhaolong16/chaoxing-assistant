@@ -3016,6 +3016,17 @@ async function cmdQuiz() {
         }
 
         log('模式: ' + (mode === 'save' ? '暂时保存（不评分，可撤回）' : '提交（不可逆）'));
+        // 提交也走「签名入口 → doHomeWorkNew 真实作答页」：两条路的 DOM 不同，
+        // 2026-11-30 实测 cards-iframe 那条在判断题上读不回答案，会把整单判成失败。
+        const entry = await resolveWorkEntry({ courseId, classId, personId, kid: kidNum, session });
+        if (entry.ok) {
+          const ki = argv.indexOf('--kid');
+          if (ki >= 0) argv.splice(ki, 2);
+          argv.push('--url', entry.url);
+          log('已切到真实作答页（/api/work 签名入口）。');
+          return cmdQuiz();
+        }
+        log(`拿不到签名入口（${entry.reason}），退回 cards 页 iframe 路径。`);
         const r = await quizByKidSubmit({ courseId, classId, personId, kid: kidNum, answers, mode, session });
         if (!r.ok) {
           log('✗ ' + r.reason);
@@ -3312,24 +3323,63 @@ async function cmdQuiz() {
     }
 
     // 保存 → 提交 → 确认
-    log('保存…');
-    const saved = await session.evaluate(SAVE_QUIZ_JS);
-    log('  保存返回: ' + String(saved).slice(0, 160));
+    // 2026-11-30 实测：**提交前不要先暂存**。暂存会让页面刷新 token/状态，
+    // 之后 toadd + form1submit 发出去的 POST 不被接受（页面停在待完成）。
+    // 只有显式 --save-only 才保存；提交路径直接 toadd → submitCheckTimes。
+    if (has('save-only')) {
+      log('保存…');
+      const saved = await session.evaluate(SAVE_QUIZ_JS);
+      log('  保存返回: ' + String(saved).slice(0, 160));
+      return 0;
+    }
 
     log('提交…');
-    const submitted = await session.evaluate(SUBMIT_QUIZ_JS);
-    log('  提交返回: ' + String(submitted).slice(0, 160));
+    // 2026-11-30 实测最稳的路径：**直接调页面自己的两个函数**
+    //   toadd([''])           —— 校验答案并弹出「确认提交」框
+    //   submitCheckTimes()    —— 真正 form1submit() → POST /work/addStudentWorkNewWeb
+    // 点按钮 + 找弹层选择器那套会因为异步渲染与 visibility 判断落空（试过 5 次重试仍落空）。
+    const submitted = await session.evaluate(`(function(){
+      try {
+        if (typeof toadd === 'function') { toadd(['']); } else { return JSON.stringify({ ok:false, reason:'没有 toadd' }); }
+      } catch (e) { return JSON.stringify({ ok:false, reason:'toadd 抛错: ' + e.message }); }
+      return JSON.stringify({ ok:true, via:'toadd' });
+    })()`);
+    log('  提交(1/2 toadd): ' + String(submitted).slice(0, 160));
 
-    await new Promise((s) => setTimeout(s, 1500));
-    const confirmed = await session.evaluate(CONFIRM_SUBMIT_JS);
-    log('  确认返回: ' + String(confirmed).slice(0, 160));
+    // 第二步：直接调 submitCheckTimes()（它才真正 form1submit）。
+    // 不走「找弹层按钮」是因为弹层异步渲染 + visibility 判断，实测 5 次重试都落空。
+    await new Promise((s) => setTimeout(s, 800));
+    const confirmed = await session.evaluate(`(function(){
+      try {
+        if (typeof submitCheckTimes === 'function') { submitCheckTimes(); return JSON.stringify({ ok:true, via:'submitCheckTimes' }); }
+        if (typeof form1submit === 'function') { form1submit(); return JSON.stringify({ ok:true, via:'form1submit' }); }
+        return JSON.stringify({ ok:false, reason:'页面没有 submitCheckTimes / form1submit' });
+      } catch (e) { return JSON.stringify({ ok:false, reason:'提交函数抛错: ' + e.message }); }
+    })()`);
+    log('  提交(2/2 确认): ' + String(confirmed).slice(0, 160));
 
-    await new Promise((s) => setTimeout(s, 2500));
+    await new Promise((s) => setTimeout(s, 3500));
+    // 提交后回读页面：只有「已完成 / 本次成绩」才算真的交上去了。
+    const after = String(
+      await session.evaluate(
+        `JSON.stringify({url: location.href.slice(0, 140), text: (document.body && document.body.innerText || '').replace(/\\s+/g,' ').slice(0, 300)})`,
+      ),
+    );
+    let afterObj = {};
+    try { afterObj = JSON.parse(after); } catch {}
+    const txt = afterObj.text || '';
+    const done = /已完成/.test(txt);
     log('');
-    log('⚠ 提交动作已发出，但**是否真的交上去了要看平台作业列表的状态**：');
-    log('  cxa notices --work  → 看这条作业是否已读/已交');
-    log('  **不要只看「提交返回」就以为完成了。**');
-    return 0;
+    log(`回读页面: ${done ? '✓ 已完成' : '✗ 仍是未完成'}`);
+    if (txt) log('  ' + txt.slice(0, 160));
+    const score = txt.match(/本次成绩[：:]\s*([\d.]+)/);
+    if (score) log(`  本次成绩: ${score[1]}`);
+    if (!done) {
+      log('');
+      log('⚠ 提交动作已发出，但页面没显示「已完成」——**不要当成交上了**。');
+      log('  核对：cxa notices --work，或重新打开该作业看状态。');
+    }
+    return done ? 0 : 1;
   } finally {
     await session.close();
   }

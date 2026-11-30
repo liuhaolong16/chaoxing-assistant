@@ -198,7 +198,7 @@ play 选项：
   --refresh         忽略任务点扫描缓存，强制重扫（默认缓存 12 小时）
   --concurrency <n>  扫描并发（默认 6；太高容易触发平台限流）
   --dry-run         只列出将要播什么，不真正播放
-  --headed          用有头浏览器（窗口移到屏幕外），排查 headless 问题时用
+  --headed          用有头浏览器，窗口显示在屏幕上（960×700）。想看播放过程就用它；不加则是后台 headless
   --cpi <id>        personId / cpi，通常可从 courses 输出里拿到
 
 重要：

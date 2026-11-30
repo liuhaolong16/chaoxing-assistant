@@ -88,6 +88,10 @@ export async function loginInteractive(opts = {}) {
     const file = saveCookies(result.cookies);
     log(`登录成功，已保存 ${result.count} 个 cookie 到 ${file}`);
     log('  凭据名: ' + maskCookieNames(result.cookies).join(', '));
+    // 这条不是废话：实测有用户以为「在 Edge 里扫码登录」就能让 cxa play 用上，
+    // 结果 play 用的是下面这个文件、起的是临时 profile，两边完全不通。
+    log('  这份登录态只有本工具用；你在 Edge/Chrome 里的登录是另一份，互不影响。');
+    log('  所以在浏览器里扫码，对 cxa play 没帮助，只对「浏览器扩展」那条路有用。');
     return { ok: true, file, cookieCount: result.count };
   } finally {
     await session.close();

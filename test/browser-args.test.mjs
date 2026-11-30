@@ -42,6 +42,31 @@ test('offScreen：窗口挪到屏幕外', () => {
   assert.ok(a.includes('--window-position=-2500,-2500'));
 });
 
+/**
+ * `cxa play --headed` 的真实行为：窗口**就在屏幕上**。
+ *
+ * 为什么专门钉这一条：2026-11-30 有用户抱怨「登录了还是无头浏览器、屏幕上什么都没有」，
+ * 追下去发现 help 里写的是「窗口移到屏幕外」——而 `offScreen` 全仓没有任何命令真正传过，
+ * `--headed` 实际是普通窗口。**文档骗了模型，模型骗了用户。**
+ * 这条测的不是"代码现在对"，而是"以后别被人改回屏幕外"。
+ */
+test('**--headed 就是正常窗口**：不带 --headless，也不带 --window-position（窗口在屏幕上）', () => {
+  const a = buildBrowserArgs({ ...base, headless: false });
+  assert.equal(a.includes('--headless=new'), false, '--headed 绝不能带 headless');
+  assert.equal(
+    a.some((x) => x.startsWith('--window-position')),
+    false,
+    '--headed 且没传 offScreen 时不能有 window-position（有就说明窗口被挪走了）',
+  );
+  assert.ok(a.includes('--window-size=960,700'), '要有窗口尺寸，否则用户看不到内容全貌');
+});
+
+/** 负控：反向必须带 headless —— 证明上一条不是"永远为真" */
+test('**负控**：默认（不加 --headed）必须带 --headless=new', () => {
+  const a = buildBrowserArgs({ ...base, headless: true });
+  assert.ok(a.includes('--headless=new'));
+});
+
 test('**负控**：foreground 与 offScreen 同时传，必须前台优先（不能一边要藏一边要显）', () => {
   const a = buildBrowserArgs({ ...base, headless: false, foreground: true, offScreen: true });
   assert.ok(a.includes('--window-position=0,0'), '前台优先：在屏幕内');

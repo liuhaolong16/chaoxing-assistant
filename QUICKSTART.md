@@ -26,7 +26,7 @@ node src/cli.mjs setup
 
 ```bash
 cxa courses                              # 先拿 cid / clz
-cxa play --cid <id> --clz <id>           # 有头真实浏览器、静默连播
+cxa play --cid <id> --clz <id>           # 默认后台 headless（屏幕看不见）；加 --headed 才显示窗口
 cxa play --cid <id> --clz <id> --rate 2  # 二倍速；跑完会报「被打回几次、纠回几次」
 ```
 

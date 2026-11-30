@@ -41,6 +41,8 @@ export const LIST_QUESTIONS_JS = `JSON.stringify((function(){
     var el = items[i];
     var opts = [];
     var lis = el.querySelectorAll('ul.Zy_ulTop li');
+    // 判断题没有 ul.Zy_ulTop（选项是「对 / 错」两个 li），退回该题下所有 li。
+    if (!lis.length) lis = el.querySelectorAll('li');
     for (var j = 0; j < lis.length; j++) {
       var li = lis[j];
       var numEl = li.querySelector('.num_option');
@@ -57,16 +59,26 @@ export const LIST_QUESTIONS_JS = `JSON.stringify((function(){
         var m = aria.match(/^\\s*([A-Za-z])/);
         if (m) letter = m[1].toUpperCase();
       }
+      // 判断题：<input value="true"> / <input value="false">，显示成「对 / 错」。
+      // 提交时要的是 true/false，所以 raw 单独留一份，别在归一化时丢掉。
+      var raw = '';
+      var inp2 = li.querySelector('input[type=radio], input[type=checkbox]');
+      if (inp2) raw = String(inp2.value || '');
+      if (raw === 'true' || raw === 'false') letter = raw === 'true' ? '对' : '错';
       // 有些题的选项会重复出现同一个字母（例如一个空 li + 一个图片 li），
       // 所以保留 index，点击时按 index 而不是按字母找。
       opts.push({
         letter: letter,
+        value: raw,
         index: j,
         qid: li.getAttribute('qid') || '',
         qtype: li.getAttribute('qtype') || '',
         visible: li.offsetParent !== null
       });
     }
+    // 判断题：题目级有 <input type=hidden name=answertypeXXXX value=3>
+    var at = el.querySelector('input[name^="answertype"]');
+    var judge = !!(at && String(at.value) === '3');
     // 页面坐标（不是视口坐标）：Page.captureScreenshot 的 clip 用的是页面坐标
     var r = el.getBoundingClientRect();
     out.push({
@@ -86,7 +98,8 @@ export const LIST_QUESTIONS_JS = `JSON.stringify((function(){
       },
       scroll: { x: Math.round(sx), y: Math.round(sy) },
       qid: opts.length ? opts[0].qid : '',
-      qtype: opts.length ? opts[0].qtype : ''
+      qtype: opts.length ? opts[0].qtype : '',
+      judge: judge
     });
   }
   return out;
@@ -135,49 +148,122 @@ export function quizClipRect(questions) {
  * @param {number} questionNo 1 基题号
  * @param {string[]} letters 例如 ['A'] 或 ['A','C']
  */
+/**
+ * 把用户/AI 给的答案归一成页面上的「选项标识」。
+ *
+ * 题型不同标识不同（2026-11-30 实测 doHomeWorkNew）：
+ *   选择题：input value = "A"/"B"/"C"/"D"
+ *   判断题：input value = "true"/"false"，页面上显示「对 / 错」
+ * 所以「对/true/正确/T」都归一成 `对`，「错/false/错误/F」归一成 `错`。
+ * 认不出来就原样大写返回——不猜、不静默当成 A。
+ */
+export function canonicalAnswer(token) {
+  const t = String(token == null ? '' : token).trim();
+  const low = t.toLowerCase();
+  if (['对', '正确', 'true', 't', '√', 'yes', 'y'].includes(low) || t === '对' || t === '正确' || t === '√') return '对';
+  if (['错', '错误', 'false', 'f', '×', 'no', 'n'].includes(low) || t === '错' || t === '错误' || t === '×') return '错';
+  return t.toUpperCase();
+}
+
 export function buildChooseJs(questionNo, letters) {
-  const wanted = letters.map((l) => String(l).toUpperCase());
+  const wanted = letters.map((l) => canonicalAnswer(l));
   return `JSON.stringify((function(){
     var wanted = ${JSON.stringify(wanted)};
+    function canon(v){
+      v = String(v == null ? '' : v).trim();
+      var low = v.toLowerCase();
+      if (low === 'true') return '对';
+      if (low === 'false') return '错';
+      if (v === '对' || v === '正确') return '对';
+      if (v === '错' || v === '错误') return '错';
+      return v.toUpperCase();
+    }
     var items = document.querySelectorAll('.TiMu');
     var el = items[${questionNo - 1}];
     if (!el) return { ok: false, reason: '第 ${questionNo} 题不存在' };
     var lis = el.querySelectorAll('ul.Zy_ulTop li');
+    if (!lis.length) lis = el.querySelectorAll('li');
     var clicked = [];
     for (var j = 0; j < lis.length; j++) {
       var li = lis[j];
       var numEl = li.querySelector('.num_option');
-      var letter = numEl ? (numEl.innerText || '').trim().toUpperCase() : '';
-      if (wanted.indexOf(letter) >= 0) {
+      var inp = li.querySelector('input[type=radio], input[type=checkbox]');
+      var letter = numEl ? (numEl.innerText || '').trim() : (inp ? inp.value : '');
+      var key = canon(letter);
+      if (wanted.indexOf(key) >= 0) {
         try { li.click(); } catch (e) {}
-        clicked.push(letter);
+        if (inp) { try { inp.click(); } catch (e) {} }
+        clicked.push(key);
       }
     }
-    // 读出 hidden 里的答案，验证点击是否生效
-    var qid = lis.length ? (lis[0].getAttribute('qid') || '') : '';
-    var hidden = qid ? document.querySelector('input[name="answer' + qid + '"]') : null;
+    // 两种页面结构都要认：
+    //   夹具/老页面：题外有 <input type=hidden name="answer<qid>"> 存答案
+    //   真实 doHomeWorkNew：答案就是被选中的 radio 本身
+    var qidAttr = lis.length ? (lis[0].getAttribute('qid') || '') : '';
+    var checked = el.querySelector('input[name^="answer"]:not([name^="answertype"]):checked');
+    var hidden = qidAttr
+      ? document.querySelector('input[name="answer' + qidAttr + '"]')
+      : el.querySelector('input[name^="answer"]:not([name^="answertype"])');
+    var stored = checked ? checked.value : hidden ? hidden.value : null;
+    var qidOut = qidAttr || (hidden ? String(hidden.name).replace('answer', '') : '');
     return {
       ok: clicked.length > 0,
       clicked: clicked,
       missing: wanted.filter(function(l){ return clicked.indexOf(l) < 0; }),
-      stored: hidden ? hidden.value : null,
-      qid: qid
+      stored: stored,
+      qid: qidOut
     };
   })())`;
 }
 
 /** 读取当前所有题的已填答案（用于提交前核对） */
 export const READ_ANSWERS_JS = `JSON.stringify((function(){
+  // 只读「已选中」的选项。2026-11-30 实测：doHomeWorkNew 每题有 2–4 个固定
+  // radio（各带自己的 value），把每个 input 的 value 都列出来会把「A/B/C/D 全选」
+  // 当成已选答案 —— 提交前核对会读出全选，属于假绿。所以必须看 checked。
   var out = [];
   var inputs = document.querySelectorAll('input[name^="answer"]:not([name^="answertype"])');
   for (var i = 0; i < inputs.length; i++) {
-    var name = inputs[i].getAttribute('name') || '';
+    var el = inputs[i];
+    if (el.type === 'radio' || el.type === 'checkbox') {
+      if (!el.checked) continue;
+    }
+    var name = el.getAttribute('name') || '';
     var qid = name.replace('answer', '');
     if (!/^\\d+$/.test(qid)) continue;
-    out.push({ qid: qid, value: inputs[i].value || '' });
+    // 值为空的 checked 不算「已答」——页面上有默认勾选但无值的占位项，
+    // 把它们算进去会让「答满」判据假绿。
+    if (!el.value) continue;
+    out.push({ qid: qid, value: el.value || '' });
   }
   return out;
 })())`;
+
+/**
+ * 交卷前的最后一道门（纯函数，可单测）。
+ *
+ * 来历：同类项目栽过「假提交」——题目没读到、答案没落库，照样点了提交，
+ * 学生看到「已提交」但任务点没变。这里的规则只有一条：
+ * **没答满，不交卷**（宁可停在门外，也不交半份）。
+ */
+export function submitPrecheck({ totalQuestions, answeredCount, wantedCount }) {
+  if (!Number.isFinite(totalQuestions) || totalQuestions <= 0) {
+    return { ok: false, reason: '读不到题目数量（totalQuestions=' + totalQuestions + '），不提交' };
+  }
+  if (!Number.isFinite(answeredCount) || answeredCount <= 0) {
+    return { ok: false, reason: '页面上没有任何已选答案，不提交' };
+  }
+  if (answeredCount < totalQuestions) {
+    return {
+      ok: false,
+      reason: `页面上只落了 ${answeredCount}/${totalQuestions} 题的答案，不交半份（先补齐再提交）`,
+    };
+  }
+  if (Number.isFinite(wantedCount) && wantedCount > 0 && answeredCount < wantedCount) {
+    return { ok: false, reason: `要交 ${wantedCount} 题，页面只落了 ${answeredCount} 题` };
+  }
+  return { ok: true };
+}
 
 /**
  * 「暂时保存」。

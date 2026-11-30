@@ -79,8 +79,9 @@ cxa quiz --url "<上面那条 URL>" --dump                    # 取题截图
 3. **选项字母不在 `.num_option`，在 `input[value]`。**
    `doHomeWorkNew` 的选项是 `<input name="answer<qid>" type="radio" value="A">`；只认 `.num_option` 会得到「6 题、可答 0 题、letters 全空」——截图能出、却永远提交不了。`src/api/quiz.mjs` 的 `LIST_QUESTIONS_JS` 已补三级回退：`.num_option` → `input[value]` → `aria-label` 首字母。
 
-4. **判断题（对/错）没有字母。**
-   实测 6 题里 2 题是判断题，`letters: []`、`answerable:false`。当前提交协议只支持字母，判断题**还不能自动提交**——这是已知缺口，不是解析失败。
+4. **判断题（对/错）不是字母，是 true/false。**
+   6 题里 2 题是判断题：`<input value="true">` / `<input value="false">`，判断题没有 `ul.Zy_ulTop`。
+   现在会归一成「对/错」显示、提交时也认 `对/错/true/false`；早期版本这两题标 `answerable:false`。
 
 ## 四、当前能力边界（诚实版）
 
@@ -90,11 +91,28 @@ cxa quiz --url "<上面那条 URL>" --dump                    # 取题截图
 | 解出签名入口 | ✅ | `--resolve` 打印 `/api/work?...&ktoken=...` |
 | 打开作业页并取题 | ✅ | `--url <resolved> --dump` → 6 张 PNG 落 `D:\DeepSeek\_cxstudy\quiz-shots\55675485\` |
 | 单选题字母 | ✅ | letters=[A,B,C,D]，answerable=true |
-| 判断题提交 | ❌ 未做 | 需要按 `answertype` 走「对/错」分支，不能套字母协议 |
-| `--kid` 一键全流程 | ⚠️ 半自动 | 失败会解出入口并打印，需再跑一条 `--url` |
+| **判断题** | ✅ 取题与点选 | 2026-11-30：options=`对/错`，点「对」→ `stored=true`（真浏览器实测） |
+| `--kid` 一键全流程 | ✅ | `quiz --kid <kid> --dump` 自动解入口并切到 `--url` 模式，一条命令出 6 题 |
+| 交卷 | ⚠️ 未真提交 | 有「不交半份」门（实测拦住 3/6），真提交需要真实答案，交卷不可逆 |
+
+## 5.1 判断题与「不交半份」
+
+判断题在平台上不是 A/B，而是：
+
+```html
+<li aria-label="对选择"><input type="radio" name="answer405971742" value="true">
+<li aria-label="错选择"><input type="radio" name="answer971742" value="false">
+<input type="hidden" name="answertype405971742" value="3">   <!-- 3 = 判断题 -->
+```
+
+所以：
+- 取题时把 `true/false` 归一成 `对/错` 显示，同时保留 `value` 原始值；
+- 提交时 `{"5":"对"}`、`{"5":"true"}` 都能点中（`canonicalAnswer` 归一）；
+- 交卷前用 `READ_ANSWERS_JS` 只读 `:checked`（早期版本把每个 radio 的静态 value 都列出来，
+  会得出「全选」的假绿），再比 `answeredCount < totalQuestions` 就**立刻停**，不点保存、不提交。
 
 ## 五、下一步（按收益排序）
 
-1. **判断题分支**：读 `input[name^="answertype"]` 或题面「对/错」选项，提交时写 `true/false`。
-2. **`--kid` 内联打通**：解出入口后直接复用 `--url` 的取题/提交代码，省掉中间一步人工粘 URL。
-3. **批量**：`cxa jobs --kind workid` 拿到全部 workId 后逐个走 1–2，形成「章节测验一次过完」。
+1. **批量**：`cxa jobs --kind workid` 拿到全部 9 个 workId 后逐个 `--kid --dump` → 答题 → `--submit`，形成「章节测验一次过完」。
+2. **真实作答闭环**：目前只验证到「点选 + 落答案 + 不交半份」，**没有真提交过**（不可逆，需要真实答案）。
+3. **作业（work）**：`--url` 已可用于 notices 里带入口的作业，但「跨课批量取作业清单」还没做。

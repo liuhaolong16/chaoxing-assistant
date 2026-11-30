@@ -50,6 +50,7 @@ import {
   buildChooseJsWork,
   WORK_READ_ANSWERS_JS,
   buildWorkButtonJs,
+  submitPrecheck,
 } from './api/quiz.mjs';
 import { locateWorkFrame, quizByKid, quizByKidSubmit, resolveWorkEntry } from './api/quiz-flow.mjs';
 import { recordPlayEvidence } from './evidence/play.mjs';
@@ -3044,17 +3045,22 @@ async function cmdQuiz() {
       const r = await quizByKid({ courseId, classId, personId, kid: kidNum, session });
       if (!r.ok) {
         log('✗ ' + r.reason);
-        // 失败时不要只报「找不到」——把 workid 的签名入口解出来，让人/AI 能继续。
+        // 失败时不要只报「找不到」——把 workid 的签名入口解出来，直接切到 --url 模式继续。
         const entry = await resolveWorkEntry({ courseId, classId, personId, kid: kidNum, session });
         if (entry.ok) {
           log('');
-          log('已解到签名入口（cards 页 work iframe 内层 /api/work）：');
+          log('已解到签名入口（cards 页 work iframe 内层 /api/work），自动切到该入口继续：');
           log(entry.url);
           log('');
-          log(`用这条继续取题：cxa quiz --url "${entry.url}" --dump`);
-        } else {
-          log('（也没解到签名入口：' + entry.reason + '）');
+          // 重新进本命令的 --url 分支：去掉 --kid/--resolve，补上 --url。
+          const ki = argv.indexOf('--kid');
+          if (ki >= 0) argv.splice(ki, 2);
+          const ri = argv.indexOf('--resolve');
+          if (ri >= 0) argv.splice(ri, 1);
+          argv.push('--url', entry.url);
+          return cmdQuiz();
         }
+        log('（也没解到签名入口：' + entry.reason + '）');
         return 1;
       }
       // ---- --md：输出带 ![]() 的 markdown，让能读图的宿主一次看到全部题面 ----
@@ -3265,6 +3271,32 @@ async function cmdQuiz() {
     if (bad > 0) {
       log('有题点选失败，已停止，不进入提交步骤（避免交半份）。');
       return 1;
+    }
+
+    // 交卷前最后一道门（2026-11-30 加）：没答满不交半份。
+    // 同类项目栽过「假提交」：点了提交、界面说已交，其实答案没落库。
+    {
+      let qsNow = [];
+      let ansNow = [];
+      try {
+        qsNow = JSON.parse(await session.evaluate(LIST_QUESTIONS_JS)) || [];
+      } catch {}
+      try {
+        ansNow = JSON.parse(await session.evaluate(READ_ANSWERS_JS)) || [];
+      } catch {}
+      const answeredCount = new Set(ansNow.map((a) => a.qid)).size;
+      const pre = submitPrecheck({
+        totalQuestions: qsNow.length,
+        answeredCount,
+        wantedCount: entries.length,
+      });
+      if (!pre.ok) {
+        log('');
+        log('✗ ' + pre.reason);
+        log('已停在这里，**没有点保存、也没有提交**。');
+        return 1;
+      }
+      log(`交卷前核对：${answeredCount}/${qsNow.length} 题已落答案 ✓`);
     }
 
     // 保存 → 提交 → 确认

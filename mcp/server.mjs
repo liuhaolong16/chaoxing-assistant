@@ -24,6 +24,7 @@ import { fetchSchedule, expandOccurrences, toICS, formatWeek } from '../src/api/
 import { fetchNoticesPage, fetchAllNotices, pickWorkItems } from '../src/api/notices.mjs';
 import { quizByKid, quizByKidSubmit } from '../src/api/quiz-flow.mjs';
 import { ChromeSession } from '../src/browser/cdp.mjs';
+import { scanExtensionStatus, defaultRoots } from '../src/browser/extstatus.mjs';
 import { playKnowledge, inspectKnowledge } from '../src/browser/player.mjs';
 import { fetchCourseStats } from '../src/api/stats.mjs';
 import { fetchSignin } from '../src/api/signin.mjs';
@@ -63,6 +64,40 @@ const tools = {
         cookieCount: Object.keys(cookies).length,
         status: res.status,
         hint: res.authenticated ? '会话可用' : '会话失效，请运行 cxstudy auth login',
+      };
+    },
+  },
+
+  cx_ext: {
+    description:
+      '查浏览器扩展到底装没装、装在哪台机器的哪个 profile、路径还在不在。' +
+      '直接读 Chrome/Edge profile 的 Preferences 与 Secure Preferences，不弹 chrome://extensions。' +
+      '用户问「扩展装好了吗」「为什么没反应」时先跑它：verdict=ready 才说明扩展真在生效。',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        browser: { type: 'string', description: '只看某个浏览器：chrome / edge（默认两个都看）' },
+      },
+      additionalProperties: false,
+    },
+    async run(args) {
+      const want = String(args.browser || '').toLowerCase();
+      let roots = defaultRoots();
+      if (want) roots = roots.filter((r) => r.browser.toLowerCase().includes(want));
+      const r = scanExtensionStatus({ roots });
+      return {
+        verdict: r.summary.verdict,
+        ok: r.summary.ok,
+        found: r.found.map((f) => ({
+          browser: f.browser,
+          profile: f.profile,
+          name: f.name,
+          version: f.version,
+          path: f.extPath,
+          enabled: f.enabled,
+          why: f.why,
+        })),
+        hint: r.summary.verdict === 'ready' ? '扩展已装好' : '没装或装坏了，见 docs/EXTENSION.md',
       };
     },
   },

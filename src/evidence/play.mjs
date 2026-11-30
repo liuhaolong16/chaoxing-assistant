@@ -40,7 +40,27 @@
  * - **写失败不影响播放**（证据是附加物，不能因为它坏了就中断刷课）
  */
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
+
+/**
+ * 当前机器的指纹。
+ *
+ * `sandboxType` 来自宿主的 `DOUBAO_SANDBOX_TYPE`：`Local` 是用户自己的电脑，
+ * 其他值（或 Linux 无显示、容器标记）都算云。
+ */
+export function machineInfo(env = process.env) {
+  const sandboxType = env.DOUBAO_SANDBOX_TYPE || null;
+  const cloud =
+    (sandboxType && sandboxType !== 'Local') ||
+    (process.platform !== 'win32' && !env.DISPLAY && !env.WAYLAND_DISPLAY);
+  return {
+    host: os.hostname(),
+    platform: process.platform,
+    sandboxType,
+    cloud: Boolean(cloud),
+  };
+}
 
 export const EVIDENCE_DIR = '.cxstudy-evidence';
 
@@ -70,6 +90,7 @@ export function recordPlayEvidence({ jobid, knowledgeId, evidence, dir }) {
     const out = evidencePath(jobid, dir);
     fs.mkdirSync(path.dirname(out), { recursive: true });
 
+    const m = machineInfo();
     const doc = {
       jobid: String(jobid),
       knowledgeId: String(knowledgeId ?? ''),
@@ -80,6 +101,9 @@ export function recordPlayEvidence({ jobid, knowledgeId, evidence, dir }) {
       sampleCount: evidence.samples.length,
       playedSec: evidence.playedSec ?? null,
       durationSec: evidence.durationSec ?? null,
+      // 机器指纹：这段是在哪台机器上播的。「沙箱里播完了」和「你电脑上播完了」
+      // 在平台计数里长得一模一样，靠这一行才分得开。
+      machine: m,
       samples: evidence.samples.map((s) => ({
         t: s.t,
         currentTime: s.currentTime,

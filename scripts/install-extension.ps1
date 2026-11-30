@@ -59,6 +59,19 @@ try {
     exit 1
 }
 
+# ---------- 1.5 固化到固定目录（仓库挪位置也不失效） ----------
+# 从仓库目录加载的扩展，仓库一改名/挪盘，Chrome 就报「找不到文件夹」。所以复制一份到
+# %LOCALAPPDATA%\cxstudy\extension，以后固定从那里加载。
+$pinDir = Join-Path $env:LOCALAPPDATA 'cxstudy\extension'
+try {
+    New-Item -ItemType Directory -Force -Path $pinDir | Out-Null
+    Copy-Item -Path (Join-Path $extDir '*') -Destination $pinDir -Recurse -Force
+    $extDir = $pinDir
+    Write-Ok "Pinned to fixed path: $pinDir"
+} catch {
+    Write-Warn2 "Could not pin to $pinDir ($_). Will use the repo path instead."
+}
+
 # ---------- 2. 定位 Chrome ----------
 $candidates = @(
     "$env:ProgramFiles\Google\Chrome\Application\chrome.exe",

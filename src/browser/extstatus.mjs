@@ -1,0 +1,224 @@
+/**
+ * 扩展安装状态探测：不去点 `chrome://extensions`，直接读浏览器 profile 的 Preferences。
+ *
+ * ## 为什么需要
+ *
+ * 「扩展装没装」以前只能靠人眼看管理页、或者让 AI 截一张图。截图分辨不了两件事：
+ *   - 装进了**哪台机器**的浏览器（沙箱窗口里装的，回收就没了）
+ *   - 装进了这台机器的**哪个 profile**（登录学习通的往往是 Profile 1，不是 Default）
+ *
+ * Chrome/Edge 会把未打包扩展（location = 4）记在 profile 的 `Preferences`：
+ * `extensions.settings.<id>.{path,state,manifest.name}`。读它就能给出可核验的结论。
+ *
+ * ## 边界
+ *
+ * - **只读**：不写任何浏览器文件，不改开关，不碰注册表
+ * - 读不到就报「读不到」，不猜「应该装了吧」
+ * - 路径失效（扩展目录被删/仓库挪走）单独标出来，这是最常见的「装了等于没装」
+ */
+import fs from 'node:fs';
+import path from 'node:path';
+
+/** Chrome 系里「未打包扩展」的 location 值 */
+export const LOCATION_UNPACKED = 4;
+
+/** 我们自己的扩展名特征（覆盖中英文两种写法） */
+export const OWN_NAME_HINTS = ['超星', '自动连播', 'cxstudy', 'chaoxing'];
+
+/**
+ * 从一段 `Preferences` JSON 里抽出扩展条目。
+ *
+ * @param {string|object} prefs 文本或已解析对象
+ * @returns {Array<{id, name, version, extPath, state, enabled, unpacked}>}
+ */
+export function parseProfileExtensions(prefs) {
+  let obj = prefs;
+  if (typeof obj === 'string') {
+    try {
+      obj = JSON.parse(obj);
+    } catch {
+      return [];
+    }
+  }
+  const settings = obj?.extensions?.settings;
+  if (!settings || typeof settings !== 'object') return [];
+
+  const rows = [];
+  for (const [id, v] of Object.entries(settings)) {
+    if (!v || typeof v !== 'object') continue;
+    const location = Number(v.location);
+    const state = v.state === undefined || v.state === null ? null : Number(v.state);
+    rows.push({
+      id,
+      name: String(v.manifest?.name || v.name || ''),
+      version: String(v.manifest?.version || ''),
+      extPath: typeof v.path === 'string' ? v.path : '',
+      state,
+      // Chrome 的 Secure Preferences 里 state 常常不写（缺省就是启用），只有显式 0 才算被禁用
+      enabled: state !== 0,
+      unpacked: location === LOCATION_UNPACKED,
+    });
+  }
+  return rows;
+}
+
+export function isOwnExtension(row, hints = OWN_NAME_HINTS) {
+  const hay = `${row.name} ${row.extPath}`.toLowerCase();
+  return hints.some((h) => hay.includes(String(h).toLowerCase()));
+}
+
+/**
+ * 判断一条记录是不是「装了但用不了」。
+ *
+ * 三种常见坏法：
+ *   - 目录不见了（仓库挪位置 / 从沙箱里装的，沙箱已回收）
+ *   - 被禁用（state 不是 1）
+ *   - 记录是已打包安装的（location 不是 4），那多半是从商店装的别的扩展
+ */
+export function judgeRow(row, exists) {
+  if (!row.unpacked) return { ok: false, why: 'not-unpacked' };
+  if (!row.extPath) return { ok: false, why: 'no-path' };
+  if (exists === false) return { ok: false, why: 'path-missing' };
+  if (!row.enabled) return { ok: false, why: 'disabled' };
+  return { ok: true, why: 'ok' };
+}
+
+/** 默认会扫的浏览器根目录（Windows 为主，别的平台给空表） */
+export function defaultRoots(env = process.env) {
+  const local = env.LOCALAPPDATA || '';
+  if (process.platform !== 'win32' || !local) return [];
+  return [
+    { browser: 'Chrome', dir: path.join(local, 'Google', 'Chrome', 'User Data') },
+    { browser: 'Edge', dir: path.join(local, 'Microsoft', 'Edge', 'User Data') },
+  ];
+}
+
+/** 列出某个 user-data 目录下的所有 profile（含 Default / Profile N） */
+export function listProfiles(userDataDir) {
+  let names = [];
+  try {
+    names = fs.readdirSync(userDataDir, { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name);
+  } catch {
+    return [];
+  }
+  const out = [];
+  for (const name of names) {
+    const prefFile = path.join(userDataDir, name, 'Preferences');
+    if (!fs.existsSync(prefFile)) continue;
+    // 2026-11-30 实测：Windows 上真实装了扩展的条目记在 `Secure Preferences`，
+    // 普通 `Preferences` 里 extensions.settings 常常是空的。两个都要读，缺一个就会误报"没装"。
+    const files = [prefFile];
+    const secureFile = path.join(userDataDir, name, 'Secure Preferences');
+    if (fs.existsSync(secureFile)) files.push(secureFile);
+    out.push({ profile: name, prefFile, files });
+  }
+  return out;
+}
+
+/**
+ * 扫一遍所有浏览器 profile。
+ *
+ * @param {object} opts
+ * @param {Array<{browser:string,dir:string}>} [opts.roots] 默认取 defaultRoots()
+ * @param {(p:string)=>boolean} [opts.exists] 存在性判定（测试注入）
+ * @returns {{profiles:Array, found:Array, summary:object}}
+ */
+export function scanExtensionStatus(opts = {}) {
+  const roots = opts.roots ?? defaultRoots();
+  const exists = opts.exists ?? ((p) => {
+    try {
+      return fs.existsSync(p);
+    } catch {
+      return false;
+    }
+  });
+  const readFile = opts.readFile ?? ((p) => fs.readFileSync(p, 'utf8'));
+
+  const profiles = [];
+  const found = [];
+
+  for (const root of roots) {
+    for (const p of listProfiles(root.dir)) {
+      let rows = [];
+      for (const f of p.files ?? [p.prefFile]) {
+        try {
+          const part = parseProfileExtensions(readFile(f));
+          // 同名 id 以后读的为准（Secure Preferences 更权威）
+          for (const r of part) {
+            const at = rows.findIndex((x) => x.id === r.id);
+            if (at >= 0) rows[at] = r;
+            else rows.push(r);
+          }
+        } catch {
+          /* 单个文件坏掉不影响另一个 */
+        }
+      }
+      // Secure Preferences 里 manifest 常常只剩部分字段（name 为空），从扩展目录的 manifest.json 补
+      for (const r of rows) {
+        if (r.unpacked && !r.name && r.extPath) {
+          try {
+            const mf = JSON.parse(readFile(path.join(r.extPath, 'manifest.json')));
+            r.name = String(mf.name || '');
+            r.version = r.version || String(mf.version || '');
+          } catch {
+            /* 目录已经不在了，名字留空，后面 judgeRow 会报 path-missing */
+          }
+        }
+      }
+      const own = rows.filter((r) => isOwnExtension(r));
+      const listed = own.map((r) => {
+        const verdict = judgeRow(r, exists(r.extPath));
+        return { ...r, ok: verdict.ok, why: verdict.why };
+      });
+      profiles.push({
+        browser: root.browser,
+        profile: p.profile,
+        dir: path.dirname(p.prefFile),
+        total: rows.length,
+        own: listed,
+      });
+      for (const r of listed) found.push({ browser: root.browser, profile: p.profile, ...r });
+    }
+  }
+
+  const okCount = found.filter((f) => f.ok).length;
+  return {
+    profiles,
+    found,
+    summary: {
+      browsers: roots.length,
+      profiles: profiles.length,
+      installed: found.length,
+      usable: okCount,
+      ok: okCount > 0,
+      // 一条都没有 → 没装；有但都不能用 → 装了等于没装
+      verdict: okCount > 0 ? 'ready' : found.length > 0 ? 'broken' : 'absent',
+    },
+  };
+}
+
+export function formatStatus(result) {
+  const lines = [];
+  const s = result.summary;
+  if (s.verdict === 'ready') lines.push(`✓ 扩展已装好：${s.usable} 个 profile 可用`);
+  else if (s.verdict === 'broken') lines.push('✗ 找到扩展记录，但都用不了（路径失效或被禁用）');
+  else lines.push('✗ 没装：所有 profile 里都没有这个扩展');
+
+  for (const p of result.profiles) {
+    const tag = p.own.some((r) => r.ok) ? '✓' : p.own.length ? '✗' : '·';
+    lines.push(`  ${tag} ${p.browser} / ${p.profile}：${p.total} 个扩展${p.own.length ? `，其中本工具 ${p.own.length} 个` : ''}`);
+    for (const r of p.own) {
+      const why = r.ok
+        ? `启用中，v${r.version || '?'}`
+        : r.why === 'path-missing'
+          ? `目录已不存在（${r.extPath}）→ 重新加载这个路径，或换到固定目录`
+          : r.why === 'disabled'
+            ? '被禁用 → 在管理页把开关打开'
+            : r.why === 'not-unpacked'
+              ? '不是未打包扩展，忽略'
+              : '记录缺路径';
+      lines.push(`      - ${r.name}  ${why}`);
+    }
+  }
+  return lines.join('\n');
+}

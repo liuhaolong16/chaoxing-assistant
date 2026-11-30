@@ -60,6 +60,7 @@ import { aggregateVideoMinutes } from './study/exam-focus.mjs';
 import { ChromeSession } from './browser/cdp.mjs';
 import { playKnowledge, inspectKnowledge } from './browser/player.mjs';
 import { playWithRecovery } from './browser/recover.mjs';
+import { scanExtensionStatus, formatStatus as formatExtStatus } from './browser/extstatus.mjs';
 import { kickReasonText } from './browser/kick.mjs';
 // 账号密码是可选路线：存不存由用户决定，存了也只在本机本用户能解（DPAPI）
 import {
@@ -181,6 +182,9 @@ const USAGE = `
       --from <kid>                        从该知识点开始（长课程接力，不必每次从第一章）
       --max-reentry <n>                   被踢/被切断后最多重入几次（默认 3，0 = 关掉抗踢）
       --no-relogin                        被赶到登录页时**不**用本地账号密码自动重登（默认会试）
+      --no-yield                          被踢后不先让路，立刻重入（默认会让路 45s 起、涨到 10 分钟）
+      --yield-min <分钟>                  改第一次让路的等待（默认 0.75 分钟）
+  cxa ext status [--json]                 扩展装没装：读 Chrome/Edge 各 profile 记录（只读）
       --rate <x>                          倍率（默认 1.0；平台可能记录倍率）
       --refresh                           重建扫描缓存
   cxa jobs --cid <id> --clz <id> [--json]  任务点全景（只读）：每个任务点的类型/名称/workId + 能不能自动过
@@ -2401,7 +2405,15 @@ async function cmdPlay() {
             testSeconds: num('test-seconds', 0),
             // 抗踢：被打断最多重入几次（0 = 关掉，退化成旧行为）
             maxReentry: num('max-reentry', 3),
+            // 让路：被踢后先退让再回来（默认 45s，之后按 2 的幂涨到 10 分钟）。
+            // --no-yield 关掉；--yield-min N 改第一次等待的分钟数；测试模式（--test-seconds）不启用。
+            yieldMs: has('no-yield') || num('test-seconds', 0) > 0 ? 0 : Math.max(0, num('yield-min', 0.75)) * 60000,
+            yieldMaxMs: 600000,
             onKick: async (k) => {
+              if (k.phase === 'yield') {
+                log(`  · ⏸ 让路 ${Math.round((k.waitedMs || 0) / 1000)}s 再回来（你在别处用学习通时，重登重播等于抢你的线）`);
+                return;
+              }
               log(`  · ⚠ 中断：${kickReasonText(k.reason)}（已播 ${Math.round(k.playedSec)}s${k.missing ? `，缺 ${k.missing}s` : ''}）→ 回到断点续播`);
               // 重入前把 cookie **重新读一遍**：如果你在中断期间已经 `cxa auth login` 过，
               // 新 cookie 会当场补进这个浏览器会话，不必等本轮结束再重跑。
@@ -3090,6 +3102,31 @@ async function cmdFeedback() {
  *
  * 它**不改平台任何状态**，只读 cards 接口；缓存与 play 共用（同一份 .cxstudy-scan）。
  */
+async function cmdExt() {
+  const sub = (argv[1] || 'status').toLowerCase();
+  if (sub !== 'status') {
+    log('用法：cxa ext status [--json]');
+    log('  读 Chrome/Edge 各 profile 的扩展记录，判断本工具扩展装没装、装在哪、路径还在不在。只读，不改浏览器。');
+    return 2;
+  }
+  const r = scanExtensionStatus();
+  if (has('json')) {
+    log(JSON.stringify(r, null, 2));
+    return r.summary.ok ? 0 : 1;
+  }
+  log(formatExtStatus(r));
+  if (r.summary.verdict === 'absent') {
+    log('');
+    log('  装法：在你的 Chrome/Edge 里打开 chrome://extensions → 开发者模式 → 加载已解压的扩展程序');
+    log('        选 extension 目录（包根或仓库里的那层，含 manifest.json）。装完再跑一次这条命令确认。');
+  } else if (r.summary.verdict === 'broken') {
+    log('');
+    log('  处理：路径失效最常见——把扩展目录换到固定位置（%LOCALAPPDATA%\\cxstudy\\extension）后重新加载；');
+    log('        被禁用就是管理页里把开关打开。');
+  }
+  return r.summary.ok ? 0 : 1;
+}
+
 async function cmdJobs() {
   const courseId = num('cid');
   const classId = num('clz');
@@ -4414,6 +4451,8 @@ async function main() {
       const { runSetupWizard } = await import('./setup/run.mjs');
       return runSetupWizard(argv.slice(1));
     }
+    case 'ext':
+      return cmdExt();
     case 'audit':
       return cmdAudit();
     case 'heal':

@@ -905,6 +905,28 @@
         "fail": "退出码 1，并在 stdout 写清卡在哪一步、下一步该干什么",
         "json": "{steps[{id,title,status,evidence?}],next,nextTitle,nextCommand,counts,done,requiresConsent,dryRun}"
       }
+    },
+    {
+      "id": "ext",
+      "cli": "cxa ext status",
+      "mcp": "cx_ext",
+      "kind": "setup",
+      "since": "0.15.0",
+      "stability": "beta",
+      "summary": "**扩展装没装，直接查事实，不靠人眼看截图**：读 Chrome / Edge 每个 profile 的 `Preferences` 与 `Secure Preferences`（实测扩展条目常只写在后者），找 `location=4`（加载已解压）里属于本工具的那一条，再核对它的 `path` 目录还在不在。报三种结论：`ready`（装了且目录在）/ `broken`（装了但目录没了或被禁用）/ `absent`（所有 profile 都没装）。",
+      "inputs": {
+        "required": [],
+        "optional": [
+          "status",
+          "status --json"
+        ],
+        "onMissing": "无子命令时打印用法"
+      },
+      "returns": {
+        "ok": "stdout 三行：结论文案 + 每个 profile 的命中数 + 装法提示",
+        "json": "{profiles[{browser,profile,dir,total,own[]}],found[{browser,profile,id,name,version,extPath,enabled,ok,why}],summary{browsers,profiles,installed,usable,ok,verdict}}",
+        "fail": "verdict 不是 ready 时退出码 1（absent / broken）"
+      }
     }
   ],
   "kindMeaning": {

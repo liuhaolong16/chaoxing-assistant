@@ -102,10 +102,11 @@ cxa courses               # 拿 courseId / clazzId / cpi，后面几乎每个命
 | `cxa audit` | **交付面审计**：文档数字/清单 vs 实现 + Skill 健康。查**仓库自洽性** |
 | `cxa heal` | **自愈**：按配方改自己代码（默认预演；`--apply --yes` 才真改，验证不过自动回滚） |
 | `cxa feedback ok\|bad [理由]` | 标记这次用得对不对。**Skill 健康的唯一半自动数据源** |
-| `cxa info sources` | 列外部源模板 + 「加自己的源」的提示词 |
+| `cxa ext status` | 扩展装没装、装哪个 profile、路径在不在 |
+| `cxa info sources` | 列外部源模板 + 加自己的源提示词 |
 | `cxa --version` | 版本 |
 
-**分工**：`check` 问「现在能不能用」；`audit` 问「我对外说的对不对」；`heal` 是「发现不对后能自动改的改掉」。
+**分工**：`check` 现在能不能用；`audit` 对外说的对不对；`heal` 自动改。
 
 ---
 
@@ -196,7 +197,7 @@ cxa quiz ... --answers .cxstudy-questions/quiz-<kid>/ANSWERS.json --save-only
 **别把「课件份数多」当「这章重要」**：资料区常有 `教案PDF/` `课件PDF/` `课件PDF版/` 三个并列目录，拍平后同一内容算三份，**份数本身是重复计数**。
 
 **2. 播放要记账，四个条件同时成立**：①从 `studentcourse` 章节列表点击进入（带对 `enc`）②`enc` 是客户端 MD5 签名（不是服务端发的）③真实 Chrome profile + cookies ④关掉后台节流。
-`cxa play` 已实现这四条。**少任何一条，视频会播但任务点不变绿**。用户说「播了但没涨」，先查 `cxa check`，别急着说功能坏了。
+`cxa play` 已实现这四条；少一条就会「播了不涨」，先查 `cxa check` 再下结论。
 
 **3. 云盘的 `enc` 不可逆推**：服务端严格校验、绑定参数，43 种 md5 组合全试过都不对。**只能用 CDP 从真实页面现取**（`cxa pan` 约 8 秒）。这不是慢，是唯一可行路径。
 
@@ -235,8 +236,8 @@ cxa quiz ... --answers .cxstudy-questions/quiz-<kid>/ANSWERS.json --save-only
 
 ## 九、给其他 AI 客户端
 
-- **支持 MCP** → `node mcp/server.mjs`，22 个工具：`cx_status` `cx_courses` `cx_chapters` `cx_exams` `cx_notices` `cx_materials` `cx_schedule` `cx_play` `cx_quiz` `cx_library` `cx_gates` `cx_stats` `cx_signin` `cx_doctor` `cx_today` `cx_work` `cx_examlist` `cx_score` `cx_inbox` `cx_pbl` `cx_handout` `cx_install`（装/修：CLI·扩展·技能；需解压包）
-- **有 shell** → `cxa <子命令> --json`（36 个命令，`--json` 出机器可读）
+- **支持 MCP** → `node mcp/server.mjs`，23 个工具：`cx_status` `cx_ext` `cx_courses` `cx_chapters` `cx_exams` `cx_notices` `cx_materials` `cx_schedule` `cx_play` `cx_quiz` `cx_library` `cx_gates` `cx_stats` `cx_signin` `cx_doctor` `cx_today` `cx_work` `cx_examlist` `cx_score` `cx_inbox` `cx_pbl` `cx_handout` `cx_install`（装/修：CLI·扩展·技能；需解压包）
+- **有 shell** → `cxa <子命令> --json`（37 个命令，`--json` 出机器可读）
 - **只能读写文件** → `.captcha-tmp/`、`.cxstudy-questions/` 里的 JSON
 - **只能读文档** → `llms.txt`（一份自包含的完整说明）
 

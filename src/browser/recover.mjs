@@ -33,12 +33,18 @@ export async function playWithRecovery(session, opts = {}) {
     onKick,
     recoverLogin,
     play = playKnowledge,
+    // 让路模式（不传 = 旧行为，单测不受影响）：
+    //   你是同一个账号在别处（比如正在做题）被判多端，这时候立刻重登重播等于跟你抢线，
+    //   所以先退让一段时间再回来。yieldMs = 第一次让路的等待，之后按 2 的幂递增到 yieldMaxMs。
+    yieldMs = 0,
+    yieldMaxMs = 0,
     ...playOpts
   } = opts;
 
   const kicks = [];
   let resumeAt = Math.max(0, Number(resumeFrom) || 0);
   let last = null;
+  let yielded = 0;
 
   for (let attempt = 0; attempt <= maxReentry; attempt += 1) {
     if (attempt > 0) await sleep(reentryDelayMs * attempt); // 递增间隔：别把平台当靶子连打
@@ -47,7 +53,7 @@ export async function playWithRecovery(session, opts = {}) {
     const verdict = classifyOutcome(last);
 
     if (!verdict.interrupted) {
-      return { ...last, kicks, attempts: attempt + 1, resumedFrom: resumeAt };
+      return { ...last, kicks, attempts: attempt + 1, resumedFrom: resumeAt, yielded };
     }
 
     const playedSec = Number(last?.evidence?.playedSec) || 0;
@@ -58,13 +64,31 @@ export async function playWithRecovery(session, opts = {}) {
       playedSec,
       missing: verdict.missing ?? null,
     };
+
+    // 让路：先等一段时间再回来，而不是当场抢线。
+    // 等待时长写进同一条 kick（phase='yield'），不额外再回调一次 —— 上层日志和证据只认一条。
+    if (yieldMs > 0) {
+      const wait = Math.min(yieldMaxMs > 0 ? yieldMaxMs : yieldMs, yieldMs * 2 ** attempt);
+      kick.waitedMs = wait;
+      kick.phase = 'yield';
+    }
+
     kicks.push(kick);
     if (onKick) await onKick(kick, last);
+
+    if (kick.waitedMs) {
+      yielded += 1;
+      await sleep(kick.waitedMs);
+      resumeAt = Math.max(0, playedSec - RESUME_BACKOFF_SEC);
+      // 让过一次之后不走「立刻重登」：重登会把你正在做题的那个会话顶掉
+      continue;
+    }
 
     // 登录态坏了重入也没用，但上层可能给了「重登回调」：
     //   - 有回调且重登成功 → 继续重入（占用一次尝试，冷却由回调自己管）
     //   - 没回调/重登失败   → 立刻交回上层，附上失败原因
     if (verdict.reason === 'login') {
+
       let rec = null;
       if (recoverLogin) {
         try {
@@ -93,9 +117,13 @@ export async function playWithRecovery(session, opts = {}) {
 
   return {
     ...(last || {}),
-    status: 'failed',
-    memo: `重入 ${maxReentry} 次仍未播完（最近一次：${last?.status || '未知'}）`,
+    status: yielded > 0 ? 'yielded' : 'failed',
+    memo:
+      yielded > 0
+        ? `连续被踢 ${kicks.length} 次、让路 ${yielded} 次仍未播完。多半是账号在别处（做题/考试）被判多端——等你停下，或换一段空闲时间再跑。`
+        : `重入 ${maxReentry} 次仍未播完（最近一次：${last?.status || '未知'}）`,
     kicks,
     attempts: maxReentry + 1,
+    yielded,
   };
 }

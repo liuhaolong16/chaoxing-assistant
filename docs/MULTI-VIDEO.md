@@ -77,6 +77,75 @@ t=0/?
 
 **这块功能当前没有接入代码**（那个 `primeVideoFrame` 模块已删掉），只保留本文件记录的配方与排除项。
 
+## 第三次尝试（2026-11-30 15:3x）：隔离探针**成功**，同一逻辑进 CLI 仍失败 —— 两条假设都被排除
+
+### 隔离探针（成功，这是关键对照）
+
+脚本流程：`goto` 卡片页 → 对 DOM 里第 2 个视频 iframe 执行上面的配方 → 读三元组 → 直接调 `startPlayback(session, {rate:2, jobid: 该 iframe 的 jobid})` → 再读三元组。
+
+```
+BEFORE -> [i0 …479 dur=null rs=0 ct=0, i1 …240 dur=null rs=0 ct=0, i2 …616 dur=null rs=0 ct=359]
+prime  -> ok dur=550
+AFTER  -> [i0 null, i1 dur=550 rs=4, i2 null]
+startPlayback -> ok      (window.__cxaVideoJob = …240)
+PLAYING -> [i0 null, i1 dur=550 rs=4 ct=8, i2 null]
+```
+
+**即：选中的就是第 2 个 iframe，它真的在播（currentTime 8）。** 所以
+「`startPlayback` 选错 video」这条**不成立**，「prime 没用」这条也**不成立**。
+
+### 把同一段 prime 放进 `startPlayback` 的注入脚本里（按 jobid 先点亮再选）→ CLI 仍失败
+
+```
+t=0/?
+⚠ 中断：进度长时间不动（已播 0s）→ 回到断点续播   ×4
+✖ 视频 failed：重入 3 次仍未播完
+```
+
+### 顺带排除「jobid 对不上」
+
+`cxa jobs --json` 对 3.1.5 只返回 **2** 个待办 jobid（`…242`、`…616`），
+而 DOM 里有 **3** 个视频 iframe（`…479`、`…242`、`…616`）—— 第一个是已完成的，不在待办里。
+CLI 的第一个待办 `…242` **正是**隔离探针里成功的那个。**所以不是 jobid 映射错。**
+
+### 结论：差异不在「选哪个 video」，而在 CLI 侧的执行环境
+
+剩下最可能的差异，按可疑度排序：
+
+1. **抗踢自愈的重入**：第一次判定 stalled 后重新 `goto`，页面重载 → prime 白做；然后每次重入都重复同一失败，
+   最终 `failed`。隔离探针**没有套这一层**，所以一次就成功。
+2. CLI 里 `playKnowledge` → `inspectKnowledge` → `startPlayback` 之间有额外耗时/交互，页面状态与探针不同。
+
+**下一步（可执行）**：用 `--max-reentry 0` 跑一次 3.1.5。若一次就播起来 → 确认是第 1 条（重入把页面重载掉），
+修法是在重入时**先 prime 再播**，而不是只重放 play。
+
+### 实测结果：`--max-reentry 0` 也失败 —— 第 1 条同样排除
+
+```
+[1/1] 3.1.5
+  t=0/?
+  · ⚠ 中断：进度长时间不动（已播 0s）→ 回到断点续播
+  · 中途被打断 1 次（stalled），已尝试 1 次
+  ✖ 视频 failed：重入 0 次仍未播完
+```
+
+**第一次尝试就 stall，根本没有重入。** 于是「重入冲掉 prime」也不成立。
+
+排除到现在，三条假设全部被证据否掉：
+
+| 假设 | 判据 | 结论 |
+|---|---|---|
+| 选错 video | 隔离探针里 `PLAYING` 显示目标 iframe `ct=8` | 排除 |
+| jobid 映射错 | CLI 首个待办 `…242` 正是探针成功的那个 | 排除 |
+| 重入冲掉 prime | `--max-reentry 0` 首次尝试就 stall | 排除 |
+
+**剩下的唯一差异**：探针是「goto → **单独一次 evaluate** 做 prime（最长等 10s）→ 再单独调 `startPlayback`」；
+CLI 是「prime 与选择/起播写在**同一个 evaluate** 里」。最可能是 `startPlayback` 选完之后那几步
+（`currentTime` 归零 / 重设 `playbackRate` / `load()`）把刚点亮的模块**又重置了**。
+
+**下一步该测的就一件事**：在同一个 CLI 流程里，prime 之后**只读**一次 `duration/readyState` 并打印，
+再做 startPlayback 的选择——就能看出是「prime 没生效」还是「生效后被后面的设置重置」。
+
 ## 影响面
 
 这不是边角情况：剩余视频里相当一部分是「一个知识点两个视频」。

@@ -204,6 +204,9 @@ export class ChromeSession {
     this._eventHandlers = new Map();
     this._sid = null;
     this.closed = false;
+    // 页面发出的 XHR/fetch 记录（只看收发的地址与状态，不读 cookie）。
+    // 用途：提交作业时「点了但没生效」的排障——看它到底打没打接口、打到哪、回什么。
+    this._net = [];
   }
 
   async _connect() {
@@ -248,7 +251,30 @@ export class ChromeSession {
       this.send('Page.handleJavaScriptDialog', { accept: true }).catch(() => {});
     });
     await this.send('Network.enable');
+    // 记 XHR/fetch/Document：提交类动作「点了没生效」时，先看它到底有没有打接口。
+    // Document 也要记——表单提交是一次导航，只记 XHR 会漏掉整条提交请求。
+    this.on('Network.requestWillBeSent', (p) => {
+      if (!p || !p.request) return;
+      if (p.type && p.type !== 'XHR' && p.type !== 'Fetch' && p.type !== 'Document') return;
+      this._net.push({
+        at: Date.now(),
+        method: p.request.method,
+        url: String(p.request.url || '').slice(0, 300),
+        post: String(p.request.postData || '').slice(0, 400),
+      });
+      if (this._net.length > 200) this._net.shift();
+    });
+    this.on('Network.responseReceived', (p) => {
+      if (!p || !p.response) return;
+      const row = [...this._net].reverse().find((r) => r.url === p.response.url);
+      if (row) row.status = p.response.status;
+    });
     await this.send('Runtime.enable');
+  }
+
+  /** 最近的 XHR/fetch 记录（排障用） */
+  networkLog(limit = 30) {
+    return this._net.slice(-limit);
   }
 
   _send(method, params = {}, sessionId) {

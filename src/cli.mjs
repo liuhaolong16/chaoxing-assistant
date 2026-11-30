@@ -2238,6 +2238,9 @@ async function cmdPlay() {
             classId,
             personId,
             knowledgeId: Number(item.knowledgeId),
+            // 一个知识点里可能有多个视频（3.1.5 实测三个），必须把当前 job 的 jobid 传下去，
+            // 否则永远播「第一个视频」：同一个播 N 遍、计数只涨 1。
+            jobid: String(job.jobid || ''),
             rate,
             testSeconds: num('test-seconds', 0),
             onProgress: (p) => {

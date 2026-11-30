@@ -160,9 +160,18 @@ export function rateGuardScript(target, { intervalMs = 800, maxFix = 500, window
     if (typeof g.last !== 'string') g.last = 'install';
 
     function doc() {
-      var ifr = [].slice.call(document.querySelectorAll('iframe')).filter(function (f) {
+      // one knowledge point may host SEVERAL videos (3.1.5 has three), each iframe carries its own jobid.
+      // Picking "the first video iframe" replays the same clip N times and the counter only +1.
+      // startPlayback writes the target jobid to window.__cxaVideoJob; select by it.
+      var want = window.__cxaVideoJob || '';
+      var list = [].slice.call(document.querySelectorAll('iframe')).filter(function (f) {
         return String(f.src || '').indexOf('${SELECTORS.videoModule}') !== -1;
-      })[0];
+      });
+      var ifr = null;
+      if (want) {
+        ifr = list.filter(function (f) { return String(f.getAttribute('jobid') || '') === String(want); })[0] || null;
+      }
+      if (!ifr) ifr = list[0];
       return ifr && ifr.contentDocument;
     }
     function video() {
@@ -211,11 +220,26 @@ export function rateGuardScript(target, { intervalMs = 800, maxFix = 500, window
 }
 
 /** 开始播放（静音 + 倍速守护），返回是否成功 */
-export async function startPlayback(session, { rate = 1.0 } = {}) {
+export async function startPlayback(session, { rate = 1.0, jobid = '' } = {}) {
   const base = await session.evaluate(`(async () => {
-    const ifr = [...document.querySelectorAll('iframe')].find(function (f) {
+    var want = ${JSON.stringify(String(jobid || ''))};
+    window.__cxaVideoJob = want;
+    var list = [].slice.call(document.querySelectorAll('iframe')).filter(function (f) {
       return String(f.src || '').indexOf('${SELECTORS.videoModule}') !== -1;
     });
+    var ifr = null;
+    if (want) {
+      ifr = list.filter(function (f) { return String(f.getAttribute('jobid') || '') === want; })[0] || null;
+      // Lazy-loaded siblings have a <video> element but no duration/readyState until the card is
+      // clicked, so playing them stalls at t=0. If the targeted one is not initialized, fall back
+      // to the first one (which is loaded) rather than waiting 60s for nothing.
+      try {
+        var v0 = ifr && ifr.contentDocument && ifr.contentDocument.querySelector('video');
+        var ready = v0 && isFinite(v0.duration) && v0.duration > 0;
+        if (!ready) ifr = null;
+      } catch (e) { ifr = null; }
+    }
+    if (!ifr) ifr = list[0];
     if (!ifr || !ifr.contentDocument) return 'no-iframe';
     const v = ifr.contentDocument.querySelector('video');
     if (!v) return 'no-video';
@@ -366,6 +390,7 @@ export async function playKnowledge(session, opts) {
     classId,
     personId,
     knowledgeId,
+    jobid = '',
     rate = 1.0,
     testSeconds = 0,
     sampleMs = 5000,
@@ -384,7 +409,7 @@ export async function playKnowledge(session, opts) {
     });
   }
 
-  const started = await startPlayback(session, { rate });
+  const started = await startPlayback(session, { rate, jobid });
   if (started !== 'ok') {
     return { status: 'failed', kind: 'video', memo: String(started) };
   }

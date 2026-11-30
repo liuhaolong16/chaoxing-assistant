@@ -33,6 +33,24 @@ export function autoStateOf(kind) {
   return 'manual';
 }
 
+/**
+ * 行级状态（比 autoStateOf 多一个 done）：
+ *
+ * 2026-12-01 实测：`cxa jobs` 把 1.7 / 2.2 报成「需作答」，但 `cxa quiz --kid --dump`
+ * 打开那两页，标题都是 **「查看已批阅作业」** —— 早就交过、老师也批过了。
+ * 也就是说「type=workid」只能说明**这类点要人答**，不能说明**它还没答**。
+ *
+ * 所以状态按平台给的 isPassed 分流：
+ *   isPassed === true  → done（别再当欠账）
+ *   isPassed === false → needs-answer
+ *   没有这个字段       → 保留类型推导（workid 仍是 needs-answer），但 passKnown 记 null，
+ *                        由调用方显形「未验证是否已批阅」，不假装确定。
+ */
+export function rowStateOf(kind, isPassed) {
+  if (isPassed === true) return 'done';
+  return autoStateOf(kind);
+}
+
 /** 平台返回的任务点名字里带 HTML（如 `<fontcolor=Red>燃料</font>`），显示前剥掉标签 */
 export function plainName(s) {
   return String(s || '').replace(/<[^>]*>/g, '').trim();
@@ -51,7 +69,7 @@ export function flattenTaskPoints(entries) {
         knowledgeId: kid,
         title,
         kind,
-        state: autoStateOf(kind),
+        state: rowStateOf(kind, j && j.isPassed !== undefined ? Boolean(j.isPassed) : undefined),
         // 2026-11-30 实测：**document 卡片没有 isPassed 字段**（视频有）。
         // 所以「还在列表里」不等于「没做完」——jobs 必须显形这一点，不能把它算成未完成。
         passKnown: j && j.isPassed !== undefined ? Boolean(j.isPassed) : null,

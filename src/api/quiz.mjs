@@ -203,6 +203,11 @@ export function buildChooseJs(questionNo, letters) {
           // 单选 / 判断：显式置 checked，再点一次 li 让页面自己的样式与隐藏域同步。
           // （只靠 li.click() 在判断题上实测读回来是空的）
           inp.checked = true;
+          // 有些作业页把答案存在 hidden #answer<qid>（判断题值是 true/false），
+          // 提交时 toadd 读的是它；不写就会出现「点上了但平台说没答」。
+          var qidRadio = String(inp.name || '').replace(/^answercheck/, '').replace(/^answer/, '');
+          var accRadio = qidRadio ? document.getElementById('answer' + qidRadio) : null;
+          if (accRadio) accRadio.value = inp.value;
           try { li.click(); } catch (e) {}
         } else {
           try { li.click(); } catch (e) {}
@@ -457,8 +462,17 @@ export const WORK_LIST_JS = `JSON.stringify((function(){
  * 单选会自动互斥；多选按切换处理。
  */
 export function buildChooseJsWork(questionNo, letters) {
-  const wanted = letters.map((l) => String(l).toUpperCase());
+  // 判断题必须归一：输入框的 value 是 "true"/"false"，而答题协议用的是「对/错」。
+  // 2026-11-30 实测：这里不做归一，判断题永远点不上（wanted=['对']，value='TRUE'）。
+  const canon = (x) => {
+    const s = String(x).trim().toUpperCase();
+    if (s === 'TRUE') return '对';
+    if (s === 'FALSE') return '错';
+    return s;
+  };
+  const wanted = letters.map(canon);
   return `JSON.stringify((function(){
+    var canon = function(x){ var s = String(x == null ? '' : x).trim().toUpperCase(); if (s === 'TRUE') return '对'; if (s === 'FALSE') return '错'; return s; };
     var f = document.querySelector('iframe[jobid]');
     if (!f || !f.contentDocument) return { ok: false, reason: '没有作业 iframe' };
     var d = f.contentDocument;
@@ -472,9 +486,13 @@ export function buildChooseJsWork(questionNo, letters) {
     for (var j = 0; j < lis.length; j++) {
       var inp = lis[j].querySelector('input[type=radio], input[type=checkbox]');
       if (!inp) continue;
-      var v = String(inp.value || '').toUpperCase();
+      var v = canon(inp.value);
       if (wanted.indexOf(v) >= 0) {
-        try { inp.click(); } catch (e) {}
+        inp.checked = true;
+        var q = String(inp.name || '').replace(/^answercheck/, '').replace(/^answer/, '');
+        var acc = q ? d.getElementById('answer' + q) : null;
+        if (acc) acc.value = inp.value;
+        try { lis[j].click(); } catch (e) {}
         clicked.push(v);
       }
     }
@@ -485,8 +503,8 @@ export function buildChooseJsWork(questionNo, letters) {
     for (var k = 0; k < lis.length; k++) {
       var i2 = lis[k].querySelector('input[type=radio], input[type=checkbox]');
       if (!i2) continue;
-      if (!qid && i2.name) qid = String(i2.name).replace(/^answer/, '');
-      if (i2.checked) checked.push(String(i2.value).toUpperCase());
+      if (!qid && i2.name) qid = String(i2.name).replace(/^answercheck/, '').replace(/^answer/, '');
+      if (i2.checked) checked.push(canon(i2.value));
     }
     return {
       ok: clicked.length > 0 && checked.length > 0,

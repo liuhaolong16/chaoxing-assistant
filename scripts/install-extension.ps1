@@ -1,4 +1,4 @@
-# 超星自动连播 - Chrome 扩展一键安装助手
+﻿# 超星自动连播 - Chrome 扩展一键安装助手
 #
 # 用途：在没有外网（Chrome 应用商店打不开）的环境下，帮你把本地扩展装进 Chrome。
 #
@@ -16,6 +16,17 @@ function Write-Step($msg) { Write-Host "[*] $msg" -ForegroundColor Cyan }
 function Write-Ok($msg)   { Write-Host "[+] $msg" -ForegroundColor Green }
 function Write-Warn2($msg) { Write-Host "[!] $msg" -ForegroundColor Yellow }
 function Write-Err2($msg)  { Write-Host "[x] $msg" -ForegroundColor Red }
+
+# ---------- 0. 拒绝在云端/沙箱里装（装了也会跟着沙箱消失） ----------
+# 实测：宿主给"操作浏览器"的任务开云桌面时，脚本会在那台云机器的 Chrome 里装扩展，
+# 用户本机 Chrome 一个都没有；沙箱回收后扩展凭空消失，用户会觉得"装了但没用"。
+$sandboxType = $env:DOUBAO_SANDBOX_TYPE
+if ($sandboxType -and $sandboxType -ne 'Local') {
+    Write-Err2 "This looks like a CLOUD/SANDBOX machine (DOUBAO_SANDBOX_TYPE=$sandboxType)."
+    Write-Err2 "An extension installed here disappears when the sandbox is recycled, and your real Chrome stays empty."
+    Write-Err2 "Run this script on YOUR OWN PC (double-click it / run it in your local terminal), not in the cloud window."
+    exit 3
+}
 
 # ---------- 1. 定位扩展目录 ----------
 $repoRoot = Split-Path -Parent $PSScriptRoot

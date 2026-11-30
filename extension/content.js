@@ -12,8 +12,30 @@
     try { return window.top === window; } catch (e) { return false; }
   })();
 
+  /**
+   * 倍速：URL 参数 ?cxrate=1.5 → localStorage → 默认 2。
+   *
+   * 之前写死 2，用户想「改成 1 倍速重跑」只能改代码重装扩展。
+   * 实测有模型对着这个说「可以改成 1 倍速」——它以为改得动，其实改不动。
+   */
+  function readRate() {
+    const ok = (n) => Number.isFinite(n) && n > 0.25 && n <= 16;
+    try {
+      const q = parseFloat(new URL(location.href).searchParams.get('cxrate'));
+      if (ok(q)) {
+        try { localStorage.setItem('cxRate', String(q)); } catch (e) {}
+        return q;
+      }
+    } catch (e) {}
+    try {
+      const s = parseFloat(localStorage.getItem('cxRate'));
+      if (ok(s)) return s;
+    } catch (e) {}
+    return 2;
+  }
+
   const CFG = {
-    rate: 2,
+    rate: readRate(),
     skipDelayMs: 3000,
     checkMs: 1500,
   };
@@ -36,12 +58,39 @@
     } catch (e) {}
   }
 
+  /**
+   * 事件驱动地守倍速 / 静音 / 自动播 —— **这是「后台倍速掉成 0.82」的修复**。
+   *
+   * 为什么不能只靠下面那个 setInterval：
+   *   Chrome/Edge 会**节流后台标签页的定时器**。用户切走窗口后（实测就是
+   *   「去设置页那 4 分钟」），tick 从每 1.5 秒变成几十秒一次；播放器若在中途
+   *   把 playbackRate 改回 1，扩展久久拉不回来，整段平均掉到 **0.82 倍速**。
+   *   而浮窗当时写的是配置值 2x，于是用户和 AI 都以为在 2 倍跑。
+   *
+   * 媒体事件不吃这种节流，所以把纠偏挂到事件上：
+   *   ratechange       —— 播放器一改倍速立刻纠回来（最直接，主路径）
+   *   timeupdate       —— 播放中约每 250ms 一次，兜底
+   *   play / playing   —— 暂停后恢复时立刻静音 + 倍速
+   *   seeked / loadedmetadata —— 拖进度、换源后重新应用
+   */
+  function hookVideoEvents(v) {
+    if (!v || v.__cxHooked) return;
+    try {
+      const fix = () => applyMute(v);
+      for (const ev of ['ratechange', 'timeupdate', 'play', 'playing', 'seeked', 'loadedmetadata']) {
+        v.addEventListener(ev, fix, { passive: true });
+      }
+      v.__cxHooked = true;
+    } catch (e) {}
+  }
+
   /* ---------------- 每个 frame：管本地 video ---------------- */
   let localSeenAt = 0;
   function tickLocal() {
     const v = findLocalVideo();
     if (!v) return;
     localSeenAt = Date.now();
+    hookVideoEvents(v); // 事件纠偏（后台不被节流）；下面的 applyMute 是首次应用
     applyMute(v);
   }
 
@@ -274,6 +323,7 @@
     if (v) {
       noVideoSince = 0;
       muteAll();
+      hookVideoEvents(v); // 事件纠偏（后台不被节流）
       applyMute(v);
 
       if (v.ended) {
@@ -289,7 +339,12 @@
       const diag = v.__cxCandidates && v.__cxCandidates > 1
         ? ` · [${v.__cxCandidates}个:${v.__cxAllDur}]`
         : '';
-      setStatus(`${cur}/${dur} · ${CFG.rate}x · 静音${diag}`);
+      // 显示**实际** playbackRate，不是配置值。
+      // 之前直接写 CFG.rate，于是倍速掉了浮窗照样显示 2x ——
+      // 实测整段只有 0.82 倍，用户和 AI 都以为在 2 倍跑（据此算出的时长全错）。
+      const real = Number.isFinite(v.playbackRate) ? Math.round(v.playbackRate * 100) / 100 : CFG.rate;
+      const drift = Math.abs(real - CFG.rate) > 0.05;
+      setStatus(`${cur}/${dur} · ${real}x${drift ? ' ⚠目标' + CFG.rate + 'x' : ''} · 静音${diag}`);
       return;
     }
 

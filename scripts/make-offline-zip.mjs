@@ -174,6 +174,14 @@ function main() {
 - 想让 AI 帮你操作 → 把 llms.txt 整个粘给 AI，或读 AGENT-CONTRACT.md
 - 装不上 / 报错 → 读 docs/INSTALL-WITHOUT-GH.md 的「常见错误」一节
 
+## 包里还有一份「给 AI 的说明书」
+
+\`给AI的-cxstudy-说明书.md\` —— 如果你要把这个项目交给 AI（豆包 / 千问 / ChatGPT / 任意聊天 AI）去用，
+把那份文件**整个上传或粘贴**给它就够了。
+
+它把「35 条命令什么时候用」+「能力边界与五个坑」拼成了一份**自包含**文档，
+并专门写清了：AI 能执行命令时要怎么直接干、只能聊天时**不许假装已经查到了**。
+
 ## 这个包里没有什么
 
 - 你的登录 cookie（要你自己 cxa auth login）
@@ -187,6 +195,23 @@ function main() {
 `;
   fs.writeFileSync(path.join(ROOT, 'README-FIRST.txt'), '\uFEFF' + first, 'utf8');
   files.push('README-FIRST.txt');
+
+  // 2b. 顺手生成「给 AI 的说明书」，一起打进包里
+  //
+  // 不 import 那个脚本（它是顶层执行的），改成 spawn 一次——它自己会写到 dist/。
+  // 生成失败不阻断打包：说明书是加分项，不是这个包能不能用的前提。
+  const AI_DOC_NAME = '给AI的-cxstudy-说明书.md';
+  const aiDocPath = path.join(ROOT, 'dist', AI_DOC_NAME);
+  const bundleRes = spawnSync(process.execPath, [path.join(ROOT, 'scripts', 'make-ai-bundle.mjs')], {
+    encoding: 'utf8',
+    timeout: 60_000,
+  });
+  const haveAiDoc = bundleRes.status === 0 && fs.existsSync(aiDocPath);
+  if (haveAiDoc) {
+    console.log(`  ✓ 给 AI 的说明书已生成，会打进包里`);
+  } else {
+    console.warn(`  ⚠ 说明书生成失败（不阻断）：${(bundleRes.stderr || bundleRes.stdout || '').slice(0, 200)}`);
+  }
 
   // 3. 打包 —— **必须先复制到临时目录保留结构，再整目录压缩**
   //
@@ -209,6 +234,11 @@ function main() {
     const dest = path.join(stage, rel);
     fs.mkdirSync(path.dirname(dest), { recursive: true });
     fs.copyFileSync(src, dest);
+  }
+
+  // 说明书放在包根，跟 README-FIRST.txt 并列——解压第一眼就能看见
+  if (haveAiDoc) {
+    fs.copyFileSync(aiDocPath, path.join(stage, AI_DOC_NAME));
   }
 
   let r;

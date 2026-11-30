@@ -92,7 +92,7 @@ node src/cli.mjs play --cid <id> --clz <id> --rate 2  # 默认后台 headless（
 
 > **表里是常用场景，不是全部命令**：另有 9 个没列——`setup`（环境+登录向导）、`remind`（提醒）、`inbox`（站内信）、`digest`（课件→复习手册）、`quiz`（取题/提交）、`library`（学校数据源）、`audit`（文档一致性）、`heal`（自愈预演）、`feedback`（标记用得对/错）。无参运行 `cxa` 或看 `dsh/skills/cxstudy/SKILL.md` 有完整说明。
 
-**37 个命令，23 个 MCP 工具，678 条单测，21 项自检。**
+**38 个命令，23 个 MCP 工具，684 条单测，21 项自检。**
 
 > **拉不下 GitHub？**（没有加速工具 / 公司网络 / 只想要个 zip）
 > 看 [`docs/INSTALL-WITHOUT-GH.md`](docs/INSTALL-WITHOUT-GH.md) —— 三条路：离线包 / 镜像站 / jsDelivr 单文件。
@@ -439,7 +439,7 @@ node scripts/selftest.mjs    # 全量自检（语法/单测/密钥/命令/MCP/�
 | [`QUICKSTART.md`](QUICKSTART.md) | **人 + 任何 AI** | **入口**：70 行内跑通装→登录→验证→后台播放→（可选）提醒 |
 | [`AGENT-CONTRACT.md`](AGENT-CONTRACT.md) | **所有 AI** | **契约**：能力边界、决策树、五个必踩的坑、演进规则 |
 | [`manifest.json`](manifest.json) | **机器** | 能力清单（JSON）：命令、MCP 工具、参数、`kind`、弃用、边界 |
-| [`dsh/skills/cxstudy/SKILL.md`](dsh/skills/cxstudy/SKILL.md) | **DSH** | 技能：37 条命令什么时候用、坏了怎么查 |
+| [`dsh/skills/cxstudy/SKILL.md`](dsh/skills/cxstudy/SKILL.md) | **DSH** | 技能：38 条命令什么时候用、坏了怎么查 |
 | [`llms.txt`](llms.txt) | **任何 AI** | 索引：想做什么 → 读哪份（不再复述操作细节） |
 
 `CLAUDE.md` / `.cursorrules` / `GEMINI.md` 是三个客户端的导流文件（各一行，指向契约）。
@@ -487,7 +487,7 @@ src/
   notify/     推送通道（5 个）+ 配置
   study/      备考档案（聚合 + 章节识别 + 证据分级）
   paths.mjs   配置目录解析（CXA_HOME）
-  cli.mjs     CLI 入口（37 个子命令）
+  cli.mjs     CLI 入口（38 个子命令）
 mcp/server.mjs  MCP server（stdio，  23 个工具）
 scripts/        独立脚本（自检 / 开箱向导 setup / 装提醒 install-remind / 夹具生成 / 播放器 / 探测）
 test/           单测 + fixtures（真实响应裁剪，不是手写理想 HTML）

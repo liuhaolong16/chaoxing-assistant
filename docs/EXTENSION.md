@@ -242,3 +242,25 @@ cxa ext alive           # 扩展真的在跑吗 + 当前页路径/解码对不�
 - **页面结构改版会失效**。「下一节」按钮靠文本匹配，如果平台改名，需要同步改 `content.js` 里的 `findNextButton`。
 - **2 倍速是否被平台判异常尚未确证**。实测 2x 能正常记账，但不同学校/课程口径可能不同。介意的话把 `content.js` 顶部 `CFG.rate` 改成 `1`。
 - **扩展不做任何伪造上报**。它只是替你点播放、点下一节、调倍速和音量。
+
+## 不需要扩展的路径：`cxa watch`（2026-11-30 实测）
+
+平台记账看的是**页面自己打点**，不是扩展。实测在 `studentstudy?chapterId=…&enc=…` 页面里 `video.play()` 后：
+videoWidth=1280、readyState=4、2x 稳定、currentTime 按 2x 走；页面自身每 10 秒左右请求一次
+`mooc-ans/multimedia/log/…&playingTime=…&duration=…` —— 这就是记账请求。
+
+所以给"没有 `chrome://extensions` 的环境"（豆包内置浏览器 / 沙箱 / 远程桌面）准备的是 CLI：
+
+```powershell
+cxa watch start --cid <id> --clz <id> --cpi <id> [--rate 2] [--ratio 1]
+cxa watch status --json
+cxa watch stop
+```
+
+- `start` 起一个后台守护：服务端 302 现生成 enc → 打开 studentstudy → 在 `cards → modules/video` 两层 iframe 里真播到达标线 → 下一个知识点。
+- 状态写 `%LOCALAPPDATA%\cxstudy\watch\state.json`（pid / 当前章节 t、dur / 完成、跳过、失败清单）。
+- 主 agent 只需 `start` 一次 + 每几分钟 `status`，**不需要 GUI 点、不需要子 agent 盯着浏览器**。
+- 前提仍是**本机真实 Chrome profile + cookies**；云/沙箱会被直接拒绝。扩展过期/没装都不影响这条路径。
+
+与 `cxa play` 的分工：`play` 走 `knowledge/cards` 直链（快，但页面只有封面、平台不记账），
+`watch` 走 studentstudy（慢，但平台认）。要"过任务点"用 watch，要"看看这章讲什么"用 play。

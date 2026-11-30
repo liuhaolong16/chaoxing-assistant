@@ -36,17 +36,17 @@ cxa auth status           # 任何异常的**第一站**：90% 的「没数据�
 cxa courses               # 拿 courseId / clazzId / cpi，后面几乎每个命令都要
 ```
 
-登录后最主要的用途是**真实播放过任务点**（`cxa play --cid --clz`）：视频按真实时长播、平台按真实完成记账，**不是刷课**。课表 / 提醒 / 推送都是可选项，用户不要就别装。
+登录后主要用途是**真实播放过任务点**：`cxa watch start/status` 走 studentstudy 真播记账，`cxa play` 走 cards 直链不记账，**不是刷课**。课表 / 提醒 / 推送都可选，用户不要就别装。
 **不要瞎猜课程名**，有重名课时用 `--cid --clz`。
 
 ### 七条硬约束（实测踩出来的，别绕）
 
-1. **登录只认 `cxa auth login` 的返回值。** 不许让用户贴网址/截图当证据——那是页面文本不是凭据；判不了就等它超时。
+1. **登录只认 `cxa auth login` 的返回值。** 不许让用户贴网址/截图当证据；判不了就等它超时。
 2. **技能装宿主的 `.user_skills\`**，不装 `.skills\`（后者是内置目录，宿主升级会被覆盖/清掉）。
 3. **装技能只需 5 个文件**（`SKILL.md` + 它引用的 4 个），别把整个 `docs\` 塞进去——技能槽有条目上限，塞满会让下次安装失败。
 4. **用户说「我看不见 / 屏幕是空的」→ 加 `--headed` 重跑**，别回答「这是正常的」。`cxa play` 默认 headless，屏幕上没有窗口。
-5. **扩展和 CLI 是两条不通的路**：扩展用浏览器自己的登录态；CLI 用临时 profile + `~/.cxstudy-toolkit/cookies.json`。**扫码只对扩展有用**，CLI 用不上。
-6. **进度只认 `cxa chapters` 的平台计数。** 不许用浮窗读数、页面数字或自己算——浮窗是本地 `video.currentTime`，跟服务端记账不是一回事（"播了不记账"是已知问题）。
+5. **扩展和 CLI 是两条不通的路**：扩展用浏览器登录态；CLI 用临时 profile + `~/.cxstudy-toolkit/cookies.json`，扫码用不上。
+6. **进度只认 `cxa chapters` 的平台计数。** 不许用浮窗读数、页面数字或自己算——浮窗是本地 `video.currentTime`，不是服务端记账。
 7. **改宿主/浏览器的设置属于持久副作用**（加白名单、关休眠、改默认项…），先说清改了什么、怎么撤、要同意，别顺手做。
 
 ---
@@ -194,12 +194,12 @@ cxa quiz ... --answers .cxstudy-questions/quiz-<kid>/ANSWERS.json --save-only
 
 **1. 备考档案给的是「分级证据」，不是「复习重点」**
 区分度依赖三样：**作业章节**（最准）+ **教案/大纲/习题** + **视频时长**。三者都没有的课（只有课件 PDF）→ 档案会退化成「课件清单」，**排不出优先级**，这时必须明说，并给替代路径（精读教案 / 把习题全做一遍 / 联网查本校考纲）。
-**别把「课件份数多」当「这章重要」**：资料区常有 `教案PDF/` `课件PDF/` `课件PDF版/` 三个并列目录，拍平后同一内容算三份，**份数本身是重复计数**。
+**别把课件份数当重要性**：`教案PDF/`、`课件PDF/` 等并列目录会重复计数，份数多≠这章重要。
 
-**2. 播放要记账，四个条件同时成立**：①从 `studentcourse` 章节列表点击进入（带对 `enc`）②`enc` 是客户端 MD5 签名（不是服务端发的）③真实 Chrome profile + cookies ④关掉后台节流。
-`cxa play` 已实现这四条；少一条就会「播了不涨」，先查 `cxa check` 再下结论。
+**2. 播放要记账，三个条件同时成立**：①页面是 `studentstudy?...&enc=...`（enc 只能由服务端 `visit/stucoursemiddle` 302 现生成，自算 md5 无效）②本机真实 Chrome profile + cookies ③关掉后台节流。
+`cxa watch start/status/stop` 就是这条路径（真播 + 后台守护，不需要扩展）；`cxa play` 走 cards 直链、平台不记账。少一条就「播了不涨」，先 `cxa check` 再下结论。
 
-**3. 云盘的 `enc` 不可逆推**：服务端严格校验、绑定参数，43 种 md5 组合全试过都不对。**只能用 CDP 从真实页面现取**（`cxa pan` 约 8 秒）。这不是慢，是唯一可行路径。
+**3. 云盘的 `enc` 不可逆推**：服务端严格校验、绑定参数。**只能用 CDP 从真实页面现取**（`cxa pan` 约 8 秒）。
 
 ---
 
@@ -237,7 +237,7 @@ cxa quiz ... --answers .cxstudy-questions/quiz-<kid>/ANSWERS.json --save-only
 ## 九、给其他 AI 客户端
 
 - **支持 MCP** → `node mcp/server.mjs`，23 个工具：`cx_status` `cx_ext` `cx_courses` `cx_chapters` `cx_exams` `cx_notices` `cx_materials` `cx_schedule` `cx_play` `cx_quiz` `cx_library` `cx_gates` `cx_stats` `cx_signin` `cx_doctor` `cx_today` `cx_work` `cx_examlist` `cx_score` `cx_inbox` `cx_pbl` `cx_handout` `cx_install`（装/修：CLI·扩展·技能；需解压包）
-- **有 shell** → `cxa <子命令> --json`（37 个命令，`--json` 出机器可读）
+- **有 shell** → `cxa <子命令> --json`（38 个命令，`--json` 出机器可读）
 - **只能读写文件** → `.captcha-tmp/`、`.cxstudy-questions/` 里的 JSON
 - **只能读文档** → `llms.txt`（一份自包含的完整说明）
 

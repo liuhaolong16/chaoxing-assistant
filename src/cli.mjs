@@ -57,6 +57,7 @@ import {
 import { locateWorkFrame, quizByKid, quizByKidSubmit, resolveWorkEntry, workUrlFromFrame } from './api/quiz-flow.mjs';
 import { recordPlayEvidence } from './evidence/play.mjs';
 import { cmdLibrary } from './commands/library.mjs';
+import { cmdWatch } from './commands/watch.mjs';
 import { aggregateVideoMinutes } from './study/exam-focus.mjs';
 import { ChromeSession } from './browser/cdp.mjs';
 import { playKnowledge, inspectKnowledge } from './browser/player.mjs';
@@ -181,6 +182,10 @@ const USAGE = `
       --find <关键词>                      递归搜（配合 --download 一起下载）
       --download <目录>
   cxa play --cid <id> --clz <id>          后台连播视频（题目/文档跳过）
+cxa watch start --cid <id> --clz <id> --cpi <id> [--rate 2] [--ratio 1] [--limit N] [--kid ID] [--headed]
+                                        真记账长时观看：studentstudy+enc 里真播，后台守护
+cxa watch status [--json]               读守护进度（播到哪、完成/失败/跳过几个）
+cxa watch stop                          停守护
       --limit <n>                         本次最多处理 n 个**有待办任务点**的知识点
                                           （先扫全部、跳过已完成的，再套 n —— 不是「前 n 个知识点」）
       --from <kid>                        从该知识点开始（长课程接力，不必每次从第一章）
@@ -4598,6 +4603,8 @@ async function main() {
       return cmdLibrary({ log, has, arg, num });
     case 'play':
       return cmdPlay();
+    case 'watch':
+      return cmdWatch({ log, has, arg, num, sub: argv[1] || 'status' });
     case 'today':
       return cmdToday();
     case 'work':

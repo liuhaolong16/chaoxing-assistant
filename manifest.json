@@ -592,6 +592,38 @@
       }
     },
     {
+      "id": "watch",
+      "cli": "cxa watch",
+      "mcp": null,
+      "kind": "write",
+      "since": "0.15.0",
+      "stability": "experimental",
+      "summary": "真记账长时观看：服务端 302 现生成 enc → studentstudy 页内真播（2x），后台守护写状态文件，主 agent 只轮询 status。不需要浏览器扩展。",
+      "caveat": "必须在**本机**跑（云/沙箱一律拒绝）。倍率会被平台记录，是否接受由用户判断；已完成的章节再播不会让计数再涨。",
+      "inputs": {
+        "required": [
+          "--cid",
+          "--clz",
+          "--cpi"
+        ],
+        "optional": [
+          "start | status | stop",
+          "--rate（默认 2）",
+          "--ratio（播到 duration 的比例，默认 1）",
+          "--limit",
+          "--kid",
+          "--from",
+          "--headed",
+          "--json"
+        ],
+        "onMissing": "报错退出（缺 cpi 直接拒绝，不猜）"
+      },
+      "returns": {
+        "ok": "文本报告或 --json：守护 pid、状态、当前章节 t/dur、完成/跳过/失败清单",
+        "caveat": "平台结算以回读计数为准；status 反映的是本守护的采样，不等于平台已记账"
+      }
+    },
+    {
       "id": "doctor",
       "cli": "cxa doctor",
       "mcp": "cx_doctor",

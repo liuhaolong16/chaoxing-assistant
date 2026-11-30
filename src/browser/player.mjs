@@ -389,9 +389,18 @@ export async function samplePlayback(session) {
       } catch (e) {}
     }
 
-    const ifr = [...document.querySelectorAll('iframe')].find(function (f) {
+    // 一个知识点可能有多个视频 iframe（3.1.5 实测 3 个）。**必须按 jobid 选**，
+    // 否则采样器永远读第一个（未点亮的那个）→ 看到 t=0/? → 误判 stalled →
+    // 抗踢自愈反复重入，而实际上真正在播的是第 2/3 个（2026-11-30 实测定位）。
+    var wantJob = window.__cxaVideoJob || '';
+    var vfrs = [...document.querySelectorAll('iframe')].filter(function (f) {
       return String(f.src || '').indexOf('${SELECTORS.videoModule}') !== -1;
     });
+    var ifr = null;
+    if (wantJob) {
+      ifr = vfrs.find(function (f) { return String(f.getAttribute('jobid') || '') === String(wantJob); }) || null;
+    }
+    if (!ifr) ifr = vfrs[0];
     if (!ifr || !ifr.contentDocument) return JSON.stringify({ gone: true, dismissed: dismissed });
     const v = ifr.contentDocument.querySelector('video');
     if (!v) return JSON.stringify({ gone: true, dismissed: dismissed });

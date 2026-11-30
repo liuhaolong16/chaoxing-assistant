@@ -52,6 +52,31 @@ await v.play().catch(() => {});
 
 **下一步要证的**：kick 之后**不要**再调一次 `play()`，而是直接复用它已经起播的状态；并让采样器按 `window.__cxaVideoJob` 定位同一个 `<video>`。
 
+## 第二次尝试（2026-11-30 15:2x）：在 `playKnowledge` 的 goto 之后立刻 prime —— 仍然失败
+
+做法：新建 `primeVideoFrame(session, jobid)`，在 `playKnowledge` 里 `session.goto(cards)` 之后、`inspectKnowledge` 之前调用它，
+先点亮目标 iframe，再让 `startPlayback` 按「正常视频」处理（避免 kick 后重复 play）。
+
+实测（`3.1.5`，jobid 指向第二/第三个视频）：
+
+```
+t=0/?
+⚠ 中断：进度长时间不动（已播 0s）→ 回到断点续播   ×4
+✖ 视频 failed：重入 3 次仍未播完（最近一次：stalled）
+```
+
+结论：**prime 的作用被后续流程抵消了**。现在只剩两条可疑链路，按优先级：
+
+1. `startPlayback` 内部再怎么选，最后 `v.play()` 拿到的仍是**第一个** iframe 的 `<video>`
+   （`window.__cxaVideoJob` 是页面级变量，但 player 的选择逻辑与采样器可能不在同一个文档上下文里）；
+2. 「抗踢自愈」的重入会重新 `goto` 卡片页，**prime 的结果被整页重载冲掉**。
+
+要定位到底是哪条：在 prime 成功后立刻读一次 `duration` 并把 jobid 一起打出来，
+再在 `startPlayback` 里读一次同样的三元组（jobid / duration / readyState）——
+两次数值不一致，就是第 1 条；一致但播放时又变 0，就是第 2 条。
+
+**这块功能当前没有接入代码**（那个 `primeVideoFrame` 模块已删掉），只保留本文件记录的配方与排除项。
+
 ## 影响面
 
 这不是边角情况：剩余视频里相当一部分是「一个知识点两个视频」。

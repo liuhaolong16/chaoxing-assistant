@@ -425,7 +425,7 @@ export function toHelpPayload({ questions, screenshots, workName }) {
 
 /** 在 cards 页面的作业 iframe 里抓题目（含 qid / 选项字母，不含文字） */
 export const WORK_LIST_JS = `JSON.stringify((function(){
-  var f = document.querySelector('iframe[jobid]');
+  var f = ([].slice.call(document.querySelectorAll('iframe[jobid]')).filter(function(x){return /^work-/.test(x.getAttribute('jobid')||'')})[0] || document.querySelector('iframe[jobid]'));
   if (!f) return { err: 'no work iframe' };
   var d = f.contentDocument;
   if (!d) return { err: 'iframe 不可读（跨域？）' };
@@ -473,7 +473,7 @@ export function buildChooseJsWork(questionNo, letters) {
   const wanted = letters.map(canon);
   return `JSON.stringify((function(){
     var canon = function(x){ var s = String(x == null ? '' : x).trim().toUpperCase(); if (s === 'TRUE') return '对'; if (s === 'FALSE') return '错'; return s; };
-    var f = document.querySelector('iframe[jobid]');
+    var f = ([].slice.call(document.querySelectorAll('iframe[jobid]')).filter(function(x){return /^work-/.test(x.getAttribute('jobid')||'')})[0] || document.querySelector('iframe[jobid]'));
     if (!f || !f.contentDocument) return { ok: false, reason: '没有作业 iframe' };
     var d = f.contentDocument;
     var tms = d.querySelectorAll('.TiMu');
@@ -528,7 +528,7 @@ export function buildChooseJsWork(questionNo, letters) {
 
 /** 读作业 iframe 里当前所有已选答案（提交前核对用） */
 export const WORK_READ_ANSWERS_JS = `JSON.stringify((function(){
-  var f = document.querySelector('iframe[jobid]');
+  var f = ([].slice.call(document.querySelectorAll('iframe[jobid]')).filter(function(x){return /^work-/.test(x.getAttribute('jobid')||'')})[0] || document.querySelector('iframe[jobid]'));
   if (!f || !f.contentDocument) return [];
   var d = f.contentDocument;
   var out = [];
@@ -551,7 +551,7 @@ export const WORK_READ_ANSWERS_JS = `JSON.stringify((function(){
 /** 在作业 iframe 里点「暂存」或「提交」 */
 export function buildWorkButtonJs(textPattern) {
   return `JSON.stringify((function(){
-    var f = document.querySelector('iframe[jobid]');
+    var f = ([].slice.call(document.querySelectorAll('iframe[jobid]')).filter(function(x){return /^work-/.test(x.getAttribute('jobid')||'')})[0] || document.querySelector('iframe[jobid]'));
     if (!f || !f.contentDocument) return { ok: false, reason: '没有作业 iframe' };
     var d = f.contentDocument;
     var pat = ${JSON.stringify(textPattern)};

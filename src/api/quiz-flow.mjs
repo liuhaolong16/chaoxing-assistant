@@ -44,7 +44,7 @@ export async function locateWorkFrame({ courseId, classId, personId, kid, sessio
       '&mooc2=0';
     await session.goto(url, 3500);
     const probe = await session.evaluate(
-      "JSON.stringify((() => { const f = document.querySelector('iframe[jobid]'); if (!f) return { found: false }; return { found: true, jobid: f.getAttribute('jobid') || '' }; })())",
+      "JSON.stringify((() => { const f = ([].slice.call(document.querySelectorAll('iframe[jobid]')).filter(function(x){return /^work-/.test(x.getAttribute('jobid')||'')})[0] || document.querySelector('iframe[jobid]')); if (!f) return { found: false }; return { found: true, jobid: f.getAttribute('jobid') || '' }; })())",
     );
     let pr;
     try {
@@ -54,12 +54,12 @@ export async function locateWorkFrame({ courseId, classId, personId, kid, sessio
     }
     if (pr.found && /^work-/.test(pr.jobid)) {
       await session.evaluate(
-        "(() => { const f = document.querySelector('iframe[jobid]'); if (f) { const s = f.getAttribute('_src'); if (s) f.setAttribute('src', s); } return true; })()",
+        "(() => { const f = ([].slice.call(document.querySelectorAll('iframe[jobid]')).filter(function(x){return /^work-/.test(x.getAttribute('jobid')||'')})[0] || document.querySelector('iframe[jobid]')); if (f) { const s = f.getAttribute('_src'); if (s) f.setAttribute('src', s); } return true; })()",
       );
       for (let i = 0; i < 20; i++) {
         await new Promise((r) => setTimeout(r, 1000));
         const cnt = await session.evaluate(
-          "(() => { try { const f = document.querySelector('iframe[jobid]'); if (!f || !f.contentDocument) return 0; return f.contentDocument.querySelectorAll('.TiMu').length; } catch (e) { return -1; } })()",
+          "(() => { try { const f = ([].slice.call(document.querySelectorAll('iframe[jobid]')).filter(function(x){return /^work-/.test(x.getAttribute('jobid')||'')})[0] || document.querySelector('iframe[jobid]')); if (!f || !f.contentDocument) return 0; return f.contentDocument.querySelectorAll('.TiMu').length; } catch (e) { return -1; } })()",
         );
         if (Number(cnt) > 0) return { ok: true, num: n, jobid: pr.jobid };
       }
@@ -139,7 +139,7 @@ export async function resolveWorkEntry({ courseId, classId, personId, kid, sessi
   await session.goto(workCardsUrl({ courseId, classId, personId, kid }), waitMs);
 
   const js = `JSON.stringify((function(){
-    var f = document.querySelector('iframe[jobid^="work-"]');
+    var f = ([].slice.call(document.querySelectorAll('iframe[jobid]')).filter(function(x){return /^work-/.test(x.getAttribute('jobid')||'')})[0] || document.querySelector('iframe[jobid]'));
     if (!f) return { err: 'no-work-frame' };
     var d = null;
     try { d = f.contentDocument; } catch (e) { return { err: 'cross-origin' }; }
@@ -194,7 +194,7 @@ export async function quizByKid({ courseId, classId, personId, kid, session, out
   if (withQid === 0) {
     // 再确认一次：是不是页面里根本没有可点的选项
     const probe = await session.evaluate(
-      "JSON.stringify((() => { try { const f = document.querySelector('iframe[jobid]'); const d = f && f.contentDocument; if (!d) return { inputs: 0, graded: false }; const inputs = d.querySelectorAll('input[type=radio], input[type=checkbox]').length; const txt = d.body ? d.body.innerText : ''; return { inputs, graded: /我的答案|得分[:：]|正确答案/.test(txt) }; } catch (e) { return { inputs: -1, graded: false }; } })())",
+      "JSON.stringify((() => { try { const f = ([].slice.call(document.querySelectorAll('iframe[jobid]')).filter(function(x){return /^work-/.test(x.getAttribute('jobid')||'')})[0] || document.querySelector('iframe[jobid]')); const d = f && f.contentDocument; if (!d) return { inputs: 0, graded: false }; const inputs = d.querySelectorAll('input[type=radio], input[type=checkbox]').length; const txt = d.body ? d.body.innerText : ''; return { inputs, graded: /我的答案|得分[:：]|正确答案/.test(txt) }; } catch (e) { return { inputs: -1, graded: false }; } })())",
     );
     let pr = {};
     try {
@@ -224,7 +224,7 @@ export async function quizByKid({ courseId, classId, personId, kid, session, out
   fs.mkdirSync(shotDir, { recursive: true });
 
   const rects = await session.evaluate(
-    "JSON.stringify((() => { const f = document.querySelector('iframe[jobid]'); if (!f) return null; const fr = f.getBoundingClientRect(); const d = f.contentDocument; const out = []; d.querySelectorAll('.TiMu').forEach((tm) => { const r = tm.getBoundingClientRect(); out.push({ iframeTop: fr.top, innerTop: r.top, left: fr.left + r.left, w: r.width, h: Math.min(r.height, 1600) }); }); return out; })())",
+    "JSON.stringify((() => { const f = ([].slice.call(document.querySelectorAll('iframe[jobid]')).filter(function(x){return /^work-/.test(x.getAttribute('jobid')||'')})[0] || document.querySelector('iframe[jobid]')); if (!f) return null; const fr = f.getBoundingClientRect(); const d = f.contentDocument; const out = []; d.querySelectorAll('.TiMu').forEach((tm) => { const r = tm.getBoundingClientRect(); out.push({ iframeTop: fr.top, innerTop: r.top, left: fr.left + r.left, w: r.width, h: Math.min(r.height, 1600) }); }); return out; })())",
   );
   // warnings 必须先于坐标解析就位：解析失败要能记录，而不是静默让所有题都没截图
   const warnings = [];
@@ -334,7 +334,7 @@ export async function quizByKidSubmit({ courseId, classId, personId, kid, answer
   //   toadd([''])        校验 + 弹确认框
   //   submitCheckTimes() 真正 form1submit → POST /work/addStudentWorkNewWeb
   const runInFrame = (code) =>
-    `JSON.stringify((function(){ var f = document.querySelector('iframe[jobid]'); if (!f) return { ok:false, reason:'没有作业 iframe' }; if (${JSON.stringify(mode)} === 'save') { return { ok:true, skipped:true }; } try { var w = f.contentWindow; if (typeof w.toadd !== 'function') return { ok:false, reason:'iframe 里没有 toadd' }; w.toadd(['']); return { ok:true, via:'toadd' }; } catch (e) { return { ok:false, reason:String(e && e.message) }; } })())`;
+    `JSON.stringify((function(){ var f = ([].slice.call(document.querySelectorAll('iframe[jobid]')).filter(function(x){return /^work-/.test(x.getAttribute('jobid')||'')})[0] || document.querySelector('iframe[jobid]')); if (!f) return { ok:false, reason:'没有作业 iframe' }; if (${JSON.stringify(mode)} === 'save') { return { ok:true, skipped:true }; } try { var w = f.contentWindow; if (typeof w.toadd !== 'function') return { ok:false, reason:'iframe 里没有 toadd' }; w.toadd(['']); return { ok:true, via:'toadd' }; } catch (e) { return { ok:false, reason:String(e && e.message) }; } })())`;
 
   let submitted = null;
   if (mode === 'submit') {
@@ -347,7 +347,7 @@ export async function quizByKidSubmit({ courseId, classId, personId, kid, answer
     try {
       submitted = JSON.parse(
         await session.evaluate(
-          "JSON.stringify((function(){ var f = document.querySelector('iframe[jobid]'); if (!f) return { ok:false }; try { var w = f.contentWindow; if (typeof w.submitCheckTimes === 'function') { w.submitCheckTimes(); return { ok:true, via:'submitCheckTimes' }; } if (typeof w.form1submit === 'function') { w.form1submit(); return { ok:true, via:'form1submit' }; } return { ok:false, reason:'没有提交函数' }; } catch (e) { return { ok:false, reason:String(e && e.message) }; } })())",
+          "JSON.stringify((function(){ var f = ([].slice.call(document.querySelectorAll('iframe[jobid]')).filter(function(x){return /^work-/.test(x.getAttribute('jobid')||'')})[0] || document.querySelector('iframe[jobid]')); if (!f) return { ok:false }; try { var w = f.contentWindow; if (typeof w.submitCheckTimes === 'function') { w.submitCheckTimes(); return { ok:true, via:'submitCheckTimes' }; } if (typeof w.form1submit === 'function') { w.form1submit(); return { ok:true, via:'form1submit' }; } return { ok:false, reason:'没有提交函数' }; } catch (e) { return { ok:false, reason:String(e && e.message) }; } })())",
         ),
       );
     } catch {
@@ -362,7 +362,7 @@ export async function quizByKidSubmit({ courseId, classId, personId, kid, answer
     try {
       verdict = JSON.parse(
         await session.evaluate(
-          "JSON.stringify((function(){ var f = document.querySelector('iframe[jobid]'); var d = f && f.contentWindow ? f.contentWindow.document : null; if (!d) return { ok:false }; var t = (d.body && d.body.innerText || '').replace(/\\s+/g,' '); return { ok:/已完成/.test(t), score:(t.match(/本次成绩[：:]\\s*([\\d.]+)/)||[])[1] || null, text:t.slice(0,120) }; })())",
+          "JSON.stringify((function(){ var f = ([].slice.call(document.querySelectorAll('iframe[jobid]')).filter(function(x){return /^work-/.test(x.getAttribute('jobid')||'')})[0] || document.querySelector('iframe[jobid]')); var d = f && f.contentWindow ? f.contentWindow.document : null; if (!d) return { ok:false }; var t = (d.body && d.body.innerText || '').replace(/\\s+/g,' '); return { ok:/已完成/.test(t), score:(t.match(/本次成绩[：:]\\s*([\\d.]+)/)||[])[1] || null, text:t.slice(0,120) }; })())",
         ),
       );
     } catch {

@@ -61,6 +61,7 @@ import { aggregateVideoMinutes } from './study/exam-focus.mjs';
 import { ChromeSession } from './browser/cdp.mjs';
 import { playKnowledge, inspectKnowledge } from './browser/player.mjs';
 import { playWithRecovery } from './browser/recover.mjs';
+import { describeBrowserEnv } from './browser/chrome.mjs';
 import { scanExtensionStatus, formatStatus as formatExtStatus } from './browser/extstatus.mjs';
 import { findIdByPath, oracleIdForPath } from './browser/extid.mjs';
 import { checkExtensionAlive, formatAlive as formatExtAlive, DEFAULT_WITHIN_MS } from './browser/extalive.mjs';
@@ -4305,6 +4306,31 @@ async function cmdDoctor() {
     add('env', 'fail', '运行环境门异常: ' + e.message);
   }
 
+  // host：这台机器到底能不能托管播。云端/沙箱一律红——不是"配差了"，是根本不该在这儿播。
+  try {
+    const envInfo = describeBrowserEnv();
+    add(
+      'host',
+      envInfo.likelyCloud ? 'fail' : 'pass',
+      envInfo.likelyCloud
+        ? `云端/沙箱（${envInfo.sandboxType || envInfo.platform}）：切回用户自己的电脑再跑，不要在这里播`
+        : `本机（${envInfo.platform}）`,
+    );
+    if (!envInfo.likelyCloud) {
+      const ext = scanExtensionStatus();
+      const ready = (ext.found || []).filter((r) => r.ok).length;
+      add('extension', ready ? 'pass' : 'fail', ready ? `${ready} 个 profile 已挂扩展且路径有效` : '没挂扩展或路径失效：跑 cxa ext status 看，再 cxa ext doctor');
+      if (ready) {
+        const alive = checkExtensionAlive({ withinMs: DEFAULT_WITHIN_MS });
+        add('extalive', alive.verdict === 'alive' ? 'pass' : 'skip', formatExtAlive(alive).split('\n')[0]);
+      } else {
+        add('extalive', 'skip', '扩展没挂，心跳无从谈起');
+      }
+    }
+  } catch (e) {
+    add('host', 'fail', '宿主判定异常: ' + e.message);
+  }
+
   if (hasCookie) {
     try {
       const { courses } = await listCourses({ cookies });
@@ -4416,6 +4442,17 @@ async function cmdDoctor() {
   for (const r of rows) log(`${r.id.padEnd(10)} ${String(r.status).padEnd(6)} ${r.detail}`);
   log('');
   log('（skip = 判不了/没给参数，不是失败；fail 才真要查）');
+  const hostRow = rows.find((r) => r.id === 'host');
+  const extRow = rows.find((r) => r.id === 'extension');
+  if (hostRow && hostRow.status === 'fail') {
+    log('');
+    log('→ 这台是云端/沙箱：没有你的登录态，也挂不了浏览器扩展。别在这里播，切回你自己的电脑跑；');
+    log('  更省事的做法是把这句结论直接告诉用户，让他换一台机器发同一句话。');
+  } else if (extRow && extRow.status === 'fail') {
+    log('');
+    log('→ cxa ext doctor 复制到固定目录 → chrome://extensions 重挂 → 回章节页（/mycourse/studentstudy?enc=…）。');
+    log('  装不上就别用 GUI 代点播放/倍速——点得动但会把倍速打回 1x，且无法托管。');
+  }
   return bad ? 1 : 0;
 }
 

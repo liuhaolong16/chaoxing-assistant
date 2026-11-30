@@ -328,20 +328,47 @@ export async function quizByKidSubmit({ courseId, classId, personId, kid, answer
     return { ok: false, reason: '没找到按钮：' + JSON.stringify(btn.seen), results, readback };
   }
 
-  await session.evaluate(buildWorkButtonJs(pat));
-  await new Promise((s) => setTimeout(s, 2500));
+  // 2026-11-30 实测：cards 路径里「点按钮 + 找确定」不可靠 —— doHomeWorkNew 的确认框是
+  // 页面内 div，异步渲染；按钮点了但弹层没出来、或点到了别的「确定」，结果页面停在待完成。
+  // 真正稳的做法是在 iframe 里直接调它自己的两个函数：
+  //   toadd([''])        校验 + 弹确认框
+  //   submitCheckTimes() 真正 form1submit → POST /work/addStudentWorkNewWeb
+  const runInFrame = (code) =>
+    `JSON.stringify((function(){ var f = document.querySelector('iframe[jobid]'); if (!f) return { ok:false, reason:'没有作业 iframe' }; if (${JSON.stringify(mode)} === 'save') { return { ok:true, skipped:true }; } try { var w = f.contentWindow; if (typeof w.toadd !== 'function') return { ok:false, reason:'iframe 里没有 toadd' }; w.toadd(['']); return { ok:true, via:'toadd' }; } catch (e) { return { ok:false, reason:String(e && e.message) }; } })())`;
 
-  let confirmClicked = null;
+  let submitted = null;
   if (mode === 'submit') {
-    const cf = await session.evaluate(
-      "JSON.stringify((() => { const f = document.querySelector('iframe[jobid]'); const d = f && f.contentWindow ? f.contentWindow.document : null; if (!d) return { ok: false }; const bs = d.querySelectorAll('button, a, input[type=button]'); for (const b of bs) { const tx = (b.textContent || b.value || '').trim(); if (/^(确定|确认|是)$/.test(tx)) { b.click(); return { ok: true, clicked: tx }; } } return { ok: false }; })())",
-    );
     try {
-      confirmClicked = JSON.parse(cf);
+      submitted = JSON.parse(await session.evaluate(runInFrame()));
     } catch {
-      confirmClicked = null;
+      submitted = null;
+    }
+    await new Promise((s) => setTimeout(s, 800));
+    try {
+      submitted = JSON.parse(
+        await session.evaluate(
+          "JSON.stringify((function(){ var f = document.querySelector('iframe[jobid]'); if (!f) return { ok:false }; try { var w = f.contentWindow; if (typeof w.submitCheckTimes === 'function') { w.submitCheckTimes(); return { ok:true, via:'submitCheckTimes' }; } if (typeof w.form1submit === 'function') { w.form1submit(); return { ok:true, via:'form1submit' }; } return { ok:false, reason:'没有提交函数' }; } catch (e) { return { ok:false, reason:String(e && e.message) }; } })())",
+        ),
+      );
+    } catch {
+      submitted = null;
+    }
+    await new Promise((s) => setTimeout(s, 3500));
+  }
+
+  // 回读 iframe 页面：出现「已完成 / 本次成绩」才算真交上
+  let verdict = null;
+  if (mode === 'submit') {
+    try {
+      verdict = JSON.parse(
+        await session.evaluate(
+          "JSON.stringify((function(){ var f = document.querySelector('iframe[jobid]'); var d = f && f.contentWindow ? f.contentWindow.document : null; if (!d) return { ok:false }; var t = (d.body && d.body.innerText || '').replace(/\\s+/g,' '); return { ok:/已完成/.test(t), score:(t.match(/本次成绩[：:]\\s*([\\d.]+)/)||[])[1] || null, text:t.slice(0,120) }; })())",
+        ),
+      );
+    } catch {
+      verdict = null;
     }
   }
 
-  return { ok: true, mode, button: btn.clicked, confirm: confirmClicked, results, readback };
+  return { ok: true, mode, button: btn.clicked, submitted, verdict, results, readback };
 }

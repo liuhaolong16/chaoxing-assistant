@@ -482,6 +482,8 @@ export function buildChooseJsWork(questionNo, letters) {
 
     var wanted = ${JSON.stringify(wanted)};
     var clicked = [];
+    var multiAcc = '';
+    var multiQid2 = '';
     var lis = tm.querySelectorAll('li');
     for (var j = 0; j < lis.length; j++) {
       var inp = lis[j].querySelector('input[type=radio], input[type=checkbox]');
@@ -490,11 +492,19 @@ export function buildChooseJsWork(questionNo, letters) {
       if (wanted.indexOf(v) >= 0) {
         inp.checked = true;
         var q = String(inp.name || '').replace(/^answercheck/, '').replace(/^answer/, '');
-        var acc = q ? d.getElementById('answer' + q) : null;
-        if (acc) acc.value = inp.value;
+        // 多选：累加字母（AC 而不是最后一个 C）；单选/判断：直接写值
+        if (inp.type === 'checkbox') { multiAcc += String(inp.value); multiQid2 = q; }
+        else {
+          var acc0 = q ? d.getElementById('answer' + q) : null;
+          if (acc0) acc0.value = inp.value;
+        }
         try { lis[j].click(); } catch (e) {}
         clicked.push(v);
       }
+    }
+    if (multiQid2) {
+      var acc1 = d.getElementById('answer' + multiQid2);
+      if (acc1) acc1.value = multiAcc;
     }
 
     // 读回真实选中状态（以 input:checked 为准，不是我们以为点了什么）

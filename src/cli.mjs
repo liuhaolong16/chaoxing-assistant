@@ -3038,7 +3038,11 @@ async function cmdQuiz() {
         for (const x of r.results) log('  第 ' + x.no + ' 题 想要 ' + x.want + ' 实际 ' + x.got);
         log('');
         log('按钮: ' + r.button);
-        if (r.confirm) log('确认框: ' + JSON.stringify(r.confirm));
+        if (r.submitted) log('提交链路: ' + JSON.stringify(r.submitted));
+        if (r.verdict) {
+          log('回读 iframe: ' + (r.verdict.ok ? '✓ 已完成' : '✗ 仍是未完成') + (r.verdict.score ? `（成绩 ${r.verdict.score}）` : ''));
+          if (r.verdict.text) log('  ' + r.verdict.text);
+        }
         log('');
         log('★ 点选后的真实读回（以平台 input:checked 为准）：');
         for (const a of r.readback.slice(0, 8)) log('  第 ' + a.no + ' 题 qid=' + a.qid + ' 已选=' + JSON.stringify(a.selected));

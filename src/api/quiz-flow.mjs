@@ -69,6 +69,101 @@ export async function locateWorkFrame({ courseId, classId, personId, kid, sessio
   return { ok: false, reason: '遍历 num=0..12 没找到作业 iframe' };
 }
 
+/**
+ * 解析 workid（章节测验/作业）任务点的**真实签名入口 URL**。
+ *
+ * ## 为什么需要这一步（2026-11-30 实测）
+ *
+ * 直接拼 `work/doHomeWorkNew?workId=<guid>`、`/api/work?api=1` 全是 3004（无权限）。
+ * 原因是入口 URL 里有平台下发的 `ktoken` 与 `enc`，拼不出来。
+ *
+ * 正确路径是**站在 cards 页面里取**：
+ *   1. cards 页面（`/mooc-ans/knowledge/cards?...`）里，workid 任务点是一个
+ *      `<iframe jobid="work-<guid>">`，它内部又套了一层
+ *      `<iframe src="/mooc-ans/api/work?api=1&workId=...&ktoken=...&enc=...">`
+ *   2. 这一层内层 src 才是带签名的真入口；goto 它会被 302 到
+ *      `work/doHomeWorkNew?...&workAnswerId=...&workId=...`，题目正常渲染（实测 6 题）。
+ *
+ * 注意：选择器必须带 `^="work-"`。页面里第一个 `iframe[jobid]` 往往是**视频**，
+ * 早先的版本只取第一个，于是「明明有作业 iframe 却一直说找不到」。
+ */
+/** cards 页 URL（workid 任务点挂在它里面） */
+export function workCardsUrl({ courseId, classId, personId, kid }) {
+  return (
+    'https://mooc1.chaoxing.com/mooc-ans/knowledge/cards?clazzid=' +
+    classId +
+    '&courseid=' +
+    courseId +
+    '&knowledgeid=' +
+    kid +
+    '&num=0&ut=s&cpi=' +
+    personId +
+    '&mooc2=0'
+  );
+}
+
+/**
+ * 解析探针返回（纯函数，便于单测）：把 inner src 变成绝对 URL。
+ * 判不了必须显形，不返回空字符串冒充成功。
+ */
+export function parseWorkFrameProbe(raw) {
+  let pr = null;
+  try {
+    pr = JSON.parse(raw);
+  } catch {
+    return { ok: false, reason: '探针返回不是 JSON' };
+  }
+  if (!pr || typeof pr !== 'object') return { ok: false, reason: '探针返回为空' };
+  if (pr.err === 'no-work-frame') {
+    return {
+      ok: false,
+      reason: '这个知识点里没有 work- 开头的任务点 iframe（可能作业在另一张卡，或不是 workid 类型）',
+    };
+  }
+  if (pr.err) return { ok: false, reason: '读 work iframe 失败：' + pr.err };
+  if (!pr.inner) return { ok: false, pending: true, reason: 'work iframe 内层还没出现' };
+  let href;
+  try {
+    href = new URL(pr.inner, 'https://mooc1.chaoxing.com').href;
+  } catch {
+    return { ok: false, reason: '内层 src 不是合法 URL：' + String(pr.inner).slice(0, 80) };
+  }
+  // 只要 /api/work 这一层：模块页（/ananas/modules/work/）本身不带 ktoken，进去也拿不到题
+  if (!/\/api\/work/.test(href)) {
+    return { ok: false, reason: '内层 src 不是 /api/work（拿到的是 ' + href.slice(0, 80) + '）' };
+  }
+  return { ok: true, jobid: pr.jobid || '', url: href };
+}
+
+export async function resolveWorkEntry({ courseId, classId, personId, kid, session, waitMs = 6000 }) {
+  await session.goto(workCardsUrl({ courseId, classId, personId, kid }), waitMs);
+
+  const js = `JSON.stringify((function(){
+    var f = document.querySelector('iframe[jobid^="work-"]');
+    if (!f) return { err: 'no-work-frame' };
+    var d = null;
+    try { d = f.contentDocument; } catch (e) { return { err: 'cross-origin' }; }
+    var inner = d ? d.querySelector('iframe') : null;
+    var innerSrc = inner ? inner.src : '';
+    if (!innerSrc) {
+      var s = f.getAttribute('_src') || '';
+      if (s) innerSrc = s;
+    }
+    return { jobid: f.getAttribute('jobid') || '', outer: f.getAttribute('src') || '', inner: innerSrc };
+  })())`;
+
+  let last = null;
+  for (let i = 0; i < 6; i++) {
+    const raw = await session.evaluate(js);
+    const parsed = parseWorkFrameProbe(raw);
+    if (parsed.ok) return parsed;
+    last = parsed;
+    if (!parsed.pending) return parsed; // 结构性失败（没有 work iframe / 跨域）重试没意义
+    await new Promise((r) => setTimeout(r, 1000));
+  }
+  return last || { ok: false, reason: '没读到 work iframe 内层签名 src' };
+}
+
 /** 取题：抓 qid / 选项字母 / 题型，逐题截图，并写协议里的 HELP.json */
 export async function quizByKid({ courseId, classId, personId, kid, session, outDir }) {
   const loc = await locateWorkFrame({ courseId, classId, personId, kid, session });

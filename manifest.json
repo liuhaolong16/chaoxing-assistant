@@ -2,7 +2,7 @@
   "$comment": "本文件是「机器可读层」：任何 AI 客户端可以不读 Markdown，直接解析这里拿到能力清单。改命令时**必须同步这里**，否则 scripts/selftest.mjs 的一致性门会红。",
   "schemaVersion": "1",
   "contractVersion": "1.5.0",
-  "pkgVersion": "0.14.0",
+  "pkgVersion": "0.15.0",
   "entrypoints": {
     "cli": "cxa",
     "cliAlias": "cxstudy",
@@ -524,6 +524,33 @@
       "returns": {
         "ok": "{ok, total, items:[{name,size,isDir}]}",
         "caveat": "需要浏览器，约 8 秒（服务端签名的 enc 必须抓活的）"
+      }
+    },
+    {
+      "id": "jobs",
+      "cli": "cxa jobs",
+      "kind": "read",
+      "since": "0.15.0",
+      "stability": "beta",
+      "summary": "**任务点全景（只读）**：把「知识点 × 任务点」摊平成行，每个任务点给类型/名称/workId/jobid 与三态（可自动过 / 需作答 / 需人工）。`play --dry-run` 只给 `video 105 / other 9` 这种粗计数，`other` 里到底是章节测验还是别的、workId 是多少，这条命令说出来。",
+      "inputs": {
+        "required": [
+          "--cid",
+          "--clz"
+        ],
+        "optional": [
+          "--json",
+          "--kind（只看某一类，如 workid）",
+          "--refresh（忽略扫描缓存重扫）",
+          "--concurrency（默认 6）",
+          "--cpi"
+        ],
+        "onMissing": "缺 --cid/--clz 报错退出；会话失效时提示先跑 cxa auth login"
+      },
+      "returns": {
+        "ok": "{ok, course, progress, summary:{total,auto,needsAnswer,manual,failed,byKind}, rows:[{knowledgeId,title,kind,state,jobid,name,workId}]}",
+        "fail": "会话失效/参数缺失 → 退出码非 0",
+        "caveat": "只读 cards 接口，不改任何平台状态。扫描结果与 `cxa play` 共用缓存；改了解析器后要加 `--refresh` 才会重算（缓存里的旧结构不会自动失效）"
       }
     },
     {

@@ -38,6 +38,7 @@ import { listSources, validateSource, buildAddSourcePrompt, SOURCE_TEMPLATE, SOU
 import { listPanRoot } from './api/pan.mjs';
 import { fetchJobs, finishDocumentJob, finishReadJob } from './api/job.mjs';
 import { readScanCache, scanCacheFile, scanTargets, writeScanCache } from './api/job-scan.mjs';
+import { describeSummary, flattenTaskPoints, summarizeTaskPoints } from './api/taskpoints.mjs';
 import {
   LIST_QUESTIONS_JS,
   buildChooseJs,
@@ -50,7 +51,7 @@ import {
   WORK_READ_ANSWERS_JS,
   buildWorkButtonJs,
 } from './api/quiz.mjs';
-import { locateWorkFrame, quizByKid, quizByKidSubmit } from './api/quiz-flow.mjs';
+import { locateWorkFrame, quizByKid, quizByKidSubmit, resolveWorkEntry } from './api/quiz-flow.mjs';
 import { recordPlayEvidence } from './evidence/play.mjs';
 import { cmdLibrary } from './commands/library.mjs';
 import { aggregateVideoMinutes } from './study/exam-focus.mjs';
@@ -154,6 +155,8 @@ const USAGE = `
       --find <关键词>                      递归搜（配合 --download 一起下载）
       --download <目录>
   cxa play --cid <id> --clz <id>          后台连播视频（题目/文档跳过）
+  cxa jobs --cid <id> --clz <id> [--json]  任务点全景（只读）：每个任务点的类型/名称/workId + 能不能自动过
+      --kind workid                       只看某一类（workid=章节测验/作业）
   cxa today [--cid --clz] [--json]      今日聚合：今天课表 + 最近考试 + 待办/作业 +（可选）签到状态
   cxa today --inbox                      今日聚合 + 最近站内信（多开一次浏览器，约 10 秒）
   cxa work --cid <id> --clz <id> [--ics <目录>]  作业列表（只读）：状态/分数/截止；--ics 导出手机日历提醒
@@ -2810,6 +2813,114 @@ async function cmdFeedback() {
  * 作业任务点在 cards 页面里是 iframe（jobid 形如 work-<guid>），
  * 它的 _src 才是真接口。直接 goto _src 会 403 —— 必须在页面里把 _src 赋给 src。
  */
+/**
+ * `cxa jobs` —— 任务点全景（只读）。
+ *
+ * 为什么要有：`play --dry-run` 只给「video 105 / document 1 / other 9」，
+ * 而 `other` 里到底是不是章节测验、workId 是多少、能不能自动过，学生和 AI 都看不出来。
+ * 这条命令把「知识点 × 任务点」摊平，并显式标三态：可自动过 / 需作答 / 需人工。
+ *
+ * 它**不改平台任何状态**，只读 cards 接口；缓存与 play 共用（同一份 .cxstudy-scan）。
+ */
+async function cmdJobs() {
+  const courseId = num('cid');
+  const classId = num('clz');
+  if (!courseId || !classId) fail('需要 --cid 与 --clz（从 `cxa courses` 拿）');
+
+  const { authenticated, courses } = await listCourses();
+  if (!authenticated) fail('会话失效，先跑 `cxa auth login`');
+  const course = courses.find((c) => String(c.courseId) === String(courseId));
+  const personId = num('cpi', course && course.personId);
+  if (!personId) fail('无法确定 personId，请显式传 --cpi');
+
+  log(`课程: ${(course && course.name) || courseId}`);
+
+  const session = await ChromeSession.launch({
+    headless: !has('headed'),
+    cookies: loadCookies(),
+  });
+  try {
+    const data = await listChapters(session, { courseId, classId, personId });
+    if (data.progress) log(`平台进度: 已完成任务点 ${data.progress.done}/${data.progress.total}`);
+    const targets = data.chapters || [];
+
+    const scanFile = scanCacheFile(homeDir(), courseId, classId);
+    const cache = has('refresh') ? { entries: {} } : readScanCache(scanFile);
+    let lastLogged = 0;
+    const scan = await scanTargets({
+      targets,
+      fetchJobs: (o) => fetchJobs({ courseId, clazzId: classId, cpi: personId, includePassed: false, ...o }),
+      cache,
+      concurrency: num('concurrency', 6),
+      onProgress: ({ done, total }) => {
+        if (done - lastLogged >= 25 || done === total) {
+          lastLogged = done;
+          log(`  扫描 ${done}/${total}`);
+        }
+      },
+    });
+    writeScanCache(scanFile, scan.cache);
+
+    const entries = targets.map((t, i) => {
+      const r = (scan.results && scan.results[i]) || {};
+      return {
+        knowledgeId: t.knowledgeId,
+        title: t.title,
+        jobs: r.jobs || [],
+        error: r.error || '',
+        notOpen: Boolean(r.notOpen),
+      };
+    });
+
+    const only = arg('kind');
+    const rows = only ? flattenTaskPoints(entries).filter((r) => r.kind === only) : flattenTaskPoints(entries);
+    const summary = summarizeTaskPoints(rows);
+
+    if (has('json')) {
+      log(JSON.stringify({
+        ok: true,
+        course: (course && course.name) || String(courseId),
+        progress: data.progress || null,
+        summary: {
+          total: summary.total,
+          auto: summary.auto,
+          needsAnswer: summary.needsAnswer,
+          manual: summary.manual,
+          failed: summary.failed,
+          byKind: summary.byKind,
+        },
+        rows,
+      }, null, 2));
+      return 0;
+    }
+
+    log('');
+    log(describeSummary(summary));
+    if (summary.byKind && Object.keys(summary.byKind).length) {
+      log(`  明细: ${Object.entries(summary.byKind).sort((a, b) => b[1] - a[1]).map(([k, n]) => `${k} ${n}`).join(' / ')}`);
+    }
+    log('');
+    const stateText = { auto: '可自动过', 'needs-answer': '需作答', manual: '需人工' };
+    for (const r of rows) {
+      const bits = [`[${r.kind}]`, r.title];
+      if (r.name) bits.push(`· ${r.name}`);
+      bits.push(`(${stateText[r.state] || r.state})`);
+      if (r.workId) bits.push(`workId=${r.workId}`);
+      else if (r.jobid) bits.push(`jobid=${r.jobid}`);
+      if (r.error) bits.push(`⚠ ${r.error}`);
+      log('  ' + bits.join(' '));
+    }
+    if (!rows.length) log('  （没有未完成任务点）');
+    log('');
+    if (summary.auto) log(`下一步·自动过：cxa play --cid ${courseId} --clz ${classId}`);
+    if (summary.needsAnswer) log(`下一步·需作答：cxa quiz --cid ${courseId} --clz ${classId} --kid <知识点id> --dump（答案交给 AI，再 --submit）`);
+    if (summary.failed) log(`扫描失败 ${summary.failed} 个：重跑或加 --refresh（失败不记为完成）`);
+    return 0;
+  } finally {
+    await session.close();
+  }
+}
+
 async function cmdQuiz() {
   // ===== 模式 A：--kid（走 cards 里的作业 iframe）=====
   const kidNum = num('kid', 0);
@@ -2917,9 +3028,33 @@ async function cmdQuiz() {
         return 0;
       }
 
+      // --resolve：只把 workid 的真实签名入口 URL 解出来（只读，不进作业页）
+      if (has('resolve')) {
+        const r = await resolveWorkEntry({ courseId, classId, personId, kid: kidNum, session });
+        if (!r.ok) {
+          log('✗ ' + r.reason);
+          return 1;
+        }
+        log(r.url);
+        log('');
+        log(`下一步：cxa quiz --url "${r.url}" --dump`);
+        return 0;
+      }
+
       const r = await quizByKid({ courseId, classId, personId, kid: kidNum, session });
       if (!r.ok) {
         log('✗ ' + r.reason);
+        // 失败时不要只报「找不到」——把 workid 的签名入口解出来，让人/AI 能继续。
+        const entry = await resolveWorkEntry({ courseId, classId, personId, kid: kidNum, session });
+        if (entry.ok) {
+          log('');
+          log('已解到签名入口（cards 页 work iframe 内层 /api/work）：');
+          log(entry.url);
+          log('');
+          log(`用这条继续取题：cxa quiz --url "${entry.url}" --dump`);
+        } else {
+          log('（也没解到签名入口：' + entry.reason + '）');
+        }
         return 1;
       }
       // ---- --md：输出带 ![]() 的 markdown，让能读图的宿主一次看到全部题面 ----
@@ -3903,7 +4038,9 @@ async function main() {
       return cmdHeal();
     case 'feedback':
       return cmdFeedback();
-    case 'quiz':
+    case 'jobs':
+    return cmdJobs();
+  case 'quiz':
       return cmdQuiz();
     case 'mcp': {
       await import('../mcp/server.mjs');

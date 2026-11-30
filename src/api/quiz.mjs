@@ -45,6 +45,18 @@ export const LIST_QUESTIONS_JS = `JSON.stringify((function(){
       var li = lis[j];
       var numEl = li.querySelector('.num_option');
       var letter = numEl ? (numEl.innerText || '').trim() : '';
+      // 2026-11-30 实测（workid 章节测验 / doHomeWorkNew）：
+      // 选项字母不在 .num_option 里，而是 <input name="answer<qid>" type="radio" value="A">。
+      // 只认 .num_option 会得到「有题、但每道题的选项字母都是空」——截图能出、却永远提交不了。
+      if (!letter) {
+        var inp = li.querySelector('input[type=radio], input[type=checkbox]');
+        if (inp && inp.value) letter = String(inp.value).trim();
+      }
+      if (!letter) {
+        var aria = li.getAttribute('aria-label') || '';
+        var m = aria.match(/^\\s*([A-Za-z])/);
+        if (m) letter = m[1].toUpperCase();
+      }
       // 有些题的选项会重复出现同一个字母（例如一个空 li + 一个图片 li），
       // 所以保留 index，点击时按 index 而不是按字母找。
       opts.push({

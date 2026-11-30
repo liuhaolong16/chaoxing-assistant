@@ -79,6 +79,7 @@ cxa courses               # 拿 courseId / clazzId / cpi，后面几乎每个命
 | 未来 N 天：课+考试+空闲 | `cxa plan --days 14` |
 | 一段粘给 AI 的简报 | `cxa brief --days 7` |
 | 四六级 / 考研考什么 | `cxa info`（给官方入口和一般规律；**不猜院校政策**） |
+| 还剩哪些任务点 / 哪些要我自己答 | `cxa jobs --cid --clz [--json]`（只读；三态：可自动过 / 需作答 / 需人工） |
 
 ### 会写盘 / 会改平台状态（**必须先问用户**）
 
@@ -143,6 +144,16 @@ cxa library rediscover                # 失效时：带上次记录对比，先�
 ## 四、作业代答（协议已定，别自己发明）
 
 题目文字被私有字体混淆，**只能看截图**，所以这条链是**文件协议**而不是文本：
+
+**workid 先解入口**（`workId=` 拼不出，全 3004）：
+
+```
+cxa jobs --cid --clz --kind workid
+cxa quiz --cid --clz --kid <kid> --resolve
+cxa quiz --url "<URL>" --dump
+```
+
+坑见 `docs/WORKID-ENTRY.md`。
 
 ```
 cxa quiz --cid --clz --kid <kid> --dump
@@ -223,7 +234,7 @@ cxa quiz ... --answers .cxstudy-questions/quiz-<kid>/ANSWERS.json --save-only
 ## 九、给其他 AI 客户端
 
 - **支持 MCP** → `node mcp/server.mjs`，22 个工具：`cx_status` `cx_courses` `cx_chapters` `cx_exams` `cx_notices` `cx_materials` `cx_schedule` `cx_play` `cx_quiz` `cx_library` `cx_gates` `cx_stats` `cx_signin` `cx_doctor` `cx_today` `cx_work` `cx_examlist` `cx_score` `cx_inbox` `cx_pbl` `cx_handout` `cx_install`（装/修：CLI·扩展·技能；需解压包）
-- **有 shell** → `cxa <子命令> --json`（35 个命令，`--json` 出机器可读）
+- **有 shell** → `cxa <子命令> --json`（36 个命令，`--json` 出机器可读）
 - **只能读写文件** → `.captcha-tmp/`、`.cxstudy-questions/` 里的 JSON
 - **只能读文档** → `llms.txt`（一份自包含的完整说明）
 

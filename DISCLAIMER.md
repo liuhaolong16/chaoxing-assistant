@@ -26,7 +26,7 @@
 
 ### 关于两个历史遗留脚本（2026-11-29 说明）
 
-`scripts/auto-play-cdp.mjs` 与 `scripts/run-course.mjs` 是**早期实验脚本，不在 CLI（`cxa`）的 35 个命令里**。
+`scripts/auto-play-cdp.mjs` 与 `scripts/run-course.mjs` 是**早期实验脚本，不在 CLI（`cxa`）的 36 个命令里**。
 它们包含验证码 OCR 与「真人属性心跳」两段代码——**默认关闭**，只有显式传 `--ocr` / `--heartbeat` 才启用。
 上面的「不做」清单指**本项目的主张与交付面**：`cxa` 命令与 MCP 工具都不含这两项。
 历史脚本里保留这段代码是为了**不销毁历史证据**，不是推荐使用；若你不需要它们，删掉整个文件即可。

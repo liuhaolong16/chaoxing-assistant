@@ -156,9 +156,20 @@ export function parseCards(html, opts) {
     }
 
     if (type === 'workid') {
+      // 章节测验 / 作业任务点。
+      // 2026-11-30 实测（氢能与燃料电池 kid 1244314979）：
+      //   jobid   = "work-<guid>"        （带 work- 前缀，不是纯数字）
+      //   workId  = property.workid       （纯 guid，无前缀）
+      //   title   = property.title        （如「第一章氢能概述」）
+      //   worktype= "workA"
+      // 真入口 URL 不能就地拼（三种拼法都实测失败，见 cli.mjs 里 cmdPlay 的注释），
+      // 所以这里只把标识带出来，让上层用 `cxa jobs` 汇总、由人/AI 决定怎么进。
       jobs.push({
         type: 'workid',
         jobid: String(card.jobid || ''),
+        title: String(prop.title || ''),
+        workId: String(prop.workid || ''),
+        worktype: String(prop.worktype || ''),
         otherinfo: card.otherInfo || '',
         mid: card.mid || '',
         enc: card.enc || '',

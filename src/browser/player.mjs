@@ -219,8 +219,36 @@ export function rateGuardScript(target, { intervalMs = 800, maxFix = 500, window
   })()`;
 }
 
-/** 开始播放（静音 + 倍速守护），返回是否成功 */
-export async function startPlayback(session, { rate = 1.0, jobid = '' } = {}) {
+/**
+ * 读当前页面身份（被踢出时用来判断「是不是被赶到登录页」）。
+ *
+ * 只读三项：href / title / 前 160 字正文。**不点、不提交、不读凭据**。
+ */
+export async function probePage(session) {
+  const raw = await session.evaluate(`(function () {
+    try {
+      return JSON.stringify({
+        href: String(location.href || ''),
+        title: String(document.title || ''),
+        text: (document.body ? String(document.body.innerText || '') : '').replace(/\\s+/g, ' ').slice(0, 160),
+      });
+    } catch (e) { return 'null'; }
+  })()`);
+  if (!raw || raw === 'null') return null;
+  try {
+    return JSON.parse(raw);
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * 开始播放（静音 + 倍速守护 + 可选断点续播），返回是否成功。
+ *
+ * `resumeAt`：从第几秒接着播（被踢出重入时用）。0 表示从头。
+ * 只在 duration 已知时做跳转，跳到 `duration - 2` 封顶，避免「跳过头直接判结束」。
+ */
+export async function startPlayback(session, { rate = 1.0, jobid = '', resumeAt = 0 } = {}) {
   const base = await session.evaluate(`(async () => {
     var want = ${JSON.stringify(String(jobid || ''))};
     window.__cxaVideoJob = want;
@@ -255,6 +283,19 @@ export async function startPlayback(session, { rate = 1.0, jobid = '' } = {}) {
     if (targetNotReady) {
       // fallback to the first (loaded) clip is pointless here: it is a different task point.
       return 'target-not-ready:' + targetNotReady;
+    }
+    var resume = ${Number(resumeAt) || 0};
+    if (resume > 0 && isFinite(v.duration) && v.duration > 0) {
+      var to = Math.min(resume, Math.max(0, v.duration - 2));
+      if (to > 0) {
+        try {
+          v.currentTime = to;
+          var t1 = Date.now();
+          while (Date.now() - t1 < 4000 && v.seeking) {
+            await new Promise(function (r) { setTimeout(r, 100); });
+          }
+        } catch (e) {}
+      }
     }
     v.muted = true;
     v.volume = 0;
@@ -408,6 +449,8 @@ export async function playKnowledge(session, opts) {
     testSeconds = 0,
     sampleMs = 5000,
     stallLimit = 12,
+    /** 从第几秒接着播（被踢出后重入用；0 = 从头） */
+    resumeAt = 0,
     onProgress,
   } = opts;
 
@@ -422,7 +465,7 @@ export async function playKnowledge(session, opts) {
     });
   }
 
-  const started = await startPlayback(session, { rate, jobid });
+  const started = await startPlayback(session, { rate, jobid, resumeAt });
   if (started !== 'ok') {
     // 「目标视频还没加载出来」不是失败也不是完成，而是一个**显形的跳过**：
     // 同一知识点里第 2/3 个视频是懒加载，本轮拿不到就留给下一轮，别把它算成失败或成功。
@@ -495,6 +538,8 @@ export async function playKnowledge(session, opts) {
   });
 
   let tick = 0;
+  /** 最近一次「视频还在」的采样：元素消失后靠它判断是播完还是被中断 */
+  let lastKnown = null;
 
   while (Date.now() < deadline) {
     await new Promise((resolve) => setTimeout(resolve, sampleMs));
@@ -522,6 +567,11 @@ export async function playKnowledge(session, opts) {
 
     if (!sample.gone) {
       if (sample.duration) durationSec = Math.round(Number(sample.duration));
+      lastKnown = {
+        currentTime: Number(sample.currentTime) || 0,
+        duration: Number(sample.duration) || null,
+        ended: sample.ended === true,
+      };
       samples.push({
         t: Math.round((Date.now() - startedAt) / 100) / 10,
         currentTime: Math.round((Number(sample.currentTime) || 0) * 10) / 10,
@@ -530,12 +580,19 @@ export async function playKnowledge(session, opts) {
     }
 
     if (sample.gone) {
+      // **不能默认当「播完」**：iframe 消失有三种来源——正常播完（轮到下一个/页面换卡）、
+      // 被踢出（跳登录页 / 跳课程首页 / 多端登录提示）、页面自己刷新。
+      // 这里只记事实（页面落点 + 最后已知进度），「算不算播完」交给 recover.mjs 判。
+      const page = await probePage(session);
       return ev({
         status: 'played',
         kind: 'video',
         duration: info.videoEl.duration,
         seconds: Math.round((Date.now() - startedAt) / 1000),
-        memo: '元素消失，视为结束',
+        memo: '元素消失（中断或结束，由 recover 层判定）',
+        gone: true,
+        page,
+        lastKnown,
       });
     }
 

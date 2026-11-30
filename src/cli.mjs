@@ -58,6 +58,8 @@ import { cmdLibrary } from './commands/library.mjs';
 import { aggregateVideoMinutes } from './study/exam-focus.mjs';
 import { ChromeSession } from './browser/cdp.mjs';
 import { playKnowledge, inspectKnowledge } from './browser/player.mjs';
+import { playWithRecovery } from './browser/recover.mjs';
+import { kickReasonText } from './browser/kick.mjs';
 import { fetchCourseStats } from './api/stats.mjs';
 import { fetchSignin } from './api/signin.mjs';
 import { fetchWorkList, workToICS } from './api/work.mjs';
@@ -159,6 +161,7 @@ const USAGE = `
       --limit <n>                         本次最多处理 n 个**有待办任务点**的知识点
                                           （先扫全部、跳过已完成的，再套 n —— 不是「前 n 个知识点」）
       --from <kid>                        从该知识点开始（长课程接力，不必每次从第一章）
+      --max-reentry <n>                   被踢/被切断后最多重入几次（默认 3，0 = 关掉抗踢）
       --rate <x>                          倍率（默认 1.0；平台可能记录倍率）
       --refresh                           重建扫描缓存
   cxa jobs --cid <id> --clz <id> [--json]  任务点全景（只读）：每个任务点的类型/名称/workId + 能不能自动过
@@ -2232,8 +2235,9 @@ async function cmdPlay() {
         if (kind === 'video') {
           if (skipVideo) { log(`  （--skip-video，跳过视频）`); continue; }
           // 视频要真播，单独走 playKnowledge（它会自己再 goto 一次，多几秒但逻辑独立）
+          // 外面再套一层抗踢自愈（recover.mjs）：被踢/被切断就回到断点续播，最多 --max-reentry 次。
           let lastMarker = -1;
-          const result = await playKnowledge(session, {
+          const result = await playWithRecovery(session, {
             courseId,
             classId,
             personId,
@@ -2243,6 +2247,11 @@ async function cmdPlay() {
             jobid: String(job.jobid || ''),
             rate,
             testSeconds: num('test-seconds', 0),
+            // 抗踢：被打断最多重入几次（0 = 关掉，退化成旧行为）
+            maxReentry: num('max-reentry', 3),
+            onKick: (k) => {
+              log(`  · ⚠ 中断：${kickReasonText(k.reason)}（已播 ${Math.round(k.playedSec)}s${k.missing ? `，缺 ${k.missing}s` : ''}）→ 回到断点续播`);
+            },
             onProgress: (p) => {
               if (p.dismissed) log('  （已关闭弹窗）');
               const marker = Math.floor((p.currentTime || 0) / 30);
@@ -2292,6 +2301,12 @@ async function cmdPlay() {
               log(`  · ⚠ 没读到倍速守护统计 —— 这段可能一直在 1x 播，别当成 2x 完成了`);
             }
           }
+          if (result.kicks && result.kicks.length) {
+            log(
+              `  · 中途被打断 ${result.kicks.length} 次（${result.kicks.map((k) => k.reason).join(' → ')}），` +
+                `已断点续播，共尝试 ${result.attempts} 次`,
+            );
+          }
           if (result.status === 'played') {
             handled += 1;
             touchedThisKid = true;
@@ -2302,6 +2317,11 @@ async function cmdPlay() {
             log(`  ✓ 视频播完 ${result.seconds ?? '?'}s`);
           }
           else if (result.status === 'skipped') { skippedNow += 1; log(`  视频跳过（${result.kind}）`); }
+          else if (result.status === 'kicked') {
+            failed += 1;
+            log(`  ✖ 被踢出，已停止重入：${result.memo || ''}`);
+            log('    处理：cxa auth login 重新登录后，用 --from 指定这个知识点继续（不必从头）。');
+          }
           else {
             failed += 1;
             log(`  ✖ 视频 ${result.status}${result.memo ? '：' + result.memo : ''}`);

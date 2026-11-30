@@ -143,6 +143,28 @@
       }
     },
     {
+      "id": "install",
+      "cli": null,
+      "mcp": "cx_install",
+      "kind": "write",
+      "since": "0.14.0",
+      "stability": "experimental",
+      "summary": "安装/修复本助手的三部分（CLI 入口 / 浏览器扩展 / 宿主技能）。需要用户先把安装包解压，用 pkg 指向那个目录；找不到包会如实报错并列出试过的路径，不假装装好。",
+      "inputs": {
+        "required": [],
+        "optional": [
+          "target: all|cli|extension|skill",
+          "pkg: <解压目录>",
+          "check: true 只探测不写盘"
+        ],
+        "onMissing": "pkg 缺失时在 CX_PKG / Downloads / Documents 下找 install-node.mjs；都找不到则 ok:false + tried[]"
+      },
+      "returns": {
+        "ok": "{ok, pkg, script, target, check, code, out, next}",
+        "caveat": "这是**写操作**（会改宿主技能目录 / 写 shim / 可能装扩展）。check:true 时不写盘。退出码 3=缺运行环境、4=包不完整、5=工具数不对、6=桥没起来。"
+      }
+    },
+    {
       "id": "signin",
       "cli": "cxa signin",
       "mcp": "cx_signin",

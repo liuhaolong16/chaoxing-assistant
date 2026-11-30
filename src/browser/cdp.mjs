@@ -18,6 +18,76 @@ import { AUDIO_MUTE_SOURCE } from './audio-mute.mjs';
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
+/**
+ * 构造浏览器启动参数（**纯函数，可单测**）。
+ *
+ * 抽出来的理由：这些参数决定「窗口在不在前台」，而那是实测里 8 分钟折腾的根因。
+ * 如果参数逻辑埋在 launch() 里，就只能靠真开一次浏览器才能验——太贵。
+ * 抽成纯函数后，测「foreground 会不会带 --new-window / 会不会和 offScreen 打架」不发一个进程。
+ *
+ * @param {{headless?:boolean, offScreen?:boolean, foreground?:boolean, port:number, profileDir:string}} o
+ * @returns {string[]}
+ */
+export function buildBrowserArgs(o) {
+  const baseArgs = [
+    `--remote-debugging-port=${o.port}`,
+    `--user-data-dir=${o.profileDir}`,
+    '--no-first-run',
+    '--no-default-browser-check',
+    '--autoplay-policy=no-user-gesture-required',
+    '--mute-audio',
+    '--disable-background-timer-throttling',
+    '--disable-backgrounding-occluded-windows',
+    '--disable-renderer-backgrounding',
+    '--disable-features=Translate,MediaRouter',
+  ];
+
+  if (o.headless) {
+    return ['--headless=new', '--disable-gpu', '--disable-dev-shm-usage', '--window-size=1280,860', ...baseArgs];
+  }
+
+  // 前台模式优先于 offScreen：两个一起传时按"要让用户看见"处理（一个要藏一个要显，逻辑上互斥）
+  if (o.foreground) {
+    return ['--new-window', '--start-maximized', '--window-position=0,0', ...baseArgs];
+  }
+
+  return [
+    '--window-size=960,700',
+    ...(o.offScreen ? ['--window-position=-2500,-2500'] : []),
+    ...baseArgs,
+  ];
+}
+
+/**
+ * 把某个 pid 的主窗口拉到前台（仅 Windows）。
+ *
+ * 为什么用 PowerShell 而不是 native 模块：项目是**零第三方依赖**的，
+ * 为一个"锦上添花"的抢焦点引入 node-gyp 编译链不值得。
+ *
+ * 纪律：**失败一律静默**。抢不到焦点不该让登录失败——用户仍然可以自己点任务栏。
+ * 用 detached + unref，不阻塞也不进入事件循环退出等待。
+ */
+function focusWindowOf(pid) {
+  if (process.platform !== 'win32' || !pid) return;
+  try {
+    const child = spawn(
+      'powershell',
+      [
+        '-NoProfile',
+        '-NonInteractive',
+        '-Command',
+        // 等窗口真正画出来再抢；失败吞掉
+        `Start-Sleep -Milliseconds 1200; try { (New-Object -ComObject WScript.Shell).AppActivate(${pid}) | Out-Null } catch {}`,
+      ],
+      { stdio: 'ignore', windowsHide: true },
+    );
+    child.on('error', () => {});
+    child.unref();
+  } catch {
+    /* 抢焦点是尽力而为，不能影响登录 */
+  }
+}
+
 function assertWebSocket() {
   if (typeof globalThis.WebSocket !== 'function') {
     throw new Error(
@@ -49,6 +119,11 @@ export class ChromeSession {
    * @param {string} [opts.chromePath]
    * @param {boolean} [opts.headless=true]
    * @param {boolean} [opts.offScreen=false] 有头但窗口移到屏幕外（部分站点对 headless 更敏感时使用）
+   * @param {boolean} [opts.foreground=false]
+   *   **登录场景用**：新开窗口 + 最大化 + 拉到屏幕左上角，并在启动后尝试抢前台。
+   *   为什么需要：宿主 AI 的窗口常常盖在上面，用户/模型都找不到那个浏览器，
+   *   实测会让一次登录耗掉 8 分钟（一路在"切窗口 / 恢复窗口 / 移开别的窗口"）。
+   *   与 offScreen 互斥（一个要藏、一个要显），同时传时 foreground 优先。
    * @param {Record<string,string>} [opts.cookies]
    * @param {string} [opts.cookieDomain='.chaoxing.com']
    * @param {number} [opts.port=0] 0 = 自动挑一个
@@ -58,29 +133,11 @@ export class ChromeSession {
     const chromePath = opts.chromePath || findChrome();
     const headless = opts.headless !== false;
     const offScreen = Boolean(opts.offScreen);
+    const foreground = Boolean(opts.foreground);
     const port = opts.port || 9300 + Math.floor(Math.random() * 500);
     const profileDir = fs.mkdtempSync(path.join(os.tmpdir(), 'cx-toolkit-'));
 
-    const baseArgs = [
-      `--remote-debugging-port=${port}`,
-      `--user-data-dir=${profileDir}`,
-      '--no-first-run',
-      '--no-default-browser-check',
-      '--autoplay-policy=no-user-gesture-required',
-      '--mute-audio',
-      '--disable-background-timer-throttling',
-      '--disable-backgrounding-occluded-windows',
-      '--disable-renderer-backgrounding',
-      '--disable-features=Translate,MediaRouter',
-    ];
-
-    const args = headless
-      ? ['--headless=new', '--disable-gpu', '--disable-dev-shm-usage', '--window-size=1280,860', ...baseArgs]
-      : [
-          '--window-size=960,700',
-          ...(offScreen ? ['--window-position=-2500,-2500'] : []),
-          ...baseArgs,
-        ];
+    const args = buildBrowserArgs({ headless, offScreen, foreground, port, profileDir });
 
     const child = spawn(chromePath, args, { stdio: 'ignore' });
 
@@ -89,6 +146,9 @@ export class ChromeSession {
       child.kill();
       throw new Error('Chrome 的 DevTools 端口未就绪，可能是启动失败或被安全软件拦截。');
     }
+
+    // 抢一次前台：失败一律忽略（拿不到焦点不该让登录失败），也不阻塞主流程。
+    if (foreground) focusWindowOf(child.pid);
 
     const session = new ChromeSession({ child, port, profileDir, version });
     await session._connect();

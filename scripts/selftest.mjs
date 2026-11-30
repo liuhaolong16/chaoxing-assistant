@@ -115,18 +115,24 @@ record('USAGE 有命令', declared.length > 0, `${declared.length} 个：${decla
 // 命令名的单一真源是 manifest.json —— 不要在脚本里手抄第二份（手抄的那份已经漂过一次：
 // 0.10.0 加了 library，这里的白名单没跟上，于是「有处理器」和「USAGE 里有没有」都不查它）。
 const manifestForCmds = JSON.parse(fs.readFileSync(path.join(ROOT, 'manifest.json'), 'utf8'));
-const capIds = manifestForCmds.capabilities.map((c) => c.id).sort();
-const KNOWN_HANDLERS = new Set(capIds);
+const allCapIds = manifestForCmds.capabilities.map((c) => c.id).sort();
+// 只有**声明了 CLI** 的能力才该出现在 USAGE 里。
+// 反例：cx_install 是纯 MCP 能力（cli: null），它没有 `cxa install` 这个子命令，
+// 用 allCapIds 去要求它出现在 help 里会永远红 —— 2026-11-30 加 cx_install 时踩到。
+const capIds = manifestForCmds.capabilities.filter((c) => c.cli).map((c) => c.id).sort();
+const KNOWN_HANDLERS = new Set(allCapIds);
 const missingRoute = declared.filter((c) => !KNOWN_HANDLERS.has(c));
 record('命令都有处理器', missingRoute.length === 0, missingRoute.length ? `未接路由：${missingRoute.join(', ')}` : '全部接上');
 
-// USAGE 是 `cxa --help` 的全部内容。manifest 里有、USAGE 里没有 = 用户看不见这个能力，
+// USAGE 是 `cxa --help` 的全部内容。manifest 里声明有 CLI、USAGE 里却没有 = 用户看不见这个能力，
 // 等于没交付（0.10.0 的 library 就是这样藏了三天的）。
 const invisible = capIds.filter((c) => !declared.includes(c));
 record(
   'USAGE 覆盖全部命令',
   invisible.length === 0,
-  invisible.length ? `cxa --help 里看不到：${invisible.join(', ')}` : `${capIds.length} 个命令都在`,
+  invisible.length
+    ? `cxa --help 里看不到：${invisible.join(', ')}`
+    : `${capIds.length} 个 CLI 能力都在（另有 ${allCapIds.length - capIds.length} 个纯 MCP 能力，本就不在 help 里）`,
 );
 
 /* ---------------------------------------------------------------- 5. MCP */
@@ -144,9 +150,11 @@ for (const line of mcpOut) {
     /* 非 JSON 行（比如 ready 提示）跳过 */
   }
 }
-// 加 MCP 工具时必须改这里（2026-11-29 从 20 加到 21，加的 cx_handout）
+// 加 MCP 工具时必须改这里。
 // 不改成动态长度：期望值写死才能抓到「工具被误删」—— 动态取的话少一个也看不出来。
-const EXPECTED_TOOLS = 21;
+//   2026-11-29 从 20 加到 21（加的 cx_handout）
+//   2026-11-30 从 21 加到 22（加的 cx_install —— 这是**标准变化**：真多了一个工具）
+const EXPECTED_TOOLS = 22;
 record(
   'MCP 工具',
   toolNames.length === EXPECTED_TOOLS,

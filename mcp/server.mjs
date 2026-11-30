@@ -35,6 +35,9 @@ import { fetchInbox } from '../src/api/inbox.mjs';
 import { fetchPbl } from '../src/api/pbl.mjs';
 import { runGates, summarize } from '../src/gates/index.mjs';
 import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { spawnSync } from 'node:child_process';
 
 // 版本从 package.json 动态读取，避免 serverInfo 与包版本漂移（曾硬编码 0.2.0）。
 const PKG_VERSION = (() => {
@@ -1073,6 +1076,88 @@ const tools = {
       }
 
       return { ok: false, reason: `未知 action：${action}` };
+    },
+  },
+
+  cx_install: {
+    description:
+      '安装/修复本助手的三部分（CLI 入口 / 浏览器扩展 / 宿主技能）。' +
+      '**需要一个解压后的安装包**：用 pkg 指向那个目录（含 install-node.mjs）。' +
+      '找不到包会如实报错并列出试过的路径 —— 不会假装装好。',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        target: {
+          type: 'string',
+          enum: ['cli', 'extension', 'skill', 'all'],
+          description: '装哪一部分，默认 all',
+        },
+        pkg: { type: 'string', description: '解压后的安装包目录（含 install-node.mjs / SKILL.md）' },
+        check: { type: 'boolean', description: 'true = 只探测不写盘' },
+      },
+      additionalProperties: false,
+    },
+    async run(args = {}) {
+      const target = args.target || 'all';
+      const check = Boolean(args.check);
+
+      // 找安装包：显式 pkg → CX_PKG 环境变量 → 几个常见落点
+      const candidates = [
+        args.pkg,
+        process.env.CX_PKG,
+        path.join(os.homedir(), 'Downloads', 'cxstudy-assistant'),
+        path.join(os.homedir(), 'Documents', 'cxstudy-assistant'),
+      ].filter(Boolean);
+
+      let pkgDir = null;
+      for (const c of candidates) {
+        const d = path.resolve(String(c));
+        if (fs.existsSync(path.join(d, 'install-node.mjs'))) {
+          pkgDir = d;
+          break;
+        }
+      }
+
+      if (!pkgDir) {
+        return {
+          ok: false,
+          reason: '没有找到安装包（目录里没有 install-node.mjs）',
+          tried: candidates.map((c) => path.resolve(String(c))),
+          next:
+            '把 cxstudy-assistant-full.zip 解压到任意目录，再用 pkg 参数指向它；' +
+            '或直接 `npm i -g cxstudy-toolkit` 先把 CLI 装上，扩展和技能再走手装。',
+        };
+      }
+
+      // cx-boot.mjs 是四路编排入口；没有它（老包）就退回单装 CLI
+      const boot = path.join(pkgDir, 'cx-boot.mjs');
+      const hasBoot = fs.existsSync(boot);
+      const script = hasBoot ? boot : path.join(pkgDir, 'install-node.mjs');
+      const argv = hasBoot ? [target] : [];
+      if (check) argv.push('--check');
+      argv.push('--json');
+
+      const r = spawnSync(process.execPath, [script, ...argv], {
+        cwd: pkgDir,
+        encoding: 'utf8',
+        timeout: 240000,
+        windowsHide: true,
+      });
+
+      return {
+        ok: r.status === 0,
+        pkg: pkgDir,
+        script: path.basename(script),
+        target,
+        check,
+        code: r.status,
+        // 只回尾部：安装器会打印几十行，全量回给模型没意义
+        out: `${r.stdout || ''}${r.stderr || ''}`.slice(-4000),
+        next:
+          r.status === 0
+            ? '装好了。让用户重开一个会话，再说「看下我这周的课」。'
+            : '没装成。看 out 末尾的失败码：3=缺运行环境，4=包不完整，5=工具数不对，6=桥没起来。',
+      };
     },
   },
 };

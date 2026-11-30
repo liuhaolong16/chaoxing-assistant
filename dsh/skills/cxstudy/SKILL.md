@@ -37,6 +37,18 @@ cxa courses               # 拿 courseId / clazzId / cpi，后面几乎每个命
 登录后最主要的用途是**真实播放过任务点**（`cxa play --cid --clz`）：视频按真实时长播、平台按真实完成记账，**不是刷课**。课表 / 提醒 / 推送都是可选项，用户不要就别装。
 **不要瞎猜课程名**，有重名课时用 `--cid --clz`。
 
+### 三条硬约束（都是实测踩出来的，别绕）
+
+1. **登录只认 `cxa auth login` 的返回值，不许去找用户要证据。**
+   它内部轮询 cookie，真出现了才返回 `ok`。曾经有模型让用户「贴一下现在的网址」，
+   用户贴回来的是 `... settings/info javascript:void(0);` —— 那是页面元素文本，不是凭据。
+   **判不了就等它超时，别发明判据。**
+2. **把技能装到宿主的 `.user_skills\`，不要装进 `.skills\`。**
+   `.skills\` 是宿主**内置**技能目录（豆包那边 107 个都在里面，平台会校验/升级），
+   `.user_skills\` 才是用户技能。装错地方，宿主一升级就可能被清掉。
+3. **装技能只需要 5 个文件**：`SKILL.md` + 它引用的 `AGENT-CONTRACT.md` / `llms.txt` / `manifest.json` / `library.json`。
+   不要把整个 `docs\`（37 份）一起塞进去 —— 技能槽有条目上限，塞满会让**下一次**安装失败。
+
 ---
 
 ## 二、命令分诊（用户说 X → 跑 Y）
@@ -212,7 +224,7 @@ cxa quiz ... --answers .cxstudy-questions/quiz-<kid>/ANSWERS.json --save-only
 
 ## 九、给其他 AI 客户端
 
-- **支持 MCP** → `node mcp/server.mjs`，21 个工具：`cx_status` `cx_courses` `cx_chapters` `cx_exams` `cx_notices` `cx_materials` `cx_schedule` `cx_play` `cx_quiz` `cx_library` `cx_gates` `cx_stats` `cx_signin` `cx_doctor` `cx_today` `cx_work` `cx_examlist` `cx_score` `cx_inbox` `cx_pbl` `cx_handout`
+- **支持 MCP** → `node mcp/server.mjs`，22 个工具：`cx_status` `cx_courses` `cx_chapters` `cx_exams` `cx_notices` `cx_materials` `cx_schedule` `cx_play` `cx_quiz` `cx_library` `cx_gates` `cx_stats` `cx_signin` `cx_doctor` `cx_today` `cx_work` `cx_examlist` `cx_score` `cx_inbox` `cx_pbl` `cx_handout` `cx_install`（装/修：CLI·扩展·技能；需解压包）
 - **有 shell** → `cxa <子命令> --json`（35 个命令，`--json` 出机器可读）
 - **只能读写文件** → `.captcha-tmp/`、`.cxstudy-questions/` 里的 JSON
 - **只能读文档** → `llms.txt`（一份自包含的完整说明）

@@ -45,19 +45,32 @@ export async function waitForLogin(session, opts = {}) {
 
 /**
  * 启动交互式登录流程。
+ *
+ * ## 调用方能依赖的唯一登录判据
+ * **只有本函数的返回值**（`{ok, cookieCount}`）——它内部轮询 `Network.getAllCookies`，
+ * cookie 真的出现才返回 ok。调用方（含 AI）**不得**转而问用户"你登录了吗 / 贴个链接给我"：
+ * 实测有模型让用户贴了 `... settings/info javascript:void(0);` 当证据，
+ * 那是页面元素文本，不是任何有效凭据 —— 属于「判不了就找人要证据」的假绿。
+ *
  * @param {{timeoutMs?:number, chromePath?:string, logger?:(msg:string)=>void}} [opts]
  */
 export async function loginInteractive(opts = {}) {
   const log = opts.logger || ((msg) => console.log(msg));
 
+  // foreground: 新窗口 + 最大化 + 抢一次前台。
+  // 不加这个的话，宿主 AI 自己的窗口会盖住浏览器，用户和模型都找不到它 ——
+  // 实测一次登录因此耗掉 8 分钟（一路在切窗口/恢复窗口/移开别的窗口）。
   const session = await ChromeSession.launch({
     headless: false,
+    foreground: true,
     chromePath: opts.chromePath,
     cookies: {},
   });
 
   try {
-    log('已打开登录窗口，请在浏览器里完成学习通登录（扫码或账号密码均可）。');
+    log('已打开登录窗口（已设成最大化并尽量拉到最前）。');
+    log('  请在浏览器里完成学习通登录（扫码或账号密码均可）。');
+    log('  如果没看到窗口：看任务栏的浏览器图标，或按 Alt+Tab —— 别去别的地方找。');
     await session.goto(LOGIN_URL, 4000);
 
     const result = await waitForLogin(session, {
@@ -66,7 +79,10 @@ export async function loginInteractive(opts = {}) {
     });
 
     if (!result.ok) {
-      throw new Error('等待登录超时。请重试，或在浏览器里确认已登录后再跑一次。');
+      throw new Error(
+        '等待登录超时。窗口可能被别的窗口挡住了：看任务栏或按 Alt+Tab 找到那个浏览器。\n' +
+          '  确认已登录后再跑一次即可（不用重复登录）。',
+      );
     }
 
     const file = saveCookies(result.cookies);

@@ -7,8 +7,9 @@
 ## 这是什么
 
 超星学习通小助手。命令行 `cxa`（旧别名 `cxstudy`），**零第三方依赖**，Node ≥ 22。
-三种接入形态：CLI（`cxa <子命令> --json`）、MCP server（`node mcp/server.mjs`，21 个工具）、
+三种接入形态：CLI（`cxa <子命令> --json`）、MCP server（`node mcp/server.mjs`，22 个工具）、
 文件协议（`.captcha-tmp/`、`.cxstudy-questions/` 里读写 JSON）。
+装/修走 `cx_install`（MCP，需先解压安装包并用 pkg 指向它）。
 
 四个人类入口：
 

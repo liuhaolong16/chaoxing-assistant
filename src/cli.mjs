@@ -21,6 +21,7 @@ import { buildDigest, renderDigest } from './study/digest.mjs';
 import { buildHandout } from './study/handout.mjs';
 import { buildScoreCsv } from './study/score-csv.mjs';
 import { loginInteractive } from './auth/login.mjs';
+import { runKeepalive } from './auth/keepalive.mjs';
 import { listCourses, matchCourse } from './api/courses.mjs';
 import { listChapters } from './api/chapters.mjs';
 import { shouldHintHeaded, hintLines } from './play/hint.mjs';
@@ -134,6 +135,9 @@ const USAGE = `
   cxa setup                           开箱向导：环境→登录→验证→选提醒→（可选）推送。**新人第一条**
   cxa auth login                      打开浏览器手动登录并保存 cookie
   cxa auth status                     检查当前会话是否可用
+  cxa auth keepalive [--minutes 480] [--interval 15] [--once] [--json]
+                                      定时查会话还活着没（只读鉴权接口，不登录、不提交）；
+                                      --once 只查一次，适合挂计划任务（失效时退出码 1）
   cxa auth import <文件>               从浏览器导出的 cookie 文件导入
 
   cxa 是主命令；cxstudy 是等价的旧别名，两者可互换。
@@ -245,6 +249,31 @@ async function cmdAuth() {
     if (!Object.keys(cookies).length) fail('该文件里没有解析出任何 cookie');
     const saved = saveCookies(cookies);
     log(`已导入 ${Object.keys(cookies).length} 个 cookie 到 ${saved}`);
+    return 0;
+  }
+  if (sub === 'keepalive') {
+    const minutes = Math.max(0, num('minutes', 60));
+    // 最小 1 分钟：日志里显示的间隔必须和实际 sleep 一致，别出现「说 0.5 分实际 1 分」
+    const intervalMin = Math.max(1, num('interval', 10));
+    const once = has('once');
+
+    if (has('json')) {
+      const r = await runKeepalive({ minutes, intervalMin, once, logger: () => {} });
+      log(JSON.stringify({ ok: r.ok, checks: r.checks, reason: r.reason, history: r.history }, null, 2));
+      return r.ok ? 0 : 1;
+    }
+
+    log(
+      `保活：${once ? '只查一次' : `每 ${intervalMin} 分钟查一次，最长 ${minutes} 分钟`}` +
+        '（只读鉴权接口，不登录、不提交任何东西）',
+    );
+    const r = await runKeepalive({ minutes, intervalMin, once, logger: log });
+    if (!r.ok) {
+      log('✖ 会话已失效：' + (r.reason || ''));
+      log('  处理：cxa auth login 重新登录；之后可再开保活，或把 `cxa auth keepalive --once` 挂到计划任务里。');
+      return 1;
+    }
+    log(`✓ 保活结束：共查 ${r.checks} 次，会话仍然可用`);
     return 0;
   }
   // status
@@ -2249,8 +2278,16 @@ async function cmdPlay() {
             testSeconds: num('test-seconds', 0),
             // 抗踢：被打断最多重入几次（0 = 关掉，退化成旧行为）
             maxReentry: num('max-reentry', 3),
-            onKick: (k) => {
+            onKick: async (k) => {
               log(`  · ⚠ 中断：${kickReasonText(k.reason)}（已播 ${Math.round(k.playedSec)}s${k.missing ? `，缺 ${k.missing}s` : ''}）→ 回到断点续播`);
+              // 重入前把 cookie **重新读一遍**：如果你在中断期间已经 `cxa auth login` 过，
+              // 新 cookie 会当场补进这个浏览器会话，不必等本轮结束再重跑。
+              try {
+                const fresh = loadCookies();
+                if (fresh && Object.keys(fresh).length) await session.setCookies(fresh);
+              } catch {
+                /* cookie 文件读不到不影响续播 */
+              }
             },
             onProgress: (p) => {
               if (p.dismissed) log('  （已关闭弹窗）');

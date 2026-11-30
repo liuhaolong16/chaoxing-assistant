@@ -56,7 +56,7 @@ export async function playWithRecovery(session, opts = {}) {
       missing: verdict.missing ?? null,
     };
     kicks.push(kick);
-    if (onKick) onKick(kick, last);
+    if (onKick) await onKick(kick, last);
 
     // 登录态坏了重入也没用：立刻交回上层，让用户/上层去重新登录
     if (verdict.reason === 'login') {

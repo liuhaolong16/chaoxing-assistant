@@ -67,6 +67,31 @@ https://mooc1.chaoxing.com/mycourse/studentstudy?chapterId=...&courseId=...&claz
 
 这也是为什么本工具的 CLI（`cxa play`）永远不记账：它用的就是 cards 直链。
 
+## 扩展记录到底存在哪（别找错文件）
+
+想查「装没装」，看 `%LOCALAPPDATA%\<浏览器>\User Data\<profile>\Secure Preferences`，不是 `Preferences`。
+
+- Chromium 把 `extensions.settings` 划进受保护偏好（`chrome_pref_service_factory.cc` 里 `kExtensions` 走 `SPLIT`），拆分后落在 `Secure Preferences`；`Preferences` 里这个键通常是空的。
+- 每条记录带 `location`：`4` = 加载已解压（我们的形态），`1` = 商店装，`3` = 外部注册表，`5`/`10` = 组件。
+- 只有 `location=4` 才把 `path` 当绝对路径存；打包装的存相对 `id\ver_0`，组件扩展的 path 经常指向已删除的旧版本目录——**所以「path 不存在」不能当坏了判**。
+- 卸载后经常留「墓碑」：只剩 `state` 壳子，没有 `location/manifest/path`。这些条目不算数，统计时要扣掉（`cxa ext status` 会单独报残留条数）。
+
+## 扩展 ID 是路径算出来的
+
+未解压扩展的 ID = `sha256(路径)` 前 16 字节映射到 `a`–`p`，由 Chromium 内部完成，路径还经过一次规范化，**离线算不准**。已用本机安装记录反验：同一份内容换个目录，ID 就变了。
+
+```
+D:\deep seek工作区3\cxstudy-toolkit\extension  → ifncmmbnoohhmdocfneaplcooeodiini
+D:\cxid\extension                             → kabhpnnigmmcbeddihhdnecahbocmgmn
+```
+
+后果有两条：
+
+1. 扩展的 `chrome.storage.local` 按 ID 分目录存（`Local Extension Settings\<ID>`）。**换路径重挂 = 换 ID = 旧开关和已播记录全看不到**。所以路径要固定，别随手挪。
+2. 想提前知道「这个目录装进去是什么 ID」，别自己算，问浏览器——`cxa ext id --path <目录>` 读现有记录；没装过就加 `--oracle`，它会起一个临时 Chrome（约 0.5 秒，屏幕闪一下空白窗口）用 CDP `Extensions.loadUnpacked` 现场算。
+
+`cxa ext doctor` 就是给「路径烂了」这种情况收尾的：把仓库里的 `extension` 复制到固定目录 `%LOCALAPPDATA%\cxstudy\extension`，再给三步人工操作（移除旧记录 → 加载这个固定目录 → 以后只挪这个目录）。不能替人改：`Secure Preferences` 带 `super_mac`，外面改一个字节整条记录就被丢弃。
+
 ## 已知坑：页面上有多个 `<video>`
 
 学习通的播放页不止一个 video 元素——可能有预加载壳、隐藏元素、广告位。**取第一个会拿到错的**。
@@ -166,12 +191,21 @@ Chrome 只认人工点击，脚本刷不进去，所以这一步可以由 AI 用
 
 ## 验证装没装成功
 
-打开任意学习通视频页，右下角应出现浮窗。如果没出现，按顺序查：
+先跑一条命令，比肉眼翻扩展列表准：
+
+```
+cxa ext status          # 记录在 + 路径在 + 启用 = ready，退出码 0
+cxa ext status --json   # 给脚本/其他 AI 用
+cxa ext doctor          # 路径悬空时给出修法
+```
+
+然后打开任意学习通视频页，右下角应出现浮窗。如果没出现，按顺序查：
 
 | 现象 | 原因 | 处理 |
 |---|---|---|
-| 扩展列表里没有这条 | 没加载成功 | 重新点「加载未打包的扩展程序」 |
-| 有扩展但列表是灰的 | 被禁用 | 打开它右侧的开关 |
+| `ext status` 说「没有记录」 | 没加载成功 | 重新点「加载未打包的扩展程序」 |
+| 说「目录已不存在」 | 扩展被挪走/删了 | `cxa ext doctor` 按提示重挂 |
+| 有记录但列表是灰的 | 被禁用 | 打开它右侧的开关 |
 | 有扩展、开关开着，视频页还是没浮窗 | 页面没刷新 | F5 刷新一次 |
 | 刷新后有浮窗但视频不播 | 浏览器自动播放被拦 | 点一下页面任意位置，再刷新 |
 | 浮窗显示「无视频，等待跳过…」 | 这个知识点确实没有视频 | 正常，3 秒后自动跳下一个 |

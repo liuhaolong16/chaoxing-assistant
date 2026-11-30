@@ -918,7 +918,9 @@
         "required": [],
         "optional": [
           "status",
-          "status --json"
+          "status --json",
+          "id --path <目录> [--oracle] [--json]",
+          "doctor [--src <目录>] [--json]"
         ],
         "onMissing": "无子命令时打印用法"
       },

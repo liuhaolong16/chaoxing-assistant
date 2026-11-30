@@ -102,7 +102,7 @@ cxa courses               # 拿 courseId / clazzId / cpi，后面几乎每个命
 | `cxa audit` | **交付面审计**：文档数字/清单 vs 实现 + Skill 健康。查**仓库自洽性** |
 | `cxa heal` | **自愈**：按配方改自己代码（默认预演；`--apply --yes` 才真改，验证不过自动回滚） |
 | `cxa feedback ok\|bad [理由]` | 标记这次用得对不对。**Skill 健康的唯一半自动数据源** |
-| `cxa ext status` | 扩展装没装、装哪个 profile、路径在不在 |
+| `cxa ext` | status 装没装、id 目录 ID、doctor 悬空修法 |
 | `cxa info sources` | 列外部源模板 + 加自己的源提示词 |
 | `cxa --version` | 版本 |
 

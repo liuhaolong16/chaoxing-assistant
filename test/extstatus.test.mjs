@@ -65,13 +65,26 @@ test('isOwnExtension 认中文名和路径特征', () => {
   assert.equal(isOwnExtension({ name: 'Adblock', extPath: 'C:/a' }), false);
 });
 
-test('judgeRow 四种坏法都能点名', () => {
-  const base = { name: 'x', extPath: '/p', enabled: true, unpacked: true };
+test('judgeRow：未解压的四种坏法都能点名', () => {
+  const base = { name: 'x', extPath: '/p', enabled: true, unpacked: true, location: 4 };
   assert.equal(judgeRow(base, true).ok, true);
   assert.equal(judgeRow(base, false).why, 'path-missing');
   assert.equal(judgeRow({ ...base, enabled: false }, true).why, 'disabled');
   assert.equal(judgeRow({ ...base, extPath: '' }, true).why, 'no-path');
-  assert.equal(judgeRow({ ...base, unpacked: false }, true).why, 'not-unpacked');
+});
+
+test('judgeRow：打包装的（商店/注册表）不拿 path 存在性当判据', () => {
+  // 实测：商店装的 path 是相对的 `id\ver_0`，组件扩展还常指向已删除的旧版本目录，
+  // 用「目录在不在」判断会全员假红
+  const packed = { name: 'Dark Reader', extPath: 'ifoakfbpdcdoeenechcleahebpibofpc\\4.9.135_0', enabled: true, unpacked: false, location: 1 };
+  assert.equal(judgeRow(packed, false).ok, true);
+  assert.equal(judgeRow(packed, false).why, 'packed');
+  const comp = { name: 'Chrome PDF Viewer', extPath: 'C:\\Program Files\\...\\resources\\pdf', enabled: true, unpacked: false, location: 5 };
+  assert.equal(judgeRow(comp, false).ok, true);
+});
+
+test('judgeRow：只剩壳子的条目 = stale（已卸载残留）', () => {
+  assert.equal(judgeRow({ name: '', extPath: '', version: '', location: 1 }, false).why, 'stale');
 });
 
 test('scanExtensionStatus：装了且路径在 = ready', () => {

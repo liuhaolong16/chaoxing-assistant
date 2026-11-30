@@ -52,6 +52,7 @@ export function parseProfileExtensions(prefs) {
       id,
       name: String(v.manifest?.name || v.name || ''),
       version: String(v.manifest?.version || ''),
+      location,
       extPath: typeof v.path === 'string' ? v.path : '',
       state,
       // Chrome 的 Secure Preferences 里 state 常常不写（缺省就是启用），只有显式 0 才算被禁用
@@ -72,11 +73,22 @@ export function isOwnExtension(row, hints = OWN_NAME_HINTS) {
  *
  * 三种常见坏法：
  *   - 目录不见了（仓库挪位置 / 从沙箱里装的，沙箱已回收）
- *   - 被禁用（state 不是 1）
- *   - 记录是已打包安装的（location 不是 4），那多半是从商店装的别的扩展
+ *   - 被禁用（state 显式为 0）
+ *   - 记录只剩半截（已卸载残留：没有 location / 没有 manifest / 没有 path）
+ *
+ * 注意：**只有未解压（location=4）才校验 path 存在**。
+ * 打包装的（商店 / 注册表）path 是相对 `Extensions\<id>\<ver>_0` 的写法，
+ * 组件扩展（location=5）的 path 还常常指向已被升级删掉的旧版本目录——
+ * 这两种拿 path 存在性当判据会全员假红，Chromium 自己也是运行时另解析。
  */
 export function judgeRow(row, exists) {
-  if (!row.unpacked) return { ok: false, why: 'not-unpacked' };
+  const loc = Number(row.location);
+  if (!row.extPath && !row.name) return { ok: false, why: 'stale' };
+  if (loc !== LOCATION_UNPACKED) {
+    // 打包安装的：能读到 manifest 或 path 就算记录完整；是否真能用由浏览器负责
+    if (!row.extPath && !String(row.version || '')) return { ok: false, why: 'stale' };
+    return { ok: row.enabled !== false, why: row.enabled === false ? 'disabled' : 'packed' };
+  }
   if (!row.extPath) return { ok: false, why: 'no-path' };
   if (exists === false) return { ok: false, why: 'path-missing' };
   if (!row.enabled) return { ok: false, why: 'disabled' };
@@ -170,11 +182,15 @@ export function scanExtensionStatus(opts = {}) {
         const verdict = judgeRow(r, exists(r.extPath));
         return { ...r, ok: verdict.ok, why: verdict.why };
       });
+      // 已卸载残留（墓碑）：location/manifest/path 全没了，只剩 state 和权限壳子。
+      // Edge 上实测 37 条里 13 条是这种东西——不扣掉就会把「扩展数」报成虚胖。
+      const stale = rows.filter((r) => !r.extPath && !r.name && !r.version).length;
       profiles.push({
         browser: root.browser,
         profile: p.profile,
         dir: path.dirname(p.prefFile),
         total: rows.length,
+        stale,
         own: listed,
       });
       for (const r of listed) found.push({ browser: root.browser, profile: p.profile, ...r });
@@ -182,6 +198,7 @@ export function scanExtensionStatus(opts = {}) {
   }
 
   const okCount = found.filter((f) => f.ok).length;
+  const staleTotal = profiles.reduce((n, p) => n + (p.stale || 0), 0);
   return {
     profiles,
     found,
@@ -190,6 +207,7 @@ export function scanExtensionStatus(opts = {}) {
       profiles: profiles.length,
       installed: found.length,
       usable: okCount,
+      stale: staleTotal,
       ok: okCount > 0,
       // 一条都没有 → 没装；有但都不能用 → 装了等于没装
       verdict: okCount > 0 ? 'ready' : found.length > 0 ? 'broken' : 'absent',
@@ -206,18 +224,21 @@ export function formatStatus(result) {
 
   for (const p of result.profiles) {
     const tag = p.own.some((r) => r.ok) ? '✓' : p.own.length ? '✗' : '·';
-    lines.push(`  ${tag} ${p.browser} / ${p.profile}：${p.total} 个扩展${p.own.length ? `，其中本工具 ${p.own.length} 个` : ''}`);
+    const staleNote = p.stale ? `（另 ${p.stale} 条已卸载残留，不算数）` : '';
+    lines.push(`  ${tag} ${p.browser} / ${p.profile}：${p.total} 条记录${staleNote}${p.own.length ? `，其中本工具 ${p.own.length} 个` : ''}`);
     for (const r of p.own) {
       const why = r.ok
         ? `启用中，v${r.version || '?'}`
         : r.why === 'path-missing'
-          ? `目录已不存在（${r.extPath}）→ 重新加载这个路径，或换到固定目录`
+          ? `目录已不存在（${r.extPath}）→ 跑 cxa ext doctor`
           : r.why === 'disabled'
             ? '被禁用 → 在管理页把开关打开'
-            : r.why === 'not-unpacked'
-              ? '不是未打包扩展，忽略'
-              : '记录缺路径';
-      lines.push(`      - ${r.name}  ${why}`);
+            : r.why === 'stale'
+              ? '记录只剩空壳（已卸载残留），不算装'
+              : r.why === 'packed'
+                ? '打包装的，未解压加载才需要管'
+                : '记录缺路径';
+      lines.push(`      - ${r.name || r.id}  ${why}`);
     }
   }
   return lines.join('\n');

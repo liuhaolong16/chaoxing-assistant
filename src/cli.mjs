@@ -8,6 +8,7 @@
  *   - 退出码：0 成功 / 1 参数或运行错误 / 2 环境问题 / 3 判据门有红
  */
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -61,6 +62,7 @@ import { ChromeSession } from './browser/cdp.mjs';
 import { playKnowledge, inspectKnowledge } from './browser/player.mjs';
 import { playWithRecovery } from './browser/recover.mjs';
 import { scanExtensionStatus, formatStatus as formatExtStatus } from './browser/extstatus.mjs';
+import { findIdByPath, oracleIdForPath } from './browser/extid.mjs';
 import { kickReasonText } from './browser/kick.mjs';
 // 账号密码是可选路线：存不存由用户决定，存了也只在本机本用户能解（DPAPI）
 import {
@@ -185,6 +187,8 @@ const USAGE = `
       --no-yield                          被踢后不先让路，立刻重入（默认会让路 45s 起、涨到 10 分钟）
       --yield-min <分钟>                  改第一次让路的等待（默认 0.75 分钟）
   cxa ext status [--json]                 扩展装没装：读 Chrome/Edge 各 profile 记录（只读）
+  cxa ext id --path <目录> [--oracle]      这个目录装进去会是哪个 ID（换路径=换 ID）
+  cxa ext doctor [--src <目录>]            路径失效：复制到固定目录 + 重挂三步
       --rate <x>                          倍率（默认 1.0；平台可能记录倍率）
       --refresh                           重建扫描缓存
   cxa jobs --cid <id> --clz <id> [--json]  任务点全景（只读）：每个任务点的类型/名称/workId + 能不能自动过
@@ -3104,27 +3108,137 @@ async function cmdFeedback() {
  */
 async function cmdExt() {
   const sub = (argv[1] || 'status').toLowerCase();
-  if (sub !== 'status') {
-    log('用法：cxa ext status [--json]');
-    log('  读 Chrome/Edge 各 profile 的扩展记录，判断本工具扩展装没装、装在哪、路径还在不在。只读，不改浏览器。');
-    return 2;
-  }
-  const r = scanExtensionStatus();
-  if (has('json')) {
-    log(JSON.stringify(r, null, 2));
+  if (sub === 'status') {
+    const r = scanExtensionStatus();
+    if (has('json')) {
+      log(JSON.stringify(r, null, 2));
+      return r.summary.ok ? 0 : 1;
+    }
+    log(formatExtStatus(r));
+    if (r.summary.verdict === 'absent') {
+      log('');
+      log('  装法：在你的 Chrome/Edge 里打开 chrome://extensions → 开发者模式 → 加载已解压的扩展程序');
+      log('        选 extension 目录（包根或仓库里的那层，含 manifest.json）。装完再跑一次这条命令确认。');
+    } else if (r.summary.verdict === 'broken') {
+      log('');
+      log('  处理：跑 cxa ext doctor —— 它把扩展复制到固定目录，并给出重挂的三步。');
+    }
     return r.summary.ok ? 0 : 1;
   }
-  log(formatExtStatus(r));
-  if (r.summary.verdict === 'absent') {
-    log('');
-    log('  装法：在你的 Chrome/Edge 里打开 chrome://extensions → 开发者模式 → 加载已解压的扩展程序');
-    log('        选 extension 目录（包根或仓库里的那层，含 manifest.json）。装完再跑一次这条命令确认。');
-  } else if (r.summary.verdict === 'broken') {
-    log('');
-    log('  处理：路径失效最常见——把扩展目录换到固定位置（%LOCALAPPDATA%\\cxstudy\\extension）后重新加载；');
-    log('        被禁用就是管理页里把开关打开。');
+
+  if (sub === 'id') {
+    const dir = arg('path');
+    if (!dir) {
+      log('用法：cxa ext id --path <扩展目录> [--oracle] [--json]');
+      log('  回答「这个目录装进去会得到哪个 ID」。未解压扩展的 ID 由路径派生，换目录 = 换 ID = 旧 storage 看不到。');
+      log('  默认只回读已装记录；加 --oracle 会让 Chrome 在临时 profile 里现场算（不动你现有配置）。');
+      return 2;
+    }
+    const r = scanExtensionStatus();
+    const hits = findIdByPath(r, dir);
+    if (hits.length) {
+      const out = {
+        source: 'readback',
+        path: path.resolve(dir),
+        ids: hits.map((h) => ({ id: h.id, browser: h.browser, profile: h.profile, ok: h.ok })),
+      };
+      if (has('json')) log(JSON.stringify(out, null, 2));
+      else {
+        log(`✓ 这个目录已经装着，ID = ${hits[0].id}`);
+        for (const h of hits) log(`  · ${h.browser} / ${h.profile}：${h.ok ? '可用' : '装了但用不了（' + h.why + '）'}`);
+      }
+      return 0;
+    }
+    if (has('oracle')) {
+      log('… 起一个临时 Chrome 算 ID（屏幕上会一闪一个空白窗口，结束自动关掉）');
+      const o = await oracleIdForPath(dir);
+      if (!o.ok) {
+        log('✗ ' + o.reason);
+        return 1;
+      }
+      if (has('json')) log(JSON.stringify({ source: 'oracle', path: path.resolve(dir), id: o.id, chrome: o.chrome, ms: o.ms }, null, 2));
+      else {
+        log(`✓ 装这个目录会得到 ID = ${o.id}（Chrome 现场算的，${o.ms}ms）`);
+        log(`  目录：${path.resolve(dir)}`);
+        log('  提醒：这个 ID 只对这一个路径成立。把目录挪走再装就是另一个 ID，旧 ID 下的 storage（开关/已播记录）看不到。');
+      }
+      return 0;
+    }
+    if (has('json')) log(JSON.stringify({ source: 'none', path: path.resolve(dir), ids: [] }, null, 2));
+    else {
+      log('· 这个目录还没装过，回读不到 ID。');
+      log('  想看「装进去会是哪个 ID」，加 --oracle（Chrome 在临时 profile 里算，不动你现有配置）。');
+    }
+    return 1;
   }
-  return r.summary.ok ? 0 : 1;
+
+  if (sub === 'doctor') return cmdExtDoctor(arg('src'));
+
+  log('用法：cxa ext status | cxa ext id --path <目录> [--oracle] | cxa ext doctor [--src <目录>]');
+  log('  status  读 Chrome/Edge 各 profile 的扩展记录：装没装、装在哪、路径还在不在。只读。');
+  log('  id      这个目录装进去会得到哪个 ID（未解压扩展的 ID 由路径派生）。');
+  log('  doctor  路径失效时把扩展复制到固定目录，并给出重挂三步。只复制文件，不改浏览器配置。');
+  return 2;
+}
+
+/**
+ * 扩展路径失效时：复制到固定目录 + 给出重挂三步。
+ *
+ * 为什么不能「顺手把记录里的 path 改对」：Secure Preferences 里每条都有 MAC，
+ * 外部改了内容，Chrome 启动校验不过会把整条记录丢掉（比悬空更糟）。所以这里只做
+ * 「文件就位 + 说清人工三步」，不做任何写入浏览器的动作。
+ */
+async function cmdExtDoctor(srcArg) {
+  const r = scanExtensionStatus();
+  const dangling = r.found.filter((f) => f.why === 'path-missing');
+  if (!dangling.length) {
+    log(formatExtStatus(r));
+    log('');
+    log(r.summary.ok ? '✓ 没有需要修的地方。' : '· 没有失效路径；要装扩展见 cxa ext status 的提示。');
+    return r.summary.ok ? 0 : 1;
+  }
+
+  const target = path.join(process.env.LOCALAPPDATA || os.homedir(), 'cxstudy', 'extension');
+  const src = path.resolve(srcArg || path.join(REPO_ROOT, 'extension'));
+  const out = {
+    flag: '扩展路径失效，扩展不会生效',
+    target,
+    src,
+    copied: false,
+    dangling: dangling.map((d) => ({ browser: d.browser, profile: d.profile, id: d.id, path: d.extPath })),
+  };
+
+  if (!fs.existsSync(src)) {
+    log(`✗ 源目录不存在：${src}`);
+    log('  用 --src <含 manifest.json 的扩展目录> 指一下正确位置。');
+    return 1;
+  }
+  try {
+    fs.mkdirSync(target, { recursive: true });
+    fs.cpSync(src, target, { recursive: true, force: true });
+    out.copied = true;
+  } catch (e) {
+    log('✗ 复制失败：' + (e.message || e));
+    return 1;
+  }
+
+  if (has('json')) {
+    log(JSON.stringify(out, null, 2));
+    return 0;
+  }
+
+  log(`✗ ${out.flag}：${dangling.length} 条记录指向的目录不存在`);
+  for (const d of dangling) log(`    · ${d.browser} / ${d.profile}  path=${d.extPath}`);
+  log(`✓ 已把扩展复制到固定目录：${target}`);
+  log('');
+  log('还差一步人工（Chrome 只认界面点击，且改记录文件会被 MAC 校验判伪）：');
+  log('  1. 打开 chrome://extensions，开发者模式打开');
+  log('  2. 找到「超星自动连播」那条旧记录，点「移除」');
+  log('  3. 点「加载已解压的扩展程序」，粘贴上面这个固定目录，回车');
+  log('');
+  log('做完跑一次 cxa ext status 核对。');
+  log('注意：重挂后 ID 会变（ID 由路径派生），扩展自己的开关/已播记录会归零。');
+  return 0;
 }
 
 async function cmdJobs() {

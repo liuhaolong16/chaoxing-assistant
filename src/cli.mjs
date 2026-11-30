@@ -2899,6 +2899,12 @@ async function cmdJobs() {
 
     log('');
     log(describeSummary(summary));
+    // 2026-11-30 实测：jobs 列出的行数可能**远多于**平台任务点总数
+    // （现代仪器分析：9 个任务点，但扫出 30 行文档/直播 —— 多出来的是阅读材料）。
+    // 不说明的话，用户会把 30 当欠账。所以这里必须把两个数摆在一起。
+    if (data.progress && data.progress.total && rows.length > data.progress.total) {
+      log(`  ⚠ 平台任务点总数只有 ${data.progress.total} 个，这里列出 ${rows.length} 行：多出来的多半是阅读材料，不是欠账`);
+    }
     if (summary.byKind && Object.keys(summary.byKind).length) {
       log(`  明细: ${Object.entries(summary.byKind).sort((a, b) => b[1] - a[1]).map(([k, n]) => `${k} ${n}`).join(' / ')}`);
     }

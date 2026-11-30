@@ -27,6 +27,8 @@ description: 超星学习通小助手。读课程/章节进度、后台静默播
 
 ## 一、先做这一步（永远）
 
+**W0 登录工作流（只在本机）**：允许 `cxa auth login`（本机可见窗口）/ `auth save`（DPAPI 存密码）/ `auth keepalive`；禁止「云端虚拟桌面起浏览器」「用宿主自带浏览器登录」「让用户贴 cookie 当证据」。判定为云/沙箱时直接拒绝启动并提示切回本机（`CXA_ALLOW_CLOUD=1` 放行）。
+
 ```bash
 cxa setup                 # 环境→登录→验证→（可选）提醒/推送；七步，每步说清要用户做什么
 cxa setup --dry-run       # 只看计划，不动系统
@@ -96,7 +98,7 @@ cxa courses               # 拿 courseId / clazzId / cpi，后面几乎每个命
 
 | 命令 | 做什么 |
 |---|---|
-| `cxa check` | **6 道判据门**（env/auth/target/reachable/progress/authentic），红项带 `evidence`。查**运行时环境** |
+| `cxa check` | **6 道判据门**，红项带 `evidence`。查**运行时环境** |
 | `cxa audit` | **交付面审计**：文档数字/清单 vs 实现 + Skill 健康。查**仓库自洽性** |
 | `cxa heal` | **自愈**：按配方改自己代码（默认预演；`--apply --yes` 才真改，验证不过自动回滚） |
 | `cxa feedback ok\|bad [理由]` | 标记这次用得对不对。**Skill 健康的唯一半自动数据源** |
@@ -223,11 +225,11 @@ cxa quiz ... --answers .cxstudy-questions/quiz-<kid>/ANSWERS.json --save-only
 
 | 命令 | 一句话 |
 |---|---|
-| `cxa digest --dir <_text>` | 课件 → **复习手册骨架**（切页 / 归章 / 抽题 / 题密度）。`--docx` 是给学生那份；`--extra` 先跟老师题去重（Dice 0.8，重复 0 时要看最高相似度）。**它不写手册** |
-| `cxa handout --dir <_text>` | 课件 → **给 AI 的材料包**（指令 + 正文 + 题目 + 边界）。**不配 key、不内置 AI**，让用户粘给自己的客户端；正文超长截断会明说 |
-| `cxa remind [--days N]` | 未来 N 天：上课 / 作业截止 / 考试 / 老师消息。`--sync` 记台账、`--ics` 导日历。**不是常驻进程，也不会自己推微信**；作业三态（有截止 / 只有开始 / 都没有）都处理，不会静默消失 |
+| `cxa digest --dir <_text>` | 课件 → **复习手册骨架**（切页/归章/抽题）。`--docx` 给学生；`--extra` 跟老师题去重。**它不写手册** |
+| `cxa handout --dir <_text>` | 课件 → **给 AI 的材料包**（指令+正文+题目）。**不配 key、不内置 AI**，让用户粘给自己的客户端 |
+| `cxa remind [--days N]` | 未来 N 天：上课 / 作业截止 / 考试 / 老师消息。`--sync` 记台账、`--ics` 导日历。**非常驻进程，不自推微信**；作业三态都处理 |
 | `cxa exam --course <名>` | 备考档案（资料分级 + 章节证据 + 倒计时 + 给 AI 的提示词）。`--no-video` 省约 10 秒 |
-| `cxa notify guide <通道>` / `setup --channel X --key K` | 分步指南 / 保存 + **当场真发一条**。**成功码陷阱**：PushPlus `code===200`、企微 `errcode===0`、Server酱 `code===0`——抄错一个数字，「发失败」会显示成 ✓ |
+| `cxa notify guide <通道>` / `setup --channel X --key K` | 分步指南 / 保存 + **当场真发一条**。**成功码陷阱**：三家成功码各不相同，抄错就把「失败」显示成 ✓ |
 
 ---
 

@@ -2886,6 +2886,7 @@ async function cmdJobs() {
         summary: {
           total: summary.total,
           auto: summary.auto,
+          unknownState: summary.unknownState,
           needsAnswer: summary.needsAnswer,
           manual: summary.manual,
           failed: summary.failed,
@@ -2906,7 +2907,8 @@ async function cmdJobs() {
     for (const r of rows) {
       const bits = [`[${r.kind}]`, r.title];
       if (r.name) bits.push(`· ${r.name}`);
-      bits.push(`(${stateText[r.state] || r.state})`);
+      const st = r.passKnown === null ? '完成状态未知' : (stateText[r.state] || r.state);
+      bits.push(`(${st})`);
       if (r.workId) bits.push(`workId=${r.workId}`);
       else if (r.jobid) bits.push(`jobid=${r.jobid}`);
       if (r.error) bits.push(`⚠ ${r.error}`);

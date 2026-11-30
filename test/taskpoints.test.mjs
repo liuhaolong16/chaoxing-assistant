@@ -85,6 +85,23 @@ test('summarizeTaskPoints: 计数按解析后的集合大小，需作答单独�
   assert.deepEqual(s.byKind, { video: 1, document: 1, read: 1, workid: 1, live: 1 });
 });
 
+test('passKnown：document 卡片没有 isPassed → 标 null（完成状态未知），不能算成未完成', () => {
+  const rows = flattenTaskPoints([
+    { knowledgeId: 1, title: 'doc', jobs: [{ type: 'document', jobid: 'd1' }] },
+    { knowledgeId: 2, title: 'video', jobs: [{ type: 'video', jobid: 'v1', isPassed: false }] },
+  ]);
+  assert.equal(rows[0].passKnown, null, '没有 isPassed 必须是 null，不能当 false');
+  assert.equal(rows[1].passKnown, false);
+  const s = summarizeTaskPoints(rows);
+  assert.equal(s.unknownState, 1);
+  assert.match(describeSummary(s), /平台不提供完成标记/);
+});
+
+test('负控：把「没有 isPassed」判成 false（当成未完成）会让上面那条变红', () => {
+  const rows = flattenTaskPoints([{ knowledgeId: 1, title: 'doc', jobs: [{ type: 'document' }] }]);
+  assert.notEqual(rows[0].passKnown, false, '未知不能降级成「未完成」');
+});
+
 test('负控：把未知类型改成 auto 会让上面两条判据变红（这里直接断言它不该是 auto）', () => {
   const rows = flattenTaskPoints([{ knowledgeId: 9, title: 'x', jobs: [{ type: 'insertdoc' }] }]);
   const s = summarizeTaskPoints(rows);

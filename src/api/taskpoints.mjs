@@ -52,6 +52,9 @@ export function flattenTaskPoints(entries) {
         title,
         kind,
         state: autoStateOf(kind),
+        // 2026-11-30 实测：**document 卡片没有 isPassed 字段**（视频有）。
+        // 所以「还在列表里」不等于「没做完」——jobs 必须显形这一点，不能把它算成未完成。
+        passKnown: j && j.isPassed !== undefined ? Boolean(j.isPassed) : null,
         jobid: (j && j.jobid) || '',
         name: plainName((j && (j.name || j.title)) || ''),
         workId: (j && j.workId) || '',
@@ -81,9 +84,11 @@ export function summarizeTaskPoints(rows) {
     if (r.error) failed.push(r);
   }
   const auto = rows.filter((r) => r.state === 'auto').length;
+  const unknown = rows.filter((r) => r.passKnown === null).length;
   return {
     total: (rows || []).length,
     auto,
+    unknownState: unknown,
     needsAnswer: pendingWork.length,
     manual: notAutomated.length,
     failed: failed.length,
@@ -106,6 +111,7 @@ export function describeSummary(s) {
     parts.push(`（${kinds}）`);
   }
   if (s.auto) parts.push(`其中可自动过 ${s.auto} 个（cxa play）`);
+  if (s.unknownState) parts.push(`${s.unknownState} 个平台不提供完成标记（可能已完成，别当欠账）`);
   if (s.needsAnswer) parts.push(`需作答 ${s.needsAnswer} 个（章节测验/作业，cxa quiz）`);
   if (s.manual) parts.push(`工具处理不了 ${s.manual} 个（直播等，需人工）`);
   if (s.failed) parts.push(`扫描失败 ${s.failed} 个（不记为完成，重跑会重试）`);

@@ -142,11 +142,13 @@ export function parseCards(html, opts) {
     }
 
     if (type === 'document') {
+      // 2026-11-30 实测：一部分文档卡的 jobid **只在 property.jobid 或 property._jobid 里**，
+      // 顶层没有；只读顶层会得到 21/28 个「缺 jobid」。三处都认，jtoken 同理。
       jobs.push({
         type: 'document',
-        jobid: String(card.jobid || ''),
+        jobid: String(card.jobid || prop.jobid || prop._jobid || ''),
         otherinfo: card.otherInfo || '',
-        jtoken: card.jtoken || '',
+        jtoken: card.jtoken || prop.jtoken || '',
         mid: card.mid || '',
         enc: card.enc || '',
         aid: card.aid || '',

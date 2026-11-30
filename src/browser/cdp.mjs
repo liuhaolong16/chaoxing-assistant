@@ -258,6 +258,7 @@ export class ChromeSession {
       if (p.type && p.type !== 'XHR' && p.type !== 'Fetch' && p.type !== 'Document') return;
       this._net.push({
         at: Date.now(),
+        id: p.requestId,
         method: p.request.method,
         url: String(p.request.url || '').slice(0, 300),
         post: String(p.request.postData || '').slice(0, 400),
@@ -275,6 +276,12 @@ export class ChromeSession {
   /** 最近的 XHR/fetch 记录（排障用） */
   networkLog(limit = 30) {
     return this._net.slice(-limit);
+  }
+
+  /** 取某条请求的响应体（排障用：提交被拒时看平台回了什么） */
+  async responseBody(requestId) {
+    const r = await this._send('Network.getResponseBody', { requestId }, this._sid);
+    return String((r && r.body) || '').slice(0, 1200);
   }
 
   _send(method, params = {}, sessionId) {

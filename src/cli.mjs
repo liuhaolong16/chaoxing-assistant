@@ -2127,10 +2127,16 @@ async function cmdPlay() {
     // 顺序很重要：先 limit 再过滤的话，`--limit 5` 会一路取到 5 个已完成的点，等于空转
     // （2026-11-30 实测：1.1~1.5 全完成，三轮 play 都是「提交 0、计数不变」）。
     const beforeSkip = targets.length;
-    targets = targets.filter((t) => {
+    // 判据必须与循环里一致：**按 jobid 过滤掉已做过的任务点**。
+    // 只看 `jobs.length > 0` 是不够的 —— 扫描结果里包含已完成的 job，
+    // 那些点会一路混进 --limit 的名额，进循环后被「都已完成」跳过，白占位
+    // （2026-11-30 实测：--limit 6 有 5 个是这种，等于空转）。
+    const pendingOf = (t) => {
       const s = scannedAt.get(String(t.knowledgeId));
-      return s && !s.notOpen && Array.isArray(s.jobs) && s.jobs.length > 0;
-    });
+      if (!s || s.notOpen || !Array.isArray(s.jobs)) return false;
+      return s.jobs.some((j) => j && j.jobid && !doneSet.has(String(j.jobid)));
+    };
+    targets = targets.filter(pendingOf);
     if (targets.length !== beforeSkip) {
       log(`跳过 ${beforeSkip - targets.length} 个没有待办任务点的知识点（已完成/未开放）`);
     }
@@ -2283,7 +2289,15 @@ async function cmdPlay() {
               log(`  · ⚠ 没读到倍速守护统计 —— 这段可能一直在 1x 播，别当成 2x 完成了`);
             }
           }
-          if (result.status === 'played') { handled += 1; touchedThisKid = true; log(`  ✓ 视频播完 ${result.seconds ?? '?'}s`); }
+          if (result.status === 'played') {
+            handled += 1;
+            touchedThisKid = true;
+            // 播完就把这个 jobid 记进内存 doneSet：同一知识点里若有**同一个 jobid 的重复条目**
+            // （实测 3.1.3 / 3.1.4 卡片里同一个视频出现两次），否则本轮会把它再播一遍，
+            // 白花 4 分钟且计数只涨 1（2026-11-30 实测：提交 5 个只 +2）。
+            if (job && job.jobid) doneSet.add(String(job.jobid));
+            log(`  ✓ 视频播完 ${result.seconds ?? '?'}s`);
+          }
           else if (result.status === 'skipped') { skippedNow += 1; log(`  视频跳过（${result.kind}）`); }
           else { failed += 1; log(`  ✖ 视频 ${result.status}${result.memo ? '：' + result.memo : ''}`); }
           continue;

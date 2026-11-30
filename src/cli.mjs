@@ -23,6 +23,7 @@ import { buildScoreCsv } from './study/score-csv.mjs';
 import { loginInteractive } from './auth/login.mjs';
 import { listCourses, matchCourse } from './api/courses.mjs';
 import { listChapters } from './api/chapters.mjs';
+import { shouldHintHeaded, hintLines } from './play/hint.mjs';
 import { request, ENDPOINTS } from './api/client.mjs';
 import { fetchDiscuss, fetchPostForm, buildPostPayload, maskPayload, submitPost } from './api/discuss.mjs';
 import { listExams, pendingExams } from './api/exams.mjs';
@@ -2125,6 +2126,10 @@ async function cmdPlay() {
     let failed = 0;
     const pendingQuiz = [];
 
+    // 计时：用来判断「跑了很久但平台计数一点没涨」。
+    // 那种情况十有八九是人根本看不见窗口（headless），只能干等 —— 见下面回读处的提示。
+    const playStart = Date.now();
+
     for (let i = 0; i < targets.length; i++) {
       const item = targets[i];
       log(`[${i + 1}/${targets.length}] ${item.title}`);
@@ -2329,6 +2334,13 @@ async function cmdPlay() {
           log('  ② 服务端延迟记账 —— 隔几分钟再看一次');
           log('  ③ 会话可信度不足（见 docs/PROGRESS-FINDINGS.md）');
           log('  **不要只看「提交成功」就以为清了，以这里的计数为准。**');
+          // 「后台跑 + 等了够久」两个条件同时成立才提示。
+          // 只满足一个都会变噪音：刚跑 10 秒就提示太吵；已经 --headed 的人不需要再被告知。
+          // 「后台跑 + 等了够久」两个条件同时成立才提示（判定抽到 play/hint.mjs，可单测）
+          if (shouldHintHeaded({ headed: has('headed'), elapsedMs: Date.now() - playStart, handled, delta })) {
+            log('');
+            for (const line of hintLines({ courseId, classId })) log(line);
+          }
         } else if (delta > 0 && delta < handled) {
           log(`  注意：提交 ${handled} 个，只涨 ${delta} 个 —— 其余要么早完成了，要么只处理了一部分。`);
         }

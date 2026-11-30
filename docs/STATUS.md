@@ -22,7 +22,7 @@
 
 | 命令 | 查什么 | 耗时 | 什么时候跑 |
 |---|---|---|---|
-| `npm test` | 627 条单测 | ~30s | 每次改动 |
+| `npm test` | 644 条单测 | ~30s | 每次改动 |
 | `npm run selftest` | 19 项（语法/单测/密钥/命令表/MCP/文档/路径/交付层/**USAGE 参数接线**） | ~40s | 每次提交前 |
 | `npm run smoke` | 6 个高频命令的**关键段齐全**（专治「跑通但缺段」） | ~45s | 改了命令输出后 |
 | `npm run live:matrix` | 21 条只读命令真跑 + 形态校验 | ~3.5min | 改了 API 层 |
@@ -40,7 +40,8 @@
 - **考试**：`exams` / `exams --all`（历史）、`examlist`（课程考试）、`--ics` 导日历
 - **成绩**：`score` / `score --all`（跨课，**不编绩点**）
 - **提醒**：`remind`（窗口内事件、幂等、推送/ICS）+ 计划任务 `cxa-remind`（已装，工作日 07:30）
-- **课程内容**：`chapters`（165 个知识点）、`play`（真实播放）、`materials`（资料/搜索/下载）、`pan`（云盘）
+- **课程内容**：`chapters`（165 个知识点）、`play`（真实播放；被踢/被切断自动断点续播，被赶到登录页会用本地账号密码重登一次再续播）、`materials`（资料/搜索/下载）、`pan`（云盘）
+- **登录**：`auth login`（交互式扫码/手动，默认、不存密码）、`auth keepalive`（只读保活，可挂计划任务）、`auth save` + `auth autologin`（可选：账号密码 DPAPI 加密存本机，30 分钟冷却，遇验证码/双因素/SSO 停手）、`auth forget`（删密码）
 - **备考**：`exam`（备考档案，由 `buildDossier` 生成）、`quiz`、`digest`（课件→复习手册）
 - **校园**：`notices`（通知）、`inbox`（站内信）、`pbl`、`schedule`（课表/导出）
 - **资讯**：`info`（四六级/考研/考公）

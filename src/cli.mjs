@@ -61,6 +61,15 @@ import { ChromeSession } from './browser/cdp.mjs';
 import { playKnowledge, inspectKnowledge } from './browser/player.mjs';
 import { playWithRecovery } from './browser/recover.mjs';
 import { kickReasonText } from './browser/kick.mjs';
+// 账号密码是可选路线：存不存由用户决定，存了也只在本机本用户能解（DPAPI）
+import {
+  saveCredential,
+  loadCredentialMeta,
+  clearCredential,
+  credentialPath,
+  dpapiSupported,
+} from './auth/credential.mjs';
+import { autoRelogin, loginReasonText } from './auth/password-login.mjs';
 import { fetchCourseStats } from './api/stats.mjs';
 import { fetchSignin } from './api/signin.mjs';
 import { fetchWorkList, workToICS } from './api/work.mjs';
@@ -138,6 +147,11 @@ const USAGE = `
   cxa auth keepalive [--minutes 480] [--interval 15] [--once] [--json]
                                       定时查会话还活着没（只读鉴权接口，不登录、不提交）；
                                       --once 只查一次，适合挂计划任务（失效时退出码 1）
+  cxa auth save --user <账号> [--stdin] 本地保存账号密码（DPAPI 加密，本机本用户可解）。
+                                      密码只从 stdin/终端提示读，**不收 --password 参数**
+  cxa auth autologin                  用保存的账号密码重登一次（30 分钟冷却；遇验证码/双因素/SSO 停手）
+  cxa auth credential                 看已保存的账号（只显示掩码，不打印密码）
+  cxa auth forget                     删掉本地账号密码（cookie 不动）
   cxa auth import <文件>               从浏览器导出的 cookie 文件导入
 
   cxa 是主命令；cxstudy 是等价的旧别名，两者可互换。
@@ -166,6 +180,7 @@ const USAGE = `
                                           （先扫全部、跳过已完成的，再套 n —— 不是「前 n 个知识点」）
       --from <kid>                        从该知识点开始（长课程接力，不必每次从第一章）
       --max-reentry <n>                   被踢/被切断后最多重入几次（默认 3，0 = 关掉抗踢）
+      --no-relogin                        被赶到登录页时**不**用本地账号密码自动重登（默认会试）
       --rate <x>                          倍率（默认 1.0；平台可能记录倍率）
       --refresh                           重建扫描缓存
   cxa jobs --cid <id> --clz <id> [--json]  任务点全景（只读）：每个任务点的类型/名称/workId + 能不能自动过
@@ -235,6 +250,63 @@ play 选项：
   详见 docs/EXTENSION.md 与 docs/PROGRESS-FINDINGS.md。
 `;
 
+/**
+ * 读密码：优先 stdin（管道喂），终端里则提示输入且不回显。
+ *
+ * 为什么不收 `--password` 参数：命令行参数会进 shell 历史、也会出现在进程列表里，
+ * 等于把密码贴在公告栏上。要自动化就 `"密码" | cxa auth save --user 账号`。
+ */
+function readSecretFromStdin(promptText = '密码（回车结束，不回显）: ', opts = {}) {
+  return new Promise((resolve) => {
+    const stdin = process.stdin;
+    if (!stdin.isTTY || opts.forcePipe) {
+      let buf = '';
+      stdin.setEncoding('utf8');
+      stdin.on('data', (d) => {
+        buf += d;
+      });
+      stdin.on('end', () => resolve(String(buf).replace(/\r?\n[\s\S]*$/, '').trim()));
+      return;
+    }
+    // TTY：关掉回显（把 stdout.write 临时静音），读到换行就结束
+    process.stdout.write(promptText);
+    const origWrite = process.stdout.write.bind(process.stdout);
+    process.stdout.write = () => true;
+    let buf = '';
+    const onData = (chunk) => {
+      const s = String(chunk);
+      for (const ch of s) {
+        if (ch === '\r' || ch === '\n') {
+          stdin.setRawMode?.(false);
+          stdin.pause();
+          stdin.removeListener('data', onData);
+          process.stdout.write = origWrite;
+          process.stdout.write('\n');
+          resolve(buf.trim());
+          return;
+        }
+        if (ch === '\u0003') {
+          // Ctrl+C
+          process.stdout.write = origWrite;
+          process.exit(130);
+        }
+        buf += ch;
+      }
+    };
+    stdin.setRawMode?.(true);
+    stdin.resume();
+    stdin.setEncoding('utf8');
+    stdin.on('data', onData);
+  });
+}
+
+/** 账号只显示首尾，日志里别留全号 */
+function maskUser(user) {
+  const s = String(user || '');
+  if (s.length <= 3) return s.replace(/.(?=.{1})/g, '*');
+  return s.slice(0, 2) + '*'.repeat(Math.max(1, s.length - 4)) + s.slice(-2);
+}
+
 async function cmdAuth() {
   const sub = argv[1];
   if (sub === 'login') {
@@ -249,6 +321,57 @@ async function cmdAuth() {
     if (!Object.keys(cookies).length) fail('该文件里没有解析出任何 cookie');
     const saved = saveCookies(cookies);
     log(`已导入 ${Object.keys(cookies).length} 个 cookie 到 ${saved}`);
+    return 0;
+  }
+  // ---- 账号密码路线（可选）----
+  // 用户在本地保存一次，之后会话被踢可自动重登；不保存就只能扫码登录。
+  if (sub === 'save') {
+    const user = arg('user', '');
+    if (!user) fail('缺少 --user <账号>（手机号/学号/邮箱都行，按你平时登录的那个）');
+    if (!dpapiSupported()) {
+      fail('当前系统不是 Windows，不落账号密码（避免假加密）。请用 `cxa auth login` 扫码/手动登录。');
+    }
+    const password = await readSecretFromStdin(undefined, { forcePipe: has('stdin') });
+    if (!password) fail('没读到密码。用法：cxa auth save --user <账号> --stdin（从管道喂），或直接交互运行。');
+    const r = await saveCredential({ user, password });
+    if (!r.ok) fail('保存失败：' + r.reason);
+    log(`✓ 已保存账号密码（DPAPI 加密，只有本机本用户能解）：${credentialPath()}`);
+    log(`  账号：${maskUser(r.user)}`);
+    log('  用途：`cxa auth autologin` 或 play 时自动重登；遇验证码/双因素/统一认证一律停手，不会硬试。');
+    log('  撤销：cxa auth forget');
+    return 0;
+  }
+  if (sub === 'autologin' || sub === 'relogin') {
+    const r = await autoRelogin({ logger: (m) => log(m) });
+    if (has('json')) {
+      log(JSON.stringify({ ok: r.ok, reason: r.reason, text: r.text || '', cookieCount: r.cookieCount ?? 0, waitMin: r.waitMin ?? null }, null, 2));
+      return r.ok ? 0 : 1;
+    }
+    if (!r.ok) {
+      log('✖ 自动登录失败：' + (r.text || loginReasonText(r.reason)));
+      if (r.waitMin) log(`  （冷却中，还需约 ${r.waitMin} 分钟）`);
+      return 1;
+    }
+    log(`✓ 已用账号密码重新登录，cookie ${r.cookieCount} 个已更新`);
+    return 0;
+  }
+  if (sub === 'forget') {
+    const r = clearCredential();
+    if (!r.ok) fail('删除失败：' + r.reason);
+    log('✓ 已删除本地账号密码（cookie 没动，当前登录态不受影响）');
+    return 0;
+  }
+  if (sub === 'credential' || sub === 'whoami') {
+    const meta = loadCredentialMeta();
+    if (!meta.ok) {
+      log('没有保存账号密码：' + meta.reason);
+      log('  想存：cxa auth save --user <账号> --stdin');
+      return 1;
+    }
+    const fmt = (t) => (t ? new Date(Number(t)).toLocaleString() : '从未');
+    log(`账号：${maskUser(meta.data.user)}`);
+    log(`保存时间：${meta.data.savedAt || '未知'}（DPAPI，本机本用户可解）`);
+    log(`上次自动重登：${fmt(meta.data.lastAttemptAt)}；上次成功：${fmt(meta.data.lastOkAt)}`);
     return 0;
   }
   if (sub === 'keepalive') {
@@ -2289,6 +2412,26 @@ async function cmdPlay() {
                 /* cookie 文件读不到不影响续播 */
               }
             },
+            // 只在「被赶到登录页」时才会被调用；没存过账号密码就直接返回失败，不打扰用户。
+            recoverLogin: has('no-relogin')
+              ? undefined
+              : async () => {
+                  const meta = loadCredentialMeta();
+                  if (!meta.ok) return { ok: false, text: '本机没保存账号密码（cxa auth save --user <账号> --stdin）' };
+                  log('  · 🔁 尝试用本地保存的账号密码自动重登…');
+                  const r = await autoRelogin({ logger: (m) => log('    ' + m) });
+                  if (r.ok) {
+                    try {
+                      await session.setCookies(loadCookies());
+                    } catch {
+                      /* cookie 注入失败下一轮照样会判 login */
+                    }
+                    log(`    ✓ 已重新登录（账号 ${maskUser(r.user)}），继续这一段`);
+                  } else {
+                    log('    ✖ 自动重登未成功：' + (r.text || loginReasonText(r.reason)));
+                  }
+                  return r;
+                },
             onProgress: (p) => {
               if (p.dismissed) log('  （已关闭弹窗）');
               const marker = Math.floor((p.currentTime || 0) / 30);
@@ -2357,7 +2500,8 @@ async function cmdPlay() {
           else if (result.status === 'kicked') {
             failed += 1;
             log(`  ✖ 被踢出，已停止重入：${result.memo || ''}`);
-            log('    处理：cxa auth login 重新登录后，用 --from 指定这个知识点继续（不必从头）。');
+            log('    处理：① 手动 `cxa auth login` 扫码登录；或 ② 先 `cxa auth save --user <账号> --stdin` 存一次，之后被踢会自动重登。');
+            log('    重新登录后用 --from 指定这个知识点继续（不必从头）。');
           }
           else {
             failed += 1;

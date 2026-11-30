@@ -148,3 +148,67 @@ test('recover：maxReentry=0 时退化成旧行为（不重入）', async () => 
   assert.equal(r.status, 'failed');
   assert.equal(s.calls.length, 1);
 });
+
+// ---- 登录态：给了重登回调才自动重登，没给就停手 ----
+
+test('recover：被赶到登录页 + 重登成功 → 续播这一段，kick 标记 relogged', async () => {
+  const kicked = {
+    status: 'played',
+    gone: true,
+    page: { href: 'https://passport2.chaoxing.com/login' },
+    evidence: { playedSec: 61, durationSec: 240, samples: [] },
+  };
+  const s = stubPlay([kicked, playedOk]);
+  const relogCalls = [];
+  const r = await playWithRecovery({}, {
+    jobid: 'job-1',
+    play: s.fn,
+    reentryDelayMs: 1,
+    recoverLogin: async () => (relogCalls.push(1), { ok: true, cookieCount: 19 }),
+  });
+  assert.equal(r.status, 'played');
+  assert.equal(relogCalls.length, 1);
+  assert.equal(s.calls.length, 2);
+  assert.equal(s.calls[1].resumeAt, 61 - RESUME_BACKOFF_SEC); // 重登后从断点续，不从头
+  assert.equal(r.kicks[0].relogged, true);
+});
+
+test('recover：重登失败 → 仍然 kicked，memo 写明原因，不再空转', async () => {
+  const kicked = {
+    status: 'played',
+    gone: true,
+    page: { href: 'https://passport2.chaoxing.com/login' },
+    evidence: { playedSec: 61, durationSec: 240, samples: [] },
+  };
+  const s = stubPlay([kicked, playedOk]);
+  const r = await playWithRecovery({}, {
+    jobid: 'job-1',
+    play: s.fn,
+    reentryDelayMs: 1,
+    recoverLogin: async () => ({ ok: false, reason: 'cooldown', text: '距上次自动重登太近' }),
+  });
+  assert.equal(r.status, 'kicked');
+  assert.match(r.memo, /自动重登未成功/);
+  assert.match(r.memo, /太近/);
+  assert.equal(s.calls.length, 1);
+});
+
+test('recover：重登回调抛错不炸整轮，按失败处理', async () => {
+  const kicked = {
+    status: 'played',
+    gone: true,
+    page: { href: 'https://passport2.chaoxing.com/login' },
+    evidence: { playedSec: 30, durationSec: 240, samples: [] },
+  };
+  const s = stubPlay([kicked, playedOk]);
+  const r = await playWithRecovery({}, {
+    jobid: 'job-1',
+    play: s.fn,
+    reentryDelayMs: 1,
+    recoverLogin: async () => {
+      throw new Error('浏览器起不来');
+    },
+  });
+  assert.equal(r.status, 'kicked');
+  assert.match(r.memo, /浏览器起不来/);
+});

@@ -27,12 +27,17 @@
       "kind": "setup",
       "since": "0.1.0",
       "stability": "stable",
-      "summary": "会话自检 / 登录 / 查看 cookie 状态。任何异常都先跑这个。",
+      "summary": "会话自检 / 登录 / 保活 / 查看 cookie 状态。任何异常都先跑这个。登录两条线：交互式扫码（不存密码）或本地保存账号密码（DPAPI，可选）。",
       "inputs": {
         "required": [],
         "optional": [
           "login",
           "status",
+          "keepalive [--minutes n] [--interval n] [--once]",
+          "save --user <账号> --stdin（账号密码存本机，DPAPI 加密）",
+          "autologin（用保存的账号密码重登一次，30 分钟冷却，遇验证码/双因素/SSO 停手）",
+          "credential（看已保存账号，只显示掩码）",
+          "forget（删除本地账号密码）",
           "import <文件>"
         ],
         "onMissing": "无子命令时打印用法"
@@ -575,6 +580,8 @@
           "--no-quiz",
           "--dry-run",
           "--headed",
+          "--max-reentry（默认 3，被踢/被切断最多重入几次）",
+          "--no-relogin（被赶到登录页时不自动用本机账号密码重登）",
           "--cpi"
         ],
         "onMissing": "报错退出"

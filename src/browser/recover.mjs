@@ -20,7 +20,9 @@ export const RESUME_BACKOFF_SEC = 2;
  * 播一个任务点，被打断就重入续播。
  *
  * @param {object} session ChromeSession
- * @param {object} opts playKnowledge 的全部参数 + {maxReentry, reentryDelayMs, resumeFrom, onKick, play}
+ * @param {object} opts playKnowledge 的全部参数 + {maxReentry, reentryDelayMs, resumeFrom, onKick, recoverLogin, play}
+ *   `recoverLogin`：遇到「被赶到登录页」时的重登回调（可选）。返回 `{ok:true}` 则本层继续重入，
+ *   返回 `{ok:false, text}` 则停手并把原因写进 memo。**没有这个回调就不自动重登**（默认行为）。
  * @returns {Promise<object>} 最后一次结果 + `{kicks, attempts, resumedFrom}`
  */
 export async function playWithRecovery(session, opts = {}) {
@@ -29,6 +31,7 @@ export async function playWithRecovery(session, opts = {}) {
     reentryDelayMs = 5000,
     resumeFrom = 0,
     onKick,
+    recoverLogin,
     play = playKnowledge,
     ...playOpts
   } = opts;
@@ -58,12 +61,28 @@ export async function playWithRecovery(session, opts = {}) {
     kicks.push(kick);
     if (onKick) await onKick(kick, last);
 
-    // 登录态坏了重入也没用：立刻交回上层，让用户/上层去重新登录
+    // 登录态坏了重入也没用，但上层可能给了「重登回调」：
+    //   - 有回调且重登成功 → 继续重入（占用一次尝试，冷却由回调自己管）
+    //   - 没回调/重登失败   → 立刻交回上层，附上失败原因
     if (verdict.reason === 'login') {
+      let rec = null;
+      if (recoverLogin) {
+        try {
+          rec = await recoverLogin(kick, last);
+        } catch (e) {
+          rec = { ok: false, text: '重登回调抛错：' + e.message };
+        }
+        if (rec && rec.ok) {
+          kick.relogged = true;
+          resumeAt = Math.max(0, playedSec - RESUME_BACKOFF_SEC);
+          continue;
+        }
+      }
+      const why = rec?.text ? '；自动重登未成功：' + rec.text : '；未配置自动重登';
       return {
         ...last,
         status: 'kicked',
-        memo: '被赶到登录页（' + kickReasonText(verdict.reason) + '），本层不自动重登',
+        memo: '被赶到登录页（' + kickReasonText(verdict.reason) + '）' + why,
         kicks,
         attempts: attempt + 1,
       };

@@ -61,7 +61,7 @@ node src/cli.mjs play --cid <id> --clz <id> --rate 2  # 默认后台 headless（
 
 > **表里是常用场景，不是全部命令**：另有 9 个没列——`setup`（环境+登录向导）、`remind`（提醒）、`inbox`（站内信）、`digest`（课件→复习手册）、`quiz`（取题/提交）、`library`（学校数据源）、`audit`（文档一致性）、`heal`（自愈预演）、`feedback`（标记用得对/错）。无参运行 `cxa` 或看 `dsh/skills/cxstudy/SKILL.md` 有完整说明。
 
-**36 个命令，22 个 MCP 工具，627 条单测，21 项自检。**
+**36 个命令，22 个 MCP 工具，644 条单测，21 项自检。**
 
 > **拉不下 GitHub？**（没有加速工具 / 公司网络 / 只想要个 zip）
 > 看 [`docs/INSTALL-WITHOUT-GH.md`](docs/INSTALL-WITHOUT-GH.md) —— 三条路：离线包 / 镜像站 / jsDelivr 单文件。
@@ -103,6 +103,21 @@ cookie 存在配置目录，**不会上传任何地方**：
 |---|---|
 | 默认 | `~/.cxstudy-toolkit/cookies.json` |
 | 自定义 | 设环境变量 `CXA_HOME` 指到别处 |
+
+### 登录两条线，自选
+
+| 方式 | 命令 | 说明 |
+|---|---|---|
+| 扫码 / 手动（默认） | `cxa auth login` | 开浏览器你自己登，脚本只抄 cookie。**不存密码**，任何系统都能用 |
+| 账号密码（可选） | `cxa auth save --user <账号>` | 密码走 stdin 或终端提示，**DPAPI 加密只存本机**；之后失效可自动重登 |
+
+`auth save` 的用途是「中途被踢能自己爬回来」：`cxa play` 发现被赶到登录页时，会用本地保存的账号密码重登一次再续播（30 分钟冷却）；遇图形验证码、双因素、学校统一认证（SSO）一律停手，不会硬试。不想自动重登就加 `--no-relogin`，想撤销密码就 `cxa auth forget`。
+
+```bash
+echo "你的密码" | cxa auth save --user 138xxxxxxxx   # 管道喂，别写在命令历史里
+cxa auth credential                                  # 看存了哪个号（只显示掩码）
+cxa auth autologin                                   # 手动触发一次重登（有冷却）
+```
 
 ---
 

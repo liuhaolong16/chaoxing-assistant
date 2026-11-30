@@ -239,6 +239,14 @@ export class ChromeSession {
     });
     this._sid = attached.result.sessionId;
     await this.send('Page.enable');
+
+    // 提交作业/测验时会弹原生 confirm()（"确定提交吗？"）。无人在场时这个框会把
+    // JS 线程卡住，之后每一次 Runtime.evaluate 都会 60s 超时，整个提交流程半路死掉
+    // （2026-11-30 实测：保存成功、提交点了，最后一步 #popok 卡在 dialog 上）。
+    // 这里统一自动接受——本工具的浏览器没有需要人确认的交互。
+    this.on('Page.javascriptDialogOpening', () => {
+      this.send('Page.handleJavaScriptDialog', { accept: true }).catch(() => {});
+    });
     await this.send('Network.enable');
     await this.send('Runtime.enable');
   }

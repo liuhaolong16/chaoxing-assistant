@@ -205,7 +205,7 @@ export function buildChooseJs(questionNo, letters) {
       ? document.querySelector('input[name="answer' + qidAttr + '"]')
       : el.querySelector('input[name^="answer"]:not([name^="answertype"])');
     var stored = checked ? checked.value : hidden ? hidden.value : null;
-    var qidOut = qidAttr || (hidden ? String(hidden.name).replace('answer', '') : '');
+    var qidOut = qidAttr || (hidden ? String(hidden.name).replace(/^answercheck/, '').replace(/^answer/, '') : '');
     return {
       ok: clicked.length > 0,
       clicked: clicked,
@@ -229,7 +229,10 @@ export const READ_ANSWERS_JS = `JSON.stringify((function(){
       if (!el.checked) continue;
     }
     var name = el.getAttribute('name') || '';
-    var qid = name.replace('answer', '');
+    // 多选用的是 answercheck<qid>（checkbox），单选/判断是 answer<qid>（radio）。
+    // 只 replace('answer','') 会把 qid 变成 "check405971740" → 被 /^\d+$/ 丢掉，
+    // 表现就是「多选点了但算没答」，交卷前的 4/6 假红就是这么来的。
+    var qid = name.replace(/^answercheck/, '').replace(/^answer/, '');
     if (!/^\\d+$/.test(qid)) continue;
     // 值为空的 checked 不算「已答」——页面上有默认勾选但无值的占位项，
     // 把它们算进去会让「答满」判据假绿。

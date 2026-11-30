@@ -2269,7 +2269,15 @@ async function cmdPlay() {
     }
 
     const state = loadState(courseId);
-    const doneSet = new Set(state.done || []);
+    // 2026-11-30 实测纠正：`doneSet` 原来从 `played-<cid>.json` **预加载**，
+    // 于是「本地记着播过、平台却没记账」的点会被**永久跳过**：
+    //   实证 kid=1244314979：平台扫描 jobs=2（workid + 视频 1.8），notOpen=false，
+    //   但两个 jobid 都在本地 done 里 → play 直接判「没有待办任务点」，0 提交；
+    //   对照 kid=1244315097（真完成）：平台扫描 jobs=0。
+    // 结论：平台扫描**本身已排除已完成**的点，本地 done 只该用来做**同一轮内去重**
+    // （多视频点同一个 jobid 出现两次时不要重复播），不能跨轮否定平台的判断。
+    const doneFromDisk = new Set(state.done || []);
+    const doneSet = new Set();
     const skipped = { ...(state.skipped || {}) };
     // 记下起点的平台计数，后面每处理一个知识点都拿它做「涨了没」的基线
     state.lastDone = data.progress?.done ?? null;
@@ -2310,6 +2318,18 @@ async function cmdPlay() {
     // （2026-11-30 实测：--limit 6 有 5 个是这种，等于空转）。
     const pendingOf = (t) => {
       const s = scannedAt.get(String(t.knowledgeId));
+      // 诊断：`cxa jobs` 说有待办、`play --kid` 却说没有（2026-11-30 实测到矛盾）。
+      // 打开 CXA_DEBUG_SCAN=1 时把扫描结果摊开，用来定位是哪一侧在说谎。
+      if (process.env.CXA_DEBUG_SCAN === '1') {
+        const js = s && Array.isArray(s.jobs) ? s.jobs : null;
+        console.error(
+          `[scan-debug] kid=${t.knowledgeId} has=${s ? 'yes' : 'no'} notOpen=${s ? s.notOpen : 'n/a'} ` +
+            `jobs=${js ? js.length : 'not-array'} ` +
+            `states=${js ? JSON.stringify(js.map((j) => j && (j.jobid ? j.jobid.slice(0, 12) : 'no-id') + ':' + (j.state || j.status || '?'))) : '-'}`,
+        );
+        if (js) for (const j of js) console.error('[scan-debug]   job=' + JSON.stringify(j).slice(0, 300));
+        console.error('[scan-debug]   inDoneSet=' + (js ? JSON.stringify(js.map((j) => j && doneSet.has(String(j.jobid)))) : '-'));
+      }
       if (!s || s.notOpen || !Array.isArray(s.jobs)) return false;
       return s.jobs.some((j) => j && j.jobid && !doneSet.has(String(j.jobid)));
     };
@@ -2371,7 +2391,7 @@ async function cmdPlay() {
       if (!scanned.jobs.length) {
         // 没有未完成任务点 = 这个知识点已经清了
         doneSet.add(String(item.knowledgeId));
-        state.done = [...doneSet];
+        state.done = [...new Set([...doneFromDisk, ...doneSet])];
         saveState(courseId, state);
         log(`  ✓ 无未完成任务点`);
         continue;
@@ -2596,7 +2616,7 @@ async function cmdPlay() {
           }
         }
         state.lastDone = nowDone;
-        state.done = [...doneSet];
+        state.done = [...new Set([...doneFromDisk, ...doneSet])];
         saveState(courseId, state);
       }
     }

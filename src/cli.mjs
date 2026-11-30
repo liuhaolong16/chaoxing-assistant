@@ -2212,7 +2212,7 @@ async function cmdPlay() {
       }
 
       let touchedThisKid = false;
-      for (const job of todoJobs) {
+      videoLoop: for (const job of todoJobs) {
         const kind = String(job.type || '').toLowerCase();
 
         if (kind === 'document') {
@@ -2302,7 +2302,16 @@ async function cmdPlay() {
             log(`  ✓ 视频播完 ${result.seconds ?? '?'}s`);
           }
           else if (result.status === 'skipped') { skippedNow += 1; log(`  视频跳过（${result.kind}）`); }
-          else { failed += 1; log(`  ✖ 视频 ${result.status}${result.memo ? '：' + result.memo : ''}`); }
+          else {
+            failed += 1;
+            log(`  ✖ 视频 ${result.status}${result.memo ? '：' + result.memo : ''}`);
+            // 同一知识点里的其余视频会一起懒加载失败：一个卡住就收手，
+            // 否则每个都要空等 stallLimit（实测每个 60s、一个点三个视频就白等 2 分钟）。
+            if (result.status === 'stalled') {
+              log('  （同知识点其余视频一起跳过：懒加载未初始化，下一轮再试）');
+              break videoLoop;
+            }
+          }
           continue;
         }
 

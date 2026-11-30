@@ -228,21 +228,34 @@ export async function startPlayback(session, { rate = 1.0, jobid = '' } = {}) {
       return String(f.src || '').indexOf('${SELECTORS.videoModule}') !== -1;
     });
     var ifr = null;
+    var targetNotReady = '';
     if (want) {
       ifr = list.filter(function (f) { return String(f.getAttribute('jobid') || '') === want; })[0] || null;
-      // Lazy-loaded siblings have a <video> element but no duration/readyState until the card is
-      // clicked, so playing them stalls at t=0. If the targeted one is not initialized, fall back
-      // to the first one (which is loaded) rather than waiting 60s for nothing.
+      // Lazy siblings: a <video> element exists but duration is NaN until the module loads the
+      // media. Try to kick it (load()) and wait a bounded while; if it still never becomes ready,
+      // report it honestly instead of playing the wrong clip or stalling 60s.
       try {
         var v0 = ifr && ifr.contentDocument && ifr.contentDocument.querySelector('video');
+        if (v0 && (!isFinite(v0.duration) || v0.duration === 0)) {
+          try { v0.load(); } catch (e) {}
+          var t0 = Date.now();
+          while (Date.now() - t0 < 8000) {
+            await new Promise(function (r) { setTimeout(r, 250); });
+            if (isFinite(v0.duration) && v0.duration > 0) break;
+          }
+        }
         var ready = v0 && isFinite(v0.duration) && v0.duration > 0;
-        if (!ready) ifr = null;
-      } catch (e) { ifr = null; }
+        if (!ready) { targetNotReady = want; ifr = null; }
+      } catch (e) { targetNotReady = want; ifr = null; }
     }
     if (!ifr) ifr = list[0];
     if (!ifr || !ifr.contentDocument) return 'no-iframe';
     const v = ifr.contentDocument.querySelector('video');
     if (!v) return 'no-video';
+    if (targetNotReady) {
+      // fallback to the first (loaded) clip is pointless here: it is a different task point.
+      return 'target-not-ready:' + targetNotReady;
+    }
     v.muted = true;
     v.volume = 0;
     try { v.playbackRate = ${Number(rate) || 1}; } catch (e) {}
@@ -411,6 +424,15 @@ export async function playKnowledge(session, opts) {
 
   const started = await startPlayback(session, { rate, jobid });
   if (started !== 'ok') {
+    // 「目标视频还没加载出来」不是失败也不是完成，而是一个**显形的跳过**：
+    // 同一知识点里第 2/3 个视频是懒加载，本轮拿不到就留给下一轮，别把它算成失败或成功。
+    if (String(started).indexOf('target-not-ready:') === 0) {
+      return ev({
+        status: 'skipped',
+        kind: 'video',
+        memo: '目标视频 iframe 未加载（懒加载），本轮跳过：' + String(started).slice('target-not-ready:'.length),
+      });
+    }
     return { status: 'failed', kind: 'video', memo: String(started) };
   }
 

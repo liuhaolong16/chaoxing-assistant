@@ -3383,12 +3383,19 @@ async function cmdQuiz() {
     try { afterObj = JSON.parse(after); } catch {}
     const txt = afterObj.text || '';
     const done = /已完成/.test(txt);
+    // 2026-11-30 实测：有的作业设了及格线，提交成功但分不够时页面写「未达到及格线，请重做」。
+    // 这不是提交失败——POST 已发出、答案已落，别再按链路 bug 去查（曾为此白查四轮）。
+    const belowPass = /未达到及格线|未及格/.test(txt);
     log('');
-    log(`回读页面: ${done ? '✓ 已完成' : '✗ 仍是未完成'}`);
+    log(`回读页面: ${done ? '✓ 已完成' : belowPass ? '△ 提交成功但未达及格线' : '✗ 仍是未完成'}`);
     if (txt) log('  ' + txt.slice(0, 160));
+    if (belowPass) {
+      log('  平台原文：未达到及格线，请重做 —— 提交是成功的，**分数不够**。');
+      log('  下一步：换更准的答案重做；题面有字体混淆时先用更高分辨率裁图再 OCR。');
+    }
     const score = txt.match(/本次成绩[：:]\s*([\d.]+)/);
     if (score) log(`  本次成绩: ${score[1]}`);
-    if (!done) {
+    if (!done && !belowPass) {
       log('');
       log('⚠ 提交动作已发出，但页面没显示「已完成」——**不要当成交上了**。');
       log('  核对：cxa notices --work，或重新打开该作业看状态。');

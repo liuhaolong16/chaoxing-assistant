@@ -45,8 +45,8 @@ cxa courses               # 拿 courseId / clazzId / cpi，后面几乎每个命
 2. **技能装宿主的 `.user_skills\`**，不装 `.skills\`（后者是内置目录，宿主升级会被覆盖/清掉）。
 3. **装技能只需 5 个文件**（`SKILL.md` + 它引用的 4 个），别把整个 `docs\` 塞进去——技能槽有条目上限，塞满会让下次安装失败。
 4. **用户说「我看不见 / 屏幕是空的」→ 加 `--headed` 重跑**，别回答「这是正常的」。`cxa play` 默认 headless，屏幕上没有窗口。
-5. **扩展和 CLI 是两条不通的路**：扩展用浏览器自己的登录态；CLI 用临时 profile + `~/.cxstudy-toolkit/cookies.json`。**扫码只对扩展有用**，对 `cxa play` 没帮助。
-6. **进度只认 `cxa chapters` 的平台计数。** 不许用浮窗读数、页面数字或自己算——浮窗是本地 `video.currentTime`，跟服务端记账不是一回事（"播了不记账"是本项目已知问题）。
+5. **扩展和 CLI 是两条不通的路**：扩展用浏览器自己的登录态；CLI 用临时 profile + `~/.cxstudy-toolkit/cookies.json`。**扫码只对扩展有用**，CLI 用不上。
+6. **进度只认 `cxa chapters` 的平台计数。** 不许用浮窗读数、页面数字或自己算——浮窗是本地 `video.currentTime`，跟服务端记账不是一回事（"播了不记账"是已知问题）。
 7. **改宿主/浏览器的设置属于持久副作用**（加白名单、关休眠、改默认项…），先说清改了什么、怎么撤、要同意，别顺手做。
 
 ---
@@ -102,7 +102,7 @@ cxa courses               # 拿 courseId / clazzId / cpi，后面几乎每个命
 | `cxa audit` | **交付面审计**：文档数字/清单 vs 实现 + Skill 健康。查**仓库自洽性** |
 | `cxa heal` | **自愈**：按配方改自己代码（默认预演；`--apply --yes` 才真改，验证不过自动回滚） |
 | `cxa feedback ok\|bad [理由]` | 标记这次用得对不对。**Skill 健康的唯一半自动数据源** |
-| `cxa ext` | status 装没装、id 目录 ID、doctor 悬空修法 |
+| `cxa ext` | status·alive·id·doctor：装没装/在跑/目录 ID/修悬空 |
 | `cxa info sources` | 列外部源模板 + 加自己的源提示词 |
 | `cxa --version` | 版本 |
 

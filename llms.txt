@@ -1,6 +1,6 @@
 # cxstudy-toolkit · 给 AI 客户端的索引（llms.txt）
 
-> **先读 `QUICKSTART.md`**（≤70 行：装 / 登录 / 验证 / 后台播放 / 提醒都在里面）。
+> **先读 `docs/AI-安装引导.md`**（给 AI 的装载顺序）。注意：离线包内只有 5 份 docs，标「仓库内」的文档不随包发布。
 > 本文件只是索引：告诉你「想做什么 → 读哪份」，不重复操作细节。
 > 想要机器可读的能力清单，直接读 `manifest.json`（不用解析 Markdown）。
 
@@ -15,7 +15,7 @@
 ## 这是什么
 
 超星学习通小助手。命令行 `cxa`（旧别名 `cxstudy`），**零第三方依赖**，Node ≥ 22。
-三种接入形态：CLI（`cxa <子命令> --json`）、MCP server（`node mcp/server.mjs`，22 个工具）、
+三种接入形态：CLI（`cxa <子命令> --json`）、MCP server（`node mcp/server.mjs`，23 个工具）、
 文件协议（`.captcha-tmp/`、`.cxstudy-questions/` 里读写 JSON）。
 装/修走 `cx_install`（MCP，需先解压安装包并用 pkg 指向它）。
 
@@ -25,23 +25,19 @@
 cxa setup                     # 新人向导：环境 → 登录 → 验证 → （可选）提醒/推送
 cxa auth status               # 任何异常先跑这个（90% 是登录态过期）
 cxa check                     # 现在能不能用（5 道判据门，红项带 evidence）
-node scripts/selftest.mjs     # 怀疑项目坏了（20 项，空输出算失败）
+node scripts/selftest.mjs     # 怀疑项目坏了（21 项，cwd=toolkit，空输出算失败）
 ```
 
 ## 想做什么 → 读哪份
 
 | 目的 | 文件 |
 |---|---|
-| 装 / 登录 / 第一次跑通 | `QUICKSTART.md` |
-| 每条命令什么时候用、坏了怎么查 | `dsh/skills/cxstudy/SKILL.md` |
-| 能力边界 / 决策树 / 必踩的坑 / 演进规则 | `AGENT-CONTRACT.md` |
-| 机器可读能力清单（改命令必须同步） | `manifest.json` |
-| 提醒两条路（电脑推 vs 手机日历）取舍 | `docs/REMIND-DELIVERY.md` |
-| 无人值守给别人装（AI 驱动） | `docs/AUTO-INSTALL.md` |
-| 推送通道怎么接 | `docs/PUSH-GUIDE.md` |
-| 备考档案为什么这么排（信源优先级） | `docs/EXAM-PREP-PRIORITY.md` |
-| 架构 / 接口 / 实测发现 | `docs/ARCHITECTURE.md`、`docs/API.md`、`docs/PROGRESS-FINDINGS.md` |
-| 其它客户端怎么接 | `docs/AI-CLIENT-INTEGRATION.md` |
+| 装 / 登录 / 第一次跑通 | `docs/AI-安装引导.md`（包内） |
+| 每条命令什么时候用、坏了怎么查 | `SKILL.md`（包根；仓库里在 `dsh/skills/cxstudy/`） |
+| 能力边界 / 决策树 / 必踩的坑 / 演进规则 | `AGENT-CONTRACT.md`（`toolkit/`） |
+| 机器可读能力清单（改命令必须同步） | `manifest.json`（`toolkit/`） |
+| 功能分组 / 排障症状表 / 架构 / 宿主适配 | `docs/功能清单.md`、`docs/排障.md`、`docs/架构说明.md`、`docs/宿主适配.md`（均包内） |
+| 提醒/推送/备考/接口设计（**仓库内，包里不带**） | `docs/REMIND-DELIVERY.md`、`AUTO-INSTALL.md`、`PUSH-GUIDE.md`、`EXAM-PREP-PRIORITY.md`、`ARCHITECTURE.md`、`API.md`、`AI-CLIENT-INTEGRATION.md` |
 
 ## 三个必须知道的判据（都是实测踩出来的）
 
@@ -59,6 +55,6 @@ node scripts/selftest.mjs     # 怀疑项目坏了（20 项，空输出算失败
 
 ## 改这个项目前
 
-读 `AGENTS.md`（结构 + 硬性约定 + 已知坑 + 判据门）。
+读 `AGENT-CONTRACT.md`（结构 + 硬性约定 + 已知坑 + 判据门；仓库开发者另读 `AGENTS.md`）。
 改完必须 `node scripts/selftest.mjs` 全绿；**改了命令/工具/版本号，`manifest.json` 必须同步**，
 否则交付面一致性门会红。

@@ -63,6 +63,7 @@ import { playKnowledge, inspectKnowledge } from './browser/player.mjs';
 import { playWithRecovery } from './browser/recover.mjs';
 import { scanExtensionStatus, formatStatus as formatExtStatus } from './browser/extstatus.mjs';
 import { findIdByPath, oracleIdForPath } from './browser/extid.mjs';
+import { checkExtensionAlive, formatAlive as formatExtAlive, DEFAULT_WITHIN_MS } from './browser/extalive.mjs';
 import { kickReasonText } from './browser/kick.mjs';
 // 账号密码是可选路线：存不存由用户决定，存了也只在本机本用户能解（DPAPI）
 import {
@@ -189,6 +190,7 @@ const USAGE = `
   cxa ext status [--json]                 扩展装没装：读 Chrome/Edge 各 profile 记录（只读）
   cxa ext id --path <目录> [--oracle]      这个目录装进去会是哪个 ID（换路径=换 ID）
   cxa ext doctor [--src <目录>]            路径失效：复制到固定目录 + 重挂三步
+  cxa ext alive [--within <分钟>]          扩展在跑吗 + 当前页路径/解码对不对（只读心跳）
       --rate <x>                          倍率（默认 1.0；平台可能记录倍率）
       --refresh                           重建扫描缓存
   cxa jobs --cid <id> --clz <id> [--json]  任务点全景（只读）：每个任务点的类型/名称/workId + 能不能自动过
@@ -2232,6 +2234,7 @@ async function cmdPlay() {
   if (!personId) fail('无法确定 personId，请显式传 --cpi');
 
   log(`课程: ${course?.name ?? courseId}`);
+  log('⚠ 这条走 cards 直链：页面只有封面、平台不记账（浮窗读数也不算进度）。要真记账：用扩展 + 从章节列表点进 studentstudy&enc。');
   log(`倍率 ${rate}x —— 平台会记录播放倍率，是否可接受由你判断（--rate 1 可改回）`);
 
   const session = await ChromeSession.launch({ headless: !has('headed'), cookies: loadCookies() });
@@ -3174,10 +3177,24 @@ async function cmdExt() {
 
   if (sub === 'doctor') return cmdExtDoctor(arg('src'));
 
-  log('用法：cxa ext status | cxa ext id --path <目录> [--oracle] | cxa ext doctor [--src <目录>]');
+  if (sub === 'alive') {
+    const mins = Number.isFinite(num('within')) ? num('within') : DEFAULT_WITHIN_MS / 60000;
+    const r = checkExtensionAlive({ withinMs: Math.max(1, mins) * 60000 });
+    if (has('json')) log(JSON.stringify(r, null, 2));
+    else {
+      log(formatExtAlive(r));
+      log('');
+      log('  判据：心跳 < ' + Math.max(1, mins) + ' 分钟 = 在跑；页面必须是 studentstudy+enc（不是 cards 直链）；videoWidth=0 说明只有封面没解码。');
+      log('  没有心跳：确认扩展启用、页面是学习通视频页、浏览器是本机真实 Chrome/Edge（不是内置/远程）。');
+    }
+    return r.summary.ok ? 0 : 1;
+  }
+
+  log('用法：cxa ext status | cxa ext id --path <目录> [--oracle] | cxa ext doctor [--src <目录>] | cxa ext alive [--within <分钟>]');
   log('  status  读 Chrome/Edge 各 profile 的扩展记录：装没装、装在哪、路径还在不在。只读。');
   log('  id      这个目录装进去会得到哪个 ID（未解压扩展的 ID 由路径派生）。');
   log('  doctor  路径失效时把扩展复制到固定目录，并给出重挂三步。只复制文件，不改浏览器配置。');
+  log('  alive   扩展在不在跑 + 当前页路径/解码对不对（读扩展自己写的心跳）。只读。');
   return 2;
 }
 

@@ -38,7 +38,67 @@
     rate: readRate(),
     skipDelayMs: 3000,
     checkMs: 1500,
+    decodeGraceMs: 6000, // 打开后 6 秒还没出画面 = 只有封面
+    heartbeatMs: 5000,
   };
+
+  /**
+   * 观看路径的硬门禁。
+   *
+   * 实测：`.../knowledge/cards?...` 这类**直链**打开的页面，超星只给封面帧、
+   * 不给真实媒体流（也不记账）。用户看到的就是"一张大图和播放三角"。
+   * 唯一正确入口是从章节列表点进去的 `/mycourse/studentstudy?...&enc=<32位>`。
+   * 这里不满足就**不播、不跳**，并在浮窗上写明怎么回去——路径在扩展里定死。
+   */
+  function judgePath(href) {
+    try {
+      const u = new URL(href);
+      if (!/(^|\.)chaoxing\.com$/.test(u.hostname)) return { ok: false, kind: 'unknown', reason: '不是学习通页面' };
+      const enc = u.searchParams.get('enc') || '';
+      if (u.pathname.includes('/mycourse/studentstudy') && enc.length >= 16) return { ok: true, kind: 'ok', reason: '' };
+      if (u.pathname.includes('/mycourse/studentstudy')) return { ok: false, kind: 'noenc', reason: '地址缺 enc：从课程章节列表重新点进来' };
+      if (u.pathname.includes('/knowledge/cards') || u.pathname.includes('/cards')) return { ok: false, kind: 'direct', reason: '直链页（cards）：回去从章节列表点进，直链只有封面不记账' };
+      return { ok: false, kind: 'unknown', reason: '不是视频播放页' };
+    } catch (e) {
+      return { ok: false, kind: 'unknown', reason: '地址解析失败' };
+    }
+  }
+
+  let PATH = judgePath(location.href);
+  let PATH_HREF = location.href;
+  let decodeSince = 0;
+
+  /** 心跳：把「扩展真的在跑 + 当前页路径/解码状态」写进 chrome.storage，CLI 用 cxa ext alive 读 */
+  let lastBeat = 0;
+  function beat(v, reason) {
+    if (!IS_TOP) return;
+    const now = Date.now();
+    if (now - lastBeat < CFG.heartbeatMs) return;
+    lastBeat = now;
+    try {
+      chrome.storage.local.set({
+        cxAlive: {
+          t: now,
+          href: location.href,
+          path: PATH.kind,
+          pathOk: PATH.ok,
+          reason: reason || PATH.reason || '',
+          ready: v ? v.readyState : -1,
+          vw: v ? v.videoWidth || 0 : 0,
+          playing: v ? !v.paused : false,
+          rate: CFG.rate,
+        },
+      });
+    } catch (e) {}
+  }
+
+  function refreshPath() {
+    if (location.href !== PATH_HREF) {
+      PATH_HREF = location.href;
+      PATH = judgePath(location.href);
+      decodeSince = 0;
+    }
+  }
 
   function findLocalVideo() {
     let nodes;
@@ -318,10 +378,29 @@
 
   function tickTop() {
     if (!state.enabled) return;
+    refreshPath();
+    if (!PATH.ok) {
+      setStatus('⛔ ' + PATH.reason);
+      beat(null);
+      return;
+    }
     const v = findAnyVideo();
 
     if (v) {
       noVideoSince = 0;
+      // 只有封面、没有解码：readyState 卡在 0/1 且 videoWidth=0。
+      // 常见于内置浏览器 / 远程桌面 / HEVC 解不了 —— 这时播了也是白播，直接停下报原因。
+      if (v.readyState <= 1 || !v.videoWidth) {
+        if (!decodeSince) decodeSince = Date.now();
+        if (Date.now() - decodeSince > CFG.decodeGraceMs) {
+          setStatus('⛔ 视频没解码（只有封面）：换 Edge，或退出内置/远程浏览器');
+          beat(v, 'decode');
+          return;
+        }
+      } else {
+        decodeSince = 0;
+      }
+      beat(v);
       muteAll();
       hookVideoEvents(v); // 事件纠偏（后台不被节流）
       applyMute(v);

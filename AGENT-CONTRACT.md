@@ -6,10 +6,20 @@
 **版本三元组**（AI 需要比对时用它，不用读全文）：
 
 ```
-pkgVersion      0.8.0     ← 项目版本（与 package.json / manifest.json 同步）
-contractVersion 1.4.0     ← 本契约版本。它变了 = 约定变了，要重读
+pkgVersion      0.15.0    ← 项目版本（与 package.json / manifest.json 同步）
+contractVersion 1.5.0     ← 本契约版本。它变了 = 约定变了，要重读
 schemaVersion   1         ← manifest.json 的结构版本
 ```
+
+**包内路径约定**（离线包与仓库结构不同，照这张表找）：
+
+| 东西 | 离线包内 | 仓库内 |
+|---|---|---|
+| 技能说明 | `SKILL.md`（包根） | `dsh/skills/cxstudy/SKILL.md` |
+| 能力清单 / 本契约 / llms | `toolkit/manifest.json`、`toolkit/AGENT-CONTRACT.md`、`toolkit/llms.txt` | 仓库根同名 |
+| 命令实现 | `toolkit/src/cli.mjs`（cwd 要在 `toolkit/`） | `src/cli.mjs` |
+| 脚本 | `toolkit/scripts/*`（cwd 要在 `toolkit/`） | `scripts/*` |
+| 文档 | `docs/` 仅 5 份（功能清单/架构说明/排障/宿主适配/AI-安装引导） | `docs/` 全量 |
 
 ---
 
@@ -173,7 +183,7 @@ AI 能直接用的结构化材料；能后台播放视频过任务点；能按�
 | 推送没收到 | `cxa notify test` | 看返回的业务码，不是 HTTP 状态 |
 | MCP 连不上 | `node mcp/server.mjs` | 手工发一个 `initialize` 看有没有回包 |
 | 怀疑项目坏了 | `node scripts/selftest.mjs` | 21 项（含交付层一致性门） |
-| **根本装不上** | 读 `docs/INSTALL-WITHOUT-GH.md` | 三条路：离线包 / 镜像站 / jsDelivr（**只能下单文件，不能 clone**） |
+| **根本装不上** | 读 `docs/INSTALL-WITHOUT-GH.md`（仓库内；包里看 `docs/AI-安装引导.md`） | 三条路：离线包 / 镜像站 / jsDelivr（**只能下单文件，不能 clone**） |
 
 **「装不上」是必须单独处理的一类**，不是「失败了看哪里」的子项：
 用户的网络环境（没有加速工具、公司防火墙、校园网）决定了他们**连代码都拿不到**。

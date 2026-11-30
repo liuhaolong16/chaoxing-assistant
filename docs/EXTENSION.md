@@ -67,6 +67,31 @@ https://mooc1.chaoxing.com/mycourse/studentstudy?chapterId=...&courseId=...&claz
 
 这也是为什么本工具的 CLI（`cxa play`）永远不记账：它用的就是 cards 直链。
 
+**这条纪律现在由扩展强制执行**，不再只写在文档里：
+
+- 页面不是 `/mycourse/studentstudy?...&enc=<≥16位>` → 浮窗显示 `⛔ 直链页（cards）：回去从章节列表点进`，**不播放、不跳节**。
+- 打开了正确的页，但 6 秒内 `videoWidth` 还是 0（只有封面）→ 浮窗显示 `⛔ 视频没解码（只有封面）：换 Edge，或退出内置/远程浏览器`，同样不假装在播。
+
+理由不是洁癖：直链页和"只有封面"的页面，播再久平台也不记账；装作在播只会让人以为进度在走。
+
+## 怎么证明"扩展真的在跑 + 路径对"（`cxa ext alive`）
+
+`cxa ext status` 只看 Chrome 里的记录，证明不了 content script 真的注入了页面。扩展现在每 5 秒往 `chrome.storage.local` 写一份心跳：
+
+```json
+{"t": <毫秒时间戳>, "href": "...", "path": "ok|direct|noenc|unknown", "pathOk": true, "reason": "...", "ready": 4, "vw": 1280, "playing": true}
+```
+
+CLI 侧 `cxa ext alive` 去 profile 的 `Local Extension Settings\<ID>\` 里读最新几个 LevelDB 文件（只做文本扫描，不解析 LevelDB），给出三种结论：
+
+| 结论 | 含义 | 处理 |
+|---|---|---|
+| `✓ 在跑` + 路径正确 | 扩展注入成功，页面合规 | 看后面 `playing` 是否在播 |
+| `! 在跑，但…` | 扩展活着，但页面是直链/缺 enc/没解码 | 按浮窗或输出的那句提示做 |
+| `✗ 记录在，没有心跳` | 记录在，content script 没注入（扩展禁用、页面不对、浏览器不是本机真实那个） | 打开正确的视频页，等 5 秒再跑一次 |
+
+心跳只在本机有效：它读的是这个 profile 的存储，换台机器要从头验。
+
 ## 扩展记录到底存在哪（别找错文件）
 
 想查「装没装」，看 `%LOCALAPPDATA%\<浏览器>\User Data\<profile>\Secure Preferences`，不是 `Preferences`。
@@ -197,6 +222,7 @@ Chrome 只认人工点击，脚本刷不进去，所以这一步可以由 AI 用
 cxa ext status          # 记录在 + 路径在 + 启用 = ready，退出码 0
 cxa ext status --json   # 给脚本/其他 AI 用
 cxa ext doctor          # 路径悬空时给出修法
+cxa ext alive           # 扩展真的在跑吗 + 当前页路径/解码对不对（读心跳）
 ```
 
 然后打开任意学习通视频页，右下角应出现浮窗。如果没出现，按顺序查：

@@ -156,6 +156,11 @@ const USAGE = `
       --find <关键词>                      递归搜（配合 --download 一起下载）
       --download <目录>
   cxa play --cid <id> --clz <id>          后台连播视频（题目/文档跳过）
+      --limit <n>                         本次最多处理 n 个**有待办任务点**的知识点
+                                          （先扫全部、跳过已完成的，再套 n —— 不是「前 n 个知识点」）
+      --from <kid>                        从该知识点开始（长课程接力，不必每次从第一章）
+      --rate <x>                          倍率（默认 1.0；平台可能记录倍率）
+      --refresh                           重建扫描缓存
   cxa jobs --cid <id> --clz <id> [--json]  任务点全景（只读）：每个任务点的类型/名称/workId + 能不能自动过
       --kind workid                       只看某一类（workid=章节测验/作业）
   cxa today [--cid --clz] [--json]      今日聚合：今天课表 + 最近考试 + 待办/作业 +（可选）签到状态
@@ -2400,6 +2405,16 @@ async function cmdPlay() {
       }
     }
     log(`\n进度状态文件: ${stateFile(courseId)}`);
+    // 播过的任务点必须让扫描缓存失效：否则下一次 play 在 TTL 内仍读到「待办」，
+    // 会把刚播完的视频再播一遍（2026-11-30 实测：3.1 刚播完 230s，下一轮又播一遍、计数 +0，
+    // 白花 4 分钟）。这里直接删掉本课程缓存，下次重扫只要 2~3 秒。
+    try {
+      const cf = scanCacheFile(homeDir(), courseId, classId);
+      if (cf && fs.existsSync(cf)) {
+        fs.unlinkSync(cf);
+        log('已清空本次课程的扫描缓存（下次 play 会重扫，避免重复播放已完成的任务点）');
+      }
+    } catch {}
     log('提醒：文档/阅读任务点是「一个请求就记上账」；视频要真播，且平台认不认取决于会话可信度。');
     log('      跑完用 `cxa check --json` 看计数前后有没有变。');
     return failed > 0 ? 1 : 0;

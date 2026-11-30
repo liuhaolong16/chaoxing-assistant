@@ -59,6 +59,29 @@ export function buildBrowserArgs(o) {
 }
 
 /**
+ * 用 CDP 把窗口设成最大化（尽力而为）。
+ *
+ * 为什么需要：`--start-maximized` 在同时带 `--new-window` 时**经常不生效**——
+ * 实测屏幕 1707×1019，窗口只开到 1050×1000。命令行开关不可靠，CDP 这条能真正生效。
+ *
+ * 失败一律吞掉：这是一个"锦上添花"，窗口此时已经在 (0,0) 且 visible，
+ * 不该因为拿不到 windowId 就让启动流程报错。
+ */
+async function maximizeWindow(session) {
+  try {
+    const t = await session.send('Target.getTargets');
+    const page = (t?.result?.targetInfos || []).find((x) => x.type === 'page');
+    if (!page) return;
+    const w = await session.send('Browser.getWindowForTarget', { targetId: page.targetId });
+    const windowId = w?.result?.windowId;
+    if (windowId == null) return;
+    await session.send('Browser.setWindowBounds', { windowId, bounds: { windowState: 'maximized' } });
+  } catch {
+    /* 设不了就算了 */
+  }
+}
+
+/**
  * 把某个 pid 的主窗口拉到前台（仅 Windows）。
  *
  * 为什么用 PowerShell 而不是 native 模块：项目是**零第三方依赖**的，
@@ -152,6 +175,11 @@ export class ChromeSession {
 
     const session = new ChromeSession({ child, port, profileDir, version });
     await session._connect();
+
+    // 命令行里的 --start-maximized 与 --new-window 一起时经常不生效
+    // （实测：屏幕 1707 宽，窗口只到 1050）。用 CDP 再明确设一次。
+    // 失败忽略 —— 窗口此时已经在屏幕内且可见，够用户看见了。
+    if (foreground) await maximizeWindow(session);
 
     // 默认注入页面级静音（含 Web Audio 接管）：本工具的浏览器没有需要出声的场景。
     // 传 silent:false 可关闭，用于排查"到底是哪一层没静音"。

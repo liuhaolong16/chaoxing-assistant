@@ -2240,7 +2240,12 @@ async function cmdPlay() {
   if (!personId) fail('无法确定 personId，请显式传 --cpi');
 
   log(`课程: ${course?.name ?? courseId}`);
-  log('⚠ 这条走 cards 直链：页面只有封面、平台不记账（浮窗读数也不算进度）。要真记账：用扩展 + 从章节列表点进 studentstudy&enc。');
+  // 2026-11-30 实测纠错：这条曾写「cards 直链平台不记账」，但那不是真的 ——
+  // 本轮同一条路径连播 5 段、平台计数 38→43（chapters 复核 43/117），每段 +1。
+  // 真正会导致「不记账」的是**视频没解码**（videoWidth=0，常见于内置/远程浏览器或 HEVC），
+  // 所以提示改成「看这两个数」，而不是一句无条件的「不记账」。
+  log('播放方式：CDP 驱动本机 Chrome/Edge 打开 cards 页并播到底（实测可记账）。');
+  log('  判据看两个数：①videoWidth > 0（=0 说明只有封面没解码）②播完 currentTime ≥ duration-1；再看平台计数是否 +1。');
   log(`倍率 ${rate}x —— 平台会记录播放倍率，是否可接受由你判断（--rate 1 可改回）`);
 
   const session = await ChromeSession.launch({ headless: !has('headed'), cookies: loadCookies() });

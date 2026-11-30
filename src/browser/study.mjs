@@ -3,9 +3,13 @@
  *
  * ## 为什么需要它
  *
- * `play` 走 `knowledge/cards` 直链：页面只有封面、平台不记账。
  * 平台记账要求页面是 `/mycourse/studentstudy?...&enc=...`（enc 由服务端
  * `visit/stucoursemiddle` 302 现生成，自己算的 md5 无效）。
+ *
+ * 注意（2026-11-30 实测纠正）：**`play` 走的 cards 直链也是能记账的**——
+ * 同一条路径连播 5 段，平台计数 38/117 → 43/117（每段 +1）。所以本模块不是
+ * 「唯一能记账的路」，而是「不依赖卡片页自动起播、显式走 studentstudy 的备用路」。
+ * 真正不记账的情形是**视频没解码**（videoWidth=0，只有封面）或**没播到结尾**。
  * 本模块只做三件事：拿 enc、开 studentstudy、在嵌套视频层里真播。
  *
  * 关键实测（2026-11-30）：studentstudy 里视频在 `cards → modules/video` 两层 iframe

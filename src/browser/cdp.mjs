@@ -13,7 +13,7 @@ import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { findChrome } from './chrome.mjs';
+import { findChrome, assertLocalBrowser } from './chrome.mjs';
 import { AUDIO_MUTE_SOURCE } from './audio-mute.mjs';
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -153,6 +153,8 @@ export class ChromeSession {
    */
   static async launch(opts = {}) {
     assertWebSocket();
+    // 云/沙箱里一律不起浏览器：会被回收，而且那不是用户自己的浏览器
+    assertLocalBrowser();
     const chromePath = opts.chromePath || findChrome();
     const headless = opts.headless !== false;
     const offScreen = Boolean(opts.offScreen);

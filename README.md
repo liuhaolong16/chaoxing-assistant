@@ -24,6 +24,10 @@ node src/cli.mjs play --cid <id> --clz <id> --rate 2  # 默认后台 headless（
 **新人只需读 [QUICKSTART.md](QUICKSTART.md)（70 行内）**；提醒/推送都是可选项，不要也能用。
 细节按需查：[命令手册](dsh/skills/cxstudy/SKILL.md) · [能力边界](AGENT-CONTRACT.md) · [提醒两条路](docs/REMIND-DELIVERY.md)
 
+> **必须在本机跑**：`play` / `auth login` 用的是**你电脑上的 Chrome/Edge**，不用云端虚拟桌面。
+> 在云/沙箱里执行会直接报错并让你切回本机——云桌面会被回收，播到一半断了还找不到原因。
+> 规则与判断依据见 [`docs/LOCAL-BROWSER-POLICY.md`](docs/LOCAL-BROWSER-POLICY.md)。
+
 ---
 
 ## 它能做什么
@@ -61,7 +65,7 @@ node src/cli.mjs play --cid <id> --clz <id> --rate 2  # 默认后台 headless（
 
 > **表里是常用场景，不是全部命令**：另有 9 个没列——`setup`（环境+登录向导）、`remind`（提醒）、`inbox`（站内信）、`digest`（课件→复习手册）、`quiz`（取题/提交）、`library`（学校数据源）、`audit`（文档一致性）、`heal`（自愈预演）、`feedback`（标记用得对/错）。无参运行 `cxa` 或看 `dsh/skills/cxstudy/SKILL.md` 有完整说明。
 
-**36 个命令，22 个 MCP 工具，644 条单测，21 项自检。**
+**36 个命令，22 个 MCP 工具，649 条单测，21 项自检。**
 
 > **拉不下 GitHub？**（没有加速工具 / 公司网络 / 只想要个 zip）
 > 看 [`docs/INSTALL-WITHOUT-GH.md`](docs/INSTALL-WITHOUT-GH.md) —— 三条路：离线包 / 镜像站 / jsDelivr 单文件。

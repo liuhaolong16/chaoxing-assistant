@@ -135,6 +135,39 @@ export function parseWorkFrameProbe(raw) {
   return { ok: true, jobid: pr.jobid || '', url: href };
 }
 
+/**
+ * 从卡片页里把作业 iframe 的 src 直接取出来，当作「签名入口」。
+ *
+ * 为什么需要：`resolveWorkEntry` 依赖 iframe 的 `_src` 属性，部分课程没有这个属性
+ * （2026-11-30 实测 kid 1244315078：resolveWorkEntry 报「没有 work- 开头的任务点 iframe」，
+ * 但 `locateWorkFrame` 能定位到 `work-8e9a…`，且它的 `src` 就是 `/mooc-ans/api/work?api=1&workId=…`）。
+ * 拿到这个 src 就能切到顶层「真实作答页」模式，走已经验证过的那条交卷链路。
+ */
+export async function workUrlFromFrame({ courseId, classId, personId, kid, session }) {
+  const loc = await locateWorkFrame({ courseId, classId, personId, kid, session });
+  if (!loc.ok) return { ok: false, reason: loc.reason || '定位不到作业 iframe' };
+  let raw = '';
+  try {
+    raw = String(
+      await session.evaluate(
+        "JSON.stringify((function(){var fs=[].slice.call(document.querySelectorAll('iframe[jobid]')).filter(function(x){return /^work-/.test(x.getAttribute('jobid')||'')});if(!fs.length)return '';var f=fs[0];return String(f.getAttribute('src')||f.getAttribute('_src')||'');})())",
+      ),
+    );
+  } catch {
+    raw = '';
+  }
+  let s2 = '';
+  try {
+    s2 = JSON.parse(raw);
+  } catch {
+    s2 = '';
+  }
+  if (!s2) return { ok: false, reason: '作业 iframe 没有可用 src' };
+  const url = s2.startsWith('http') ? s2 : new URL(s2, 'https://mooc1.chaoxing.com').href;
+  if (!/\/mooc-ans\/api\/work/.test(url)) return { ok: false, reason: 'iframe src 不是 /api/work：' + url.slice(0, 80) };
+  return { ok: true, url, jobid: loc.jobid };
+}
+
 export async function resolveWorkEntry({ courseId, classId, personId, kid, session, waitMs = 6000 }) {
   await session.goto(workCardsUrl({ courseId, classId, personId, kid }), waitMs);
 

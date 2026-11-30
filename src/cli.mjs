@@ -52,7 +52,7 @@ import {
   buildWorkButtonJs,
   submitPrecheck,
 } from './api/quiz.mjs';
-import { locateWorkFrame, quizByKid, quizByKidSubmit, resolveWorkEntry } from './api/quiz-flow.mjs';
+import { locateWorkFrame, quizByKid, quizByKidSubmit, resolveWorkEntry, workUrlFromFrame } from './api/quiz-flow.mjs';
 import { recordPlayEvidence } from './evidence/play.mjs';
 import { cmdLibrary } from './commands/library.mjs';
 import { aggregateVideoMinutes } from './study/exam-focus.mjs';
@@ -3026,7 +3026,17 @@ async function cmdQuiz() {
           log('已切到真实作答页（/api/work 签名入口）。');
           return cmdQuiz();
         }
-        log(`拿不到签名入口（${entry.reason}），退回 cards 页 iframe 路径。`);
+        // resolveWorkEntry 依赖 iframe 的 _src；有的课没有这个属性，但 src 本身就有。
+        // 2026-11-30 实测 kid 1244315078 就是这种：报「没有 work- iframe」，其实 iframe 在。
+        const viaFrame = await workUrlFromFrame({ courseId, classId, personId, kid: kidNum, session });
+        if (viaFrame.ok) {
+          const ki2 = argv.indexOf('--kid');
+          if (ki2 >= 0) argv.splice(ki2, 2);
+          argv.push('--url', viaFrame.url);
+          log('已从作业 iframe 的 src 取到入口，切到真实作答页。');
+          return cmdQuiz();
+        }
+        log(`拿不到签名入口（${entry.reason} / ${viaFrame.reason}），退回 cards 页 iframe 路径。`);
         const r = await quizByKidSubmit({ courseId, classId, personId, kid: kidNum, answers, mode, session });
         if (!r.ok) {
           log('✗ ' + r.reason);

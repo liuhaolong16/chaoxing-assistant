@@ -297,7 +297,16 @@ export async function finishDocumentJob({ courseId, clazzId, job }) {
   if (!res.authenticated) {
     return { ok: false, reason: '登录态失效' };
   }
-  return { ok: true, status: res.status, body: (res.text || '').slice(0, 200) };
+  // 2026-11-30 实测：这个接口返回 **HTTP 200 + 空 body**，没有任何回执。
+  // 所以「请求成功」不等于「平台记了账」——调用方不得把这里当已验证。
+  // 要判断真的过没过，只能回读课程计数 / 任务点完成标记。
+  return {
+    ok: true,
+    verified: false,
+    status: res.status,
+    body: (res.text || '').slice(0, 200),
+    note: 'HTTP 200 但 body 为空：平台没给回执，是否记账要用计数核对',
+  };
 }
 
 /**

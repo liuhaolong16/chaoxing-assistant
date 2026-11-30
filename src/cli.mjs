@@ -2181,7 +2181,7 @@ async function cmdPlay() {
 
         if (kind === 'document') {
           const r = await finishDocumentJob({ courseId, clazzId: classId, job });
-          if (r.ok) { handled += 1; touchedThisKid = true; log(`  ✓ 文档任务点 ${job.jobid}`); }
+          if (r.ok) { handled += 1; touchedThisKid = true; log(`  ${r.verified === false ? '·' : '✓'} 文档任务点 ${job.jobid}${r.verified === false ? '（已请求，平台未回执；以计数为准）' : ''}`); }
           else { failed += 1; log(`  ✖ 文档 ${job.jobid}：${r.reason}`); }
           continue;
         }
@@ -2834,7 +2834,8 @@ async function cmdJobs() {
   const personId = num('cpi', course && course.personId);
   if (!personId) fail('无法确定 personId，请显式传 --cpi');
 
-  log(`课程: ${(course && course.name) || courseId}`);
+  const jsonOut = has('json');
+  if (!jsonOut) log(`课程: ${(course && course.name) || courseId}`);
 
   const session = await ChromeSession.launch({
     headless: !has('headed'),
@@ -2842,7 +2843,7 @@ async function cmdJobs() {
   });
   try {
     const data = await listChapters(session, { courseId, classId, personId });
-    if (data.progress) log(`平台进度: 已完成任务点 ${data.progress.done}/${data.progress.total}`);
+    if (data.progress && !jsonOut) log(`平台进度: 已完成任务点 ${data.progress.done}/${data.progress.total}`);
     const targets = data.chapters || [];
 
     const scanFile = scanCacheFile(homeDir(), courseId, classId);
@@ -2854,7 +2855,7 @@ async function cmdJobs() {
       cache,
       concurrency: num('concurrency', 6),
       onProgress: ({ done, total }) => {
-        if (done - lastLogged >= 25 || done === total) {
+        if (!jsonOut && (done - lastLogged >= 25 || done === total)) {
           lastLogged = done;
           log(`  扫描 ${done}/${total}`);
         }
@@ -3042,25 +3043,28 @@ async function cmdQuiz() {
         return 0;
       }
 
+      // ---- 统一走「签名入口 → doWork 真实作答页」----
+      //
+      // 2026-11-30 实测：同一个 --kid，可能走两条完全不同的路——
+      //   A) cards 页里的作业 iframe（旧路径，输出 {qid,qtype,letters}，界面是卡片流）
+      //   B) /api/work 签名入口 → doHomeWorkNew（真实作答页，有 .TiMu/暂存/提交）
+      // 两条路输出形状不同，AI 宿主解析会踩坑；而 B 才是真正能交卷的页面。
+      // 所以**先试 B**，解不出来才退回 A。
+      const entry = await resolveWorkEntry({ courseId, classId, personId, kid: kidNum, session });
+      if (entry.ok) {
+        const ki = argv.indexOf('--kid');
+        if (ki >= 0) argv.splice(ki, 2);
+        const ri = argv.indexOf('--resolve');
+        if (ri >= 0) argv.splice(ri, 1);
+        argv.push('--url', entry.url);
+        return cmdQuiz();
+      }
+      log(`没有 workid 签名入口（${entry.reason}），退回 cards 页 iframe 路径。`);
+
       const r = await quizByKid({ courseId, classId, personId, kid: kidNum, session });
       if (!r.ok) {
         log('✗ ' + r.reason);
-        // 失败时不要只报「找不到」——把 workid 的签名入口解出来，直接切到 --url 模式继续。
-        const entry = await resolveWorkEntry({ courseId, classId, personId, kid: kidNum, session });
-        if (entry.ok) {
-          log('');
-          log('已解到签名入口（cards 页 work iframe 内层 /api/work），自动切到该入口继续：');
-          log(entry.url);
-          log('');
-          // 重新进本命令的 --url 分支：去掉 --kid/--resolve，补上 --url。
-          const ki = argv.indexOf('--kid');
-          if (ki >= 0) argv.splice(ki, 2);
-          const ri = argv.indexOf('--resolve');
-          if (ri >= 0) argv.splice(ri, 1);
-          argv.push('--url', entry.url);
-          return cmdQuiz();
-        }
-        log('（也没解到签名入口：' + entry.reason + '）');
+        log('（签名入口已在前面试过：' + entry.reason + '）');
         return 1;
       }
       // ---- --md：输出带 ![]() 的 markdown，让能读图的宿主一次看到全部题面 ----

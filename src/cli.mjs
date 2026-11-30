@@ -2073,7 +2073,18 @@ async function cmdPlay() {
 
     let targets = data.chapters;
     if (onlyKid) targets = targets.filter((c) => String(c.knowledgeId) === String(onlyKid));
-    if (limit > 0) targets = targets.slice(0, limit);
+    // --from <kid>：从指定知识点开始（含它）。没有这个参数时，`--limit N` 只会取前 N 个，
+    // 而一门课前面若干章往往早就做完了 —— 实测 1.1~1.5 全完成，`--limit 5` 空转一轮（提交 0、计数不变）。
+    const fromKid = arg('from');
+    if (fromKid) {
+      const idx = targets.findIndex((c) => String(c.knowledgeId) === String(fromKid));
+      if (idx < 0) {
+        log(`⚠ --from 指定的知识点 ${fromKid} 不在本课程章节列表里，忽略`);
+      } else {
+        targets = targets.slice(idx);
+        log(`从知识点 ${fromKid} 开始（共 ${targets.length} 个待走）`);
+      }
+    }
 
     const state = loadState(courseId);
     const doneSet = new Set(state.done || []);
@@ -2106,6 +2117,20 @@ async function cmdPlay() {
     );
     if (scan.stats.failed) log('  ⚠ 失败的点已跳过（不静默当"没有任务点"）；重跑会重试，或用 --refresh 强制重扫');
     const scannedAt = new Map(targets.map((t, i) => [String(t.knowledgeId), scan.results[i]]));
+
+    // 自动跳过「扫完发现没有待办任务点」的知识点，**再**套 --limit。
+    // 顺序很重要：先 limit 再过滤的话，`--limit 5` 会一路取到 5 个已完成的点，等于空转
+    // （2026-11-30 实测：1.1~1.5 全完成，三轮 play 都是「提交 0、计数不变」）。
+    const beforeSkip = targets.length;
+    targets = targets.filter((t) => {
+      const s = scannedAt.get(String(t.knowledgeId));
+      return s && !s.notOpen && Array.isArray(s.jobs) && s.jobs.length > 0;
+    });
+    if (targets.length !== beforeSkip) {
+      log(`跳过 ${beforeSkip - targets.length} 个没有待办任务点的知识点（已完成/未开放）`);
+    }
+    if (limit > 0) targets = targets.slice(0, limit);
+    log(`本次实际处理 ${targets.length} 个知识点（--limit ${limit || '不限'}）`);
 
     if (dryRun) {
       // 扫一遍才知道任务点类型；现在走缓存+并发（以前串行 165 个点要 17 分钟，像卡死）

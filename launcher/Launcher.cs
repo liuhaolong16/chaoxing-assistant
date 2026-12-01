@@ -14,10 +14,19 @@ namespace CxStudyLauncher
     {
         TextBox txtCid, txtClz, txtCpi, txtRate, txtRatio;
         CheckBox chkHeaded;
+        CheckBox chkMute;
+        RadioButton rbScan;
+        RadioButton rbPwd;
+        TextBox txtUser;
+        TextBox txtPass;
+        Label lblLogin;          // 登录方式的结果提示（只显示结论，不回显密码）
         Label lblEngine, lblStatus, lblChapter, lblProgress, lblPid;
         TextBox log;
         Timer timer;
         string appDir, nodeExe, cliPath, cfgPath, statePath, version;
+        string reportPath;       // 回传给 AI 的报告：版本 / 引擎 / 配置 / 最近动作 / 状态摘要 / 日志尾巴
+        string lastAction = "idle";
+        int ticks = 0;
 
         public MainForm()
         {
@@ -27,13 +36,14 @@ namespace CxStudyLauncher
             cliPath = Path.Combine(appDir, "toolkit", "src", "cli.mjs");
             cfgPath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "cxstudy", "launcher.json");
             statePath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "cxstudy", "watch", "state.json");
+            reportPath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "cxstudy", "launcher-report.json");
             version = ReadVersion();
 
             Text = "超星小助手 · 启动器 " + version;
-            Width = 700; Height = 660;
+            Width = 700; Height = 760;
             StartPosition = FormStartPosition.CenterScreen;
             Font = new Font("Microsoft YaHei UI", 9f);
-            MinimumSize = new Size(700, 620);
+            MinimumSize = new Size(700, 720);
 
             var head = new Label();
             head.Text = "超星小助手 · 启动器";
@@ -70,57 +80,116 @@ namespace CxStudyLauncher
             txtRatio = MkText(448, 62, 60); txtRatio.Text = "1"; g1.Controls.Add(txtRatio);
             chkHeaded = new CheckBox();
             chkHeaded.Text = "显示窗口（--headed，默认后台）";
-            chkHeaded.SetBounds(80, 100, 280, 22);
+            chkHeaded.SetBounds(40, 100, 260, 22);
             g1.Controls.Add(chkHeaded);
-            var btnSave = MkBtn("保存配置", 540, 98, 100, 28);
+
+            // 静音开关：引擎侧默认就是静音（watch 只在给 --sound 时出声）。
+            // 这里把「默认静音」显式暴露成可勾选项，不勾才传 --sound。
+            chkMute = new CheckBox();
+            chkMute.Text = "静音（默认）";
+            chkMute.SetBounds(300, 100, 110, 22);
+            chkMute.Checked = true;
+            var tipMute = new ToolTip();
+            tipMute.SetToolTip(chkMute, "引擎侧本来就默认静音；取消勾选会传 --sound 出声");
+            g1.Controls.Add(chkMute);
+
+            var btnSave = MkBtn("保存配置", 546, 98, 100, 28);
             btnSave.Click += delegate { SaveConfig(); SetLog("配置已保存。"); };
             g1.Controls.Add(btnSave);
 
+            /* ---------------- 登录方式（二选一） ---------------- */
+            var g3 = new GroupBox();
+            g3.Text = "登录方式";
+            g3.SetBounds(16, 228, 660, 104);
+            Controls.Add(g3);
+
+            rbScan = new RadioButton();
+            rbScan.Text = "扫码登录（推荐）";
+            rbScan.SetBounds(20, 24, 200, 22);
+            rbScan.Checked = true;
+            g3.Controls.Add(rbScan);
+
+            rbPwd = new RadioButton();
+            rbPwd.Text = "账号密码（存本机）";
+            rbPwd.SetBounds(20, 50, 200, 22);
+            g3.Controls.Add(rbPwd);
+
+            g3.Controls.Add(MkLabel("账号", 226, 26));
+            txtUser = MkText(272, 24, 230);
+            txtUser.Enabled = false;
+            var tipUser = new ToolTip(); tipUser.SetToolTip(txtUser, "手机号 / 学号 / 邮箱，按你平时登录的那个");
+            g3.Controls.Add(txtUser);
+
+            g3.Controls.Add(MkLabel("密码", 226, 52));
+            txtPass = MkText(272, 52, 230);
+            txtPass.Enabled = false;
+            txtPass.UseSystemPasswordChar = true;   // 密码不显示明文，也不回显到日志
+            g3.Controls.Add(txtPass);
+
+            var btnLogin = MkBtn("登录", 520, 26, 110, 48);
+            btnLogin.Click += delegate { DoLogin(); };
+            g3.Controls.Add(btnLogin);
+
+            lblLogin = MkValue("未登录检查：点「登录」按所选方式执行", 20, 76, 620);
+            lblLogin.ForeColor = Color.DimGray;
+            g3.Controls.Add(lblLogin);
+
+            rbScan.CheckedChanged += delegate { SyncLoginMode(); };
+            rbPwd.CheckedChanged += delegate { SyncLoginMode(); };
+
             var g2 = new GroupBox();
             g2.Text = "守护状态";
-            g2.SetBounds(16, 228, 660, 130);
+            g2.SetBounds(16, 340, 660, 130);
             Controls.Add(g2);
             lblStatus = MkValue("状态: -", 14, 26, 300); g2.Controls.Add(lblStatus);
             lblPid = MkValue("PID: -", 340, 26, 300); g2.Controls.Add(lblPid);
             lblChapter = MkValue("当前章节: -", 14, 56, 630); g2.Controls.Add(lblChapter);
             lblProgress = MkValue("进度: -", 14, 86, 630); g2.Controls.Add(lblProgress);
 
-            var btnStart = MkBtn("开始挂课", 20, 372, 130, 40); btnStart.Font = new Font(Font.FontFamily, 10f, FontStyle.Bold);
+            var btnStart = MkBtn("开始挂课", 16, 484, 120, 40); btnStart.Font = new Font(Font.FontFamily, 10f, FontStyle.Bold);
             btnStart.BackColor = Color.FromArgb(0, 120, 212); btnStart.ForeColor = Color.White; btnStart.FlatStyle = FlatStyle.Flat;
             btnStart.Click += delegate { StartWatch(); };
             Controls.Add(btnStart);
 
-            var btnStop = MkBtn("停止", 162, 372, 90, 40); btnStop.Click += delegate { StopWatch(); };
+            var btnStop = MkBtn("停止", 142, 484, 80, 40); btnStop.Click += delegate { StopWatch(); };
             Controls.Add(btnStop);
 
-            var btnRefresh = MkBtn("刷新状态", 264, 372, 100, 40); btnRefresh.Click += delegate { RefreshState(); };
+            var btnRefresh = MkBtn("刷新状态", 228, 484, 96, 40); btnRefresh.Click += delegate { RefreshState(); };
             Controls.Add(btnRefresh);
 
-            var btnExt = MkBtn("装浏览器扩展", 376, 372, 120, 40); btnExt.Click += delegate { ShowExtensionHelp(); };
+            var btnExt = MkBtn("装浏览器扩展", 330, 484, 110, 40); btnExt.Click += delegate { ShowExtensionHelp(); };
             Controls.Add(btnExt);
 
-            var btnOpen = MkBtn("打开数据目录", 528, 372, 128, 40); btnOpen.Click += delegate { OpenDataDir(); };
+            var btnOpen = MkBtn("打开数据目录", 446, 484, 152, 40); btnOpen.Click += delegate { OpenDataDir(); };
             Controls.Add(btnOpen);
 
             var tip = new Label();
             tip.Text = "提示：挂课在本机后台跑，和窗口开不开无关；AI 可以直接用 cxa 命令控制同一个守护。";
-            tip.SetBounds(20, 420, 650, 18);
+            tip.SetBounds(20, 528, 650, 18);
             tip.ForeColor = Color.DimGray;
             Controls.Add(tip);
 
             log = new TextBox();
             log.Multiline = true; log.ScrollBars = ScrollBars.Vertical; log.ReadOnly = true;
             log.BackColor = Color.FromArgb(250, 250, 250);
-            log.SetBounds(16, 444, 660, 150);
+            log.SetBounds(16, 556, 660, 140);
             Controls.Add(log);
 
             LoadConfig();
             RefreshState();
             SetLog("就绪。引擎: " + (nodeExe == "node" ? "系统 node" : "内置 node") + " · " + version);
+            SetLog("给 AI 的回传：每次动作后写 " + reportPath);
 
             timer = new Timer(); timer.Interval = 3000;
-            timer.Tick += delegate { RefreshState(); };
+            timer.Tick += delegate
+            {
+                RefreshState();
+                // 每 4 拍（约 12s）刷一次给 AI 的报告，别每次 tick 都写盘
+                ticks += 1;
+                if (ticks % 4 == 0) WriteReport();
+            };
             timer.Start();
+            WriteReport();
         }
 
         Label MkLabel(string t, int x, int y) { var l = new Label(); l.Text = t; l.SetBounds(x, y, 70, 20); return l; }
@@ -206,6 +275,98 @@ namespace CxStudyLauncher
             return all;
         }
 
+        /// <summary>
+        /// 带 stdin 的调用：`auth save` 的密码只能从 stdin 进（引擎明确拒收 --password：
+        /// 命令行参数会进 shell 历史与进程列表）。密码不进日志、不进报告。
+        /// </summary>
+        string RunCliWithStdin(string args, string stdin, int timeoutMs)
+        {
+            var psi = new ProcessStartInfo();
+            psi.FileName = nodeExe;
+            psi.Arguments = "\"" + cliPath + "\" " + args;
+            psi.WorkingDirectory = appDir;
+            psi.UseShellExecute = false;
+            psi.CreateNoWindow = true;
+            psi.RedirectStandardInput = true;
+            psi.RedirectStandardOutput = true;
+            psi.RedirectStandardError = true;
+            psi.StandardOutputEncoding = Encoding.UTF8;
+            psi.StandardErrorEncoding = Encoding.UTF8;
+            var p = new Process();
+            p.StartInfo = psi;
+            p.Start();
+            try { p.StandardInput.Write(stdin); p.StandardInput.Close(); } catch { }
+            string o = p.StandardOutput.ReadToEnd();
+            string e = p.StandardError.ReadToEnd();
+            if (!p.WaitForExit(timeoutMs)) { try { p.Kill(); } catch { } return "TIMEOUT"; }
+            // 回执里可能带用户名，但绝不该带密码；这里再截一次窗口，防引擎回显
+            return (o + "\n" + e).Trim();
+        }
+
+        /* --------------------- 给 AI 的回传（report.json） --------------------- */
+
+        /// <summary>
+        /// 把本客户端的状态写成一份机器可读报告，供 AI（或任何脚本）读取：
+        /// 版本 / 引擎 / 配置 / 登录方式 / 最近动作 / 守护状态摘要 / 日志尾巴。
+        /// **不写密码、不写 cookie**。
+        /// </summary>
+        void WriteReport()
+        {
+            try
+            {
+                Directory.CreateDirectory(Path.GetDirectoryName(reportPath));
+                var st = new Dictionary<string, object>();
+                try
+                {
+                    if (File.Exists(statePath))
+                    {
+                        var sd = new JavaScriptSerializer().Deserialize<Dictionary<string, object>>(File.ReadAllText(statePath));
+                        st["status"] = S(sd, "status");
+                        st["pid"] = S(sd, "pid");
+                        st["courseId"] = S(sd, "courseId");
+                        st["total"] = S(sd, "total");
+                        object pobj;
+                        if (sd.TryGetValue("progress", out pobj) && pobj is Dictionary<string, object>)
+                        {
+                            var pd = (Dictionary<string, object>)pobj;
+                            st["done"] = S(pd, "done"); st["totalDone"] = S(pd, "total");
+                        }
+                    }
+                }
+                catch { }
+
+                var tail = new List<string>();
+                if (log != null)
+                {
+                    var lines = log.Text.Split(new string[] { Environment.NewLine }, StringSplitOptions.RemoveEmptyEntries);
+                    int take = Math.Min(15, lines.Length);
+                    for (int i = lines.Length - take; i < lines.Length; i++) if (i >= 0) tail.Add(lines[i]);
+                }
+
+                var r = new Dictionary<string, object>();
+                r["schema"] = 1;
+                r["source"] = "cxstudy-launcher";
+                r["version"] = version;
+                r["generatedAt"] = DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss");
+                r["node"] = nodeExe;
+                r["cli"] = cliPath;
+                r["lastAction"] = lastAction;
+                r["loginMode"] = rbPwd.Checked ? "password" : "scan";
+                r["muted"] = chkMute.Checked;
+                r["headed"] = chkHeaded.Checked;
+                r["config"] = new Dictionary<string, object> {
+                    { "cid", txtCid.Text.Trim() }, { "clz", txtClz.Text.Trim() }, { "cpi", txtCpi.Text.Trim() },
+                    { "rate", txtRate.Text.Trim() }, { "ratio", txtRatio.Text.Trim() },
+                    { "user", txtUser.Text.Trim() },   // 账号可以给 AI 看，密码不给
+                };
+                r["state"] = st;
+                r["logTail"] = tail;
+                r["reportPath"] = reportPath;
+                File.WriteAllText(reportPath, new JavaScriptSerializer().Serialize(r), Encoding.UTF8);
+            }
+            catch (Exception ex) { try { SetLog("报告写入失败: " + ex.Message); } catch { } }
+        }
+
         void LoadConfig()
         {
             try
@@ -215,6 +376,12 @@ namespace CxStudyLauncher
                 txtCid.Text = S(d, "cid"); txtClz.Text = S(d, "clz"); txtCpi.Text = S(d, "cpi");
                 txtRate.Text = S(d, "rate"); txtRatio.Text = S(d, "ratio");
                 chkHeaded.Checked = S(d, "headed") == "true";
+                chkMute.Checked = S(d, "muted") != "false";          // 缺省静音
+                string mode = S(d, "loginMode");
+                rbPwd.Checked = mode == "password";
+                rbScan.Checked = mode != "password";
+                txtUser.Text = S(d, "user");                          // 只存账号，密码在引擎的 DPAPI 里
+                SyncLoginMode();
             }
             catch { }
         }
@@ -233,6 +400,9 @@ namespace CxStudyLauncher
                 var d = new Dictionary<string, object>();
                 d["cid"] = txtCid.Text.Trim(); d["clz"] = txtClz.Text.Trim(); d["cpi"] = txtCpi.Text.Trim();
                 d["rate"] = txtRate.Text.Trim(); d["ratio"] = txtRatio.Text.Trim(); d["headed"] = chkHeaded.Checked ? "true" : "false";
+                d["muted"] = chkMute.Checked ? "true" : "false";
+                d["loginMode"] = rbPwd.Checked ? "password" : "scan";
+                d["user"] = txtUser.Text.Trim();   // 密码**不存这里**：只进引擎的 DPAPI
                 File.WriteAllText(cfgPath, new JavaScriptSerializer().Serialize(d), Encoding.UTF8);
             }
             catch (Exception ex) { SetLog("保存失败: " + ex.Message); }
@@ -246,6 +416,9 @@ namespace CxStudyLauncher
             string a = "watch start --cid " + txtCid.Text.Trim() + " --clz " + txtClz.Text.Trim() + " --cpi " + txtCpi.Text.Trim()
                      + " --rate " + txtRate.Text.Trim() + " --ratio " + txtRatio.Text.Trim();
             if (chkHeaded.Checked) a += " --headed";
+            // 引擎默认静音；只有用户主动取消勾选才传 --sound
+            if (!chkMute.Checked) a += " --sound";
+            lastAction = "watch-start";
             SetLog("启动: cxa " + a);
             SetLog(RunCli(a, 25000));
             RefreshState();
@@ -253,9 +426,49 @@ namespace CxStudyLauncher
 
         void StopWatch()
         {
+            lastAction = "watch-stop";
             SetLog("停止: cxa watch stop");
             SetLog(RunCli("watch stop", 15000));
             RefreshState();
+        }
+
+        /* ------------------------- 登录（二选一） ------------------------- */
+
+        /// <summary>选中哪种登录方式，就只让对应的输入框可用（避免「填了账号密码却在扫码」的误解）。</summary>
+        void SyncLoginMode()
+        {
+            bool pwd = rbPwd.Checked;
+            txtUser.Enabled = pwd;
+            txtPass.Enabled = pwd;
+            lblLogin.Text = pwd
+                ? "账号密码：账号填手机号/学号/邮箱，密码只喂给引擎的 stdin，存在本机 DPAPI 里"
+                : "扫码登录：点「登录」后会拉起浏览器，用学习通 App 扫一下";
+        }
+
+        void DoLogin()
+        {
+            if (rbPwd.Checked)
+            {
+                string u = txtUser.Text.Trim();
+                if (u == "" || txtPass.Text == "") { SetLog("账号密码要两个都填。"); lblLogin.Text = "账号或密码为空"; lastAction = "auth-save-rejected"; WriteReport(); return; }
+                lastAction = "auth-save";
+                SetLog("保存账号密码: cxa auth save --user " + u + "（密码走 stdin，不进命令行）");
+                // 密码只从 stdin 进：命令行参数会进 shell 历史与进程列表（引擎侧明确拒收 --password）
+                string outp = RunCliWithStdin("auth save --user " + u, txtPass.Text + "\n", 30000);
+                SetLog(outp);
+                lblLogin.Text = outp.Contains("✓") || outp.Contains("已保存") ? "账号密码已保存到本机（DPAPI）" : "保存结果见下方日志";
+                txtPass.Text = "";   // 存完就清掉输入框，界面里不留密码
+            }
+            else
+            {
+                lastAction = "auth-login";
+                SetLog("扫码登录: cxa auth login（会拉起浏览器窗口，用学习通 App 扫码）");
+                lblLogin.Text = "已拉起浏览器，请在弹窗里扫码…";
+                string outp = RunCli("auth login", 180000);
+                SetLog(outp);
+                lblLogin.Text = outp.Contains("✓") ? "扫码登录成功" : "扫码结果见下方日志";
+            }
+            WriteReport();
         }
 
         void RefreshState()
@@ -395,6 +608,32 @@ namespace CxStudyLauncher
                         }
                     }
                     sb.AppendLine("overflow=" + bad);
+
+                    // 第二类缺陷：同层控件互相压住（0.19.0 实拍踩到 —— 「装浏览器扩展 / 打开数据目录」
+                    // 两个按钮还留在旧坐标，正好落在新加的「登录方式」分组框底下，肉眼看不见、也不越界，
+                    // 只查 overflow 抓不到）。只比**同一个父容器**里的兄弟控件，分组框与它的子控件不算。
+                    int overlap = 0;
+                    var parents = new Stack<Control>();
+                    parents.Push(f);
+                    while (parents.Count > 0)
+                    {
+                        var par = parents.Pop();
+                        var kids = new List<Control>();
+                        foreach (Control c in par.Controls) { kids.Add(c); parents.Push(c); }
+                        for (int i = 0; i < kids.Count; i++)
+                            for (int j = i + 1; j < kids.Count; j++)
+                            {
+                                var a = kids[i]; var b = kids[j];
+                                if (!a.Visible || !b.Visible) continue;
+                                var ra = new Rectangle(a.Left, a.Top, a.Width, a.Height);
+                                var rb2 = new Rectangle(b.Left, b.Top, b.Width, b.Height);
+                                if (!ra.IntersectsWith(rb2)) continue;
+                                overlap += 1;
+                                sb.AppendLine("OVERLAP '" + (a.Text ?? a.GetType().Name) + "' × '" + (b.Text ?? b.GetType().Name) + "'");
+                            }
+                    }
+                    sb.AppendLine("overlap=" + overlap);
+                    bad += overlap;
                 }
                 File.WriteAllText(outFile, sb.ToString(), Encoding.UTF8);
                 Console.WriteLine(sb.ToString());

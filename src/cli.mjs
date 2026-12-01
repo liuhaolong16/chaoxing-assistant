@@ -215,6 +215,7 @@ cxa watch stop                          停守护
   cxa today --inbox                      今日聚合 + 最近站内信（多开一次浏览器，约 10 秒）
 cxa today --urgent                     今日聚合 + 快到期作业（按截止时间算还剩几小时，只列「待做」）
 cxa dash [--limit N] [--all]           全部课进度一屏（已完成任务点 x/y，剩余多的排前面）
+cxa wrongs [add|due|list|review|stats]  错题本：今天该看哪几道（Leitner 1/3/7/15/30 天，本地存）
   cxa work --cid <id> --clz <id> [--ics <目录>]  作业列表（只读）：状态/分数/截止；--ics 导出手机日历提醒
   cxa work --all [--limit N] [--ics <目录>]  跨课汇总待处理作业（默认 5 门，优先有作业通知的课）
   cxa examlist --cid <id> --clz <id> [--ics <目录>]  课程考试列表（只读）：状态/时间/分数；--ics 导出手机日历
@@ -4096,6 +4097,126 @@ async function cmdDash() {
   return 0;
 }
 
+/**
+ * 错题本（本地 JSONL）：add / list / due / review / stats / import
+ * 不假装能自动抓全量对错 —— 学习通作业页只给总分，不给逐题对错。
+ */
+async function cmdWrongs() {
+  const {
+    addWrong, readWrongs, foldWrongs, dueWrongs, wrongStats, reviewWrong, BOX_DAYS,
+  } = await import('./api/wrongs.mjs');
+  const file = path.join(homeDir(), 'wrongs.jsonl');
+  const action = (process.argv[3] || 'due').toLowerCase();
+  const loaded = readWrongs(file);
+  const records = foldWrongs(loaded.records);
+  if (loaded.badLines) log(`⚠ 有 ${loaded.badLines} 行解析不了（已跳过，不影响其余）`);
+
+  if (action === 'add') {
+    const q = arg('q') || arg('question');
+    if (!q) fail('需要 --q <题干>（可选 --course / --right / --mine / --note / --tag）');
+    const r = addWrong(file, {
+      course: arg('course') || '',
+      q,
+      right: arg('right') || '',
+      mine: arg('mine') || '',
+      note: arg('note') || '',
+      tags: arg('tag') ? String(arg('tag')).split(',') : [],
+    });
+    if (!r.ok) fail(r.reason);
+    if (!r.added) {
+      log(`· 已经有这条（key=${r.key}），没重复记。改判请用 cxa wrongs review --key ${r.key}`);
+      return 0;
+    }
+    log(`✓ 记下 1 条（key=${r.key}）· 首次复习：${new Date(r.record.dueAt).toLocaleDateString()}`);
+    return 0;
+  }
+
+  if (action === 'list') {
+    const course = arg('course');
+    const rows = course ? records.filter((r) => String(r.course).includes(course)) : records;
+    if (has('json')) {
+      log(JSON.stringify({ total: rows.length, wrongs: rows }));
+      return 0;
+    }
+    if (!rows.length) {
+      log('错题本是空的。加一条：cxa wrongs add --course <课> --q "<题干>" --right A --mine B');
+      return 0;
+    }
+    for (const r of rows) {
+      const when = r.dueAt ? new Date(r.dueAt).toLocaleDateString() : '—';
+      log(`[${r.key}] ${r.course || '(未标课程)'} · ${r.q}`);
+      if (r.right || r.mine) log(`        正确答案 ${r.right || '?'} · 我选的 ${r.mine || '?'}${r.note ? ' · ' + r.note : ''}`);
+      log(`        盒 ${r.box ?? 0} · 下次 ${when} · 已复习 ${r.reviewCount || 0} 次`);
+    }
+    return 0;
+  }
+
+  if (action === 'due') {
+    const { due } = dueWrongs(records);
+    if (has('json')) {
+      log(JSON.stringify({ due: due.length, wrongs: due }));
+      return 0;
+    }
+    if (!due.length) {
+      log(`今天没有到期的错题（共 ${records.length} 条）。cxa wrongs stats 看分布`);
+      return 0;
+    }
+    log(`今天该看 ${due.length} 道：`);
+    for (const r of due) log(`  [${r.key}] ${r.course || ''} · ${r.q}`);
+    log('');
+    log('看完一道记结果：cxa wrongs review --key <key> --correct / --wrong');
+    return 0;
+  }
+
+  if (action === 'review') {
+    const key = arg('key');
+    if (!key) fail('需要 --key <key>（cxa wrongs due / list 里方括号中那串）');
+    if (!has('correct') && !has('wrong')) fail('要说结果：--correct（记住了）或 --wrong（又错了）');
+    const r = reviewWrong(file, key, has('correct'));
+    if (!r.ok) fail(r.reason);
+    const d = BOX_DAYS[r.record.box];
+    log(`✓ 已记：${has('correct') ? '答对' : '答错'} → 盒 ${r.record.box}，${d} 天后再看`);
+    return 0;
+  }
+
+  if (action === 'stats') {
+    const s = wrongStats(records);
+    if (has('json')) {
+      log(JSON.stringify(s));
+      return 0;
+    }
+    log(`错题 ${s.total} 条 · 今天到期 ${s.due} 条 · 复习过 ${s.reviewed} 条`);
+    for (const c of s.courses) log(`  ${String(c.course).padEnd(20)} 共 ${c.total} · 到期 ${c.due} · 连错 ${c.wrongStreak}`);
+    return 0;
+  }
+
+  if (action === 'import') {
+    const f = arg('file');
+    if (!f) fail('需要 --file <json>（数组，每项 {course,q,right,mine,note}）');
+    const arr = JSON.parse(fs.readFileSync(f, 'utf8'));
+    if (!Array.isArray(arr)) fail('文件里必须是数组');
+    let added = 0;
+    let dup = 0;
+    for (const item of arr) {
+      const r = addWrong(file, item);
+      if (r.ok && r.added) added += 1;
+      else if (r.ok) dup += 1;
+      else log(`⚠ 跳过一条：${r.reason}`);
+    }
+    log(`✓ 导入完成：新增 ${added} 条，已存在 ${dup} 条`);
+    return 0;
+  }
+
+  log(`错题本用法：
+  cxa wrongs add --course <课> --q "<题干>" [--right A] [--mine B] [--note 错因]
+  cxa wrongs due                     今天该看哪些（Leitner：1/3/7/15/30 天）
+  cxa wrongs list [--course <课>] [--json]
+  cxa wrongs review --key <key> --correct|--wrong
+  cxa wrongs stats [--json]
+  cxa wrongs import --file <json>`);
+  return 0;
+}
+
 /** 作业列表（只读）：状态/分数/开始截止时间。不代做作业。 */
 async function cmdWork() {
   // --all：跨课汇总（优先挑「通知里带作业」的课，省得遍历 54 门）
@@ -4793,6 +4914,8 @@ async function main() {
       return cmdToday();
     case 'dash':
       return cmdDash();
+    case 'wrongs':
+      return cmdWrongs();
     case 'work':
       return cmdWork();
     case 'examlist':

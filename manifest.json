@@ -2,7 +2,7 @@
   "$comment": "本文件是「机器可读层」：任何 AI 客户端可以不读 Markdown，直接解析这里拿到能力清单。改命令时**必须同步这里**，否则 scripts/selftest.mjs 的一致性门会红。",
   "schemaVersion": "1",
   "contractVersion": "1.5.0",
-  "pkgVersion": "0.21.0",
+  "pkgVersion": "0.22.0",
   "entrypoints": {
     "cli": "cxa",
     "cliAlias": "cxstudy",
@@ -237,6 +237,32 @@
       "returns": {
         "ok": "{scanned, totalCourses, summary:{courses,done,total,remaining,finished,empty,unknown,pct}, courses:[{courseId,name,done,total,remaining,error}]}",
         "caveat": "每门课要开一次章节页取「已完成任务点」；读不到时 done/total=null 且带 error，不等于 0。"
+      }
+    },
+    {
+      "id": "wrongs",
+      "cli": "cxa wrongs",
+      "mcp": "cx_wrongs",
+      "kind": "read",
+      "since": "0.22.0",
+      "stability": "beta",
+      "summary": "错题本（本地 JSONL）：加题 / 今天该看哪些 / 记复习结果 / 按课统计 / 批量导入；Leitner 1-3-7-15-30 天排期。",
+      "inputs": {
+        "required": [],
+        "optional": [
+          "add --course --q --right --mine --note",
+          "due",
+          "list --course",
+          "review --key --correct|--wrong",
+          "stats",
+          "import --file",
+          "--json"
+        ],
+        "onMissing": "不带子命令时默认 due（今天该看哪些）"
+      },
+      "returns": {
+        "ok": "{total, due, reviewed, courses:[{course,total,due,wrongStreak}]}",
+        "caveat": "学习通只给总分、不给逐题对错，所以错题靠人/AI 记录或 import，不自动抓——不编数据。"
       }
     },
     {

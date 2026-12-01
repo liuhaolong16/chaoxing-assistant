@@ -683,6 +683,58 @@ const tools = {
     },
   },
 
+  cx_wrongs: {
+    description:
+      '错题本（本地 JSONL）：action=add/due/list/review/stats。Leitner 1-3-7-15-30 天排期。' +
+      '**不自动抓题**——学习通只给总分不给逐题对错，所以错题靠调用方记录，不编数据。',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        action: { type: 'string', enum: ['add', 'due', 'list', 'review', 'stats'], description: '默认 due' },
+        course: { type: 'string', description: '课程名（add/list 用）' },
+        q: { type: 'string', description: '题干（add 必填）' },
+        right: { type: 'string', description: '正确答案' },
+        mine: { type: 'string', description: '当时选的' },
+        note: { type: 'string', description: '错因' },
+        key: { type: 'string', description: 'review 用：题目 key' },
+        correct: { type: 'boolean', description: 'review 用：true=记住了' },
+      },
+      additionalProperties: false,
+    },
+    async run(args) {
+      // 懒加载：错题本是纯本地文件，不参与启动路径
+      const wrongsApi = await import('../src/api/wrongs.mjs');
+      const { homeDir } = await import('../src/paths.mjs');
+      const nodePath = await import('node:path');
+      const { addWrong, readWrongs, foldWrongs, dueWrongs, wrongStats, reviewWrong } = wrongsApi;
+      const file = nodePath.join(homeDir(), 'wrongs.jsonl');
+      const records = foldWrongs(readWrongs(file).records);
+      const action = String(args.action || 'due').toLowerCase();
+      if (action === 'add') {
+        if (!args.q) return { ok: false, reason: '需要 q（题干）' };
+        const r = addWrong(file, {
+          course: args.course || '',
+          q: args.q,
+          right: args.right || '',
+          mine: args.mine || '',
+          note: args.note || '',
+        });
+        return r.ok ? { ok: true, added: r.added, key: r.key, record: r.record || r.existing } : r;
+      }
+      if (action === 'review') {
+        if (!args.key) return { ok: false, reason: '需要 key' };
+        if (typeof args.correct !== 'boolean') return { ok: false, reason: '需要 correct（true/false）' };
+        return reviewWrong(file, args.key, args.correct);
+      }
+      if (action === 'list') {
+        const rows = args.course ? records.filter((r) => String(r.course).includes(args.course)) : records;
+        return { ok: true, total: rows.length, wrongs: rows };
+      }
+      if (action === 'stats') return { ok: true, ...wrongStats(records) };
+      return { ok: true, ...dueWrongs(records) };
+    },
+  },
+
   cx_work: {
     description:
       '作业列表（只读）：状态（待做/待批阅/已完成/已过期）+ 分数 + 开始/截止时间。需要浏览器，约 10 秒。' +

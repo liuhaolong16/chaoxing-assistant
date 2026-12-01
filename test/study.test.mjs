@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { parseEncFromLocation, studentStudyUrl, formatChapterResult } from '../src/browser/study.mjs';
+import { parseEncFromLocation, studentStudyUrl, formatChapterResult, START_SOURCE, GUARD_SOURCE } from '../src/browser/study.mjs';
 
 test('parseEncFromLocation 抓 302 里的 enc', () => {
   const loc = 'https://mooc1.chaoxing.com/mooc-ans/mycourse/studentcourse?courseId=1&clazzid=2&cpi=3&enc=b97139725133aaec069883d63f7e2639&fromMiddle=1';
@@ -38,4 +38,15 @@ test('formatChapterResult 给百分比与备注', () => {
   assert.match(formatChapterResult({ status: 'played', seconds: 60, duration: 120 }), /played 60s\/120s\(50%\)/);
   assert.match(formatChapterResult({ status: 'failed', memo: '没解码' }), /没解码/);
   assert.equal(formatChapterResult(null), '无结果');
+});
+
+test('静音是默认，--sound 才出声（页面脚本要跟着变）', () => {
+  const silent = START_SOURCE(2);
+  const loud = START_SOURCE(2, false);
+  assert.match(silent, /v\.muted = true/);
+  assert.match(loud, /v\.muted = false/);
+  assert.match(loud, /playbackRate = 2/);
+
+  assert.match(GUARD_SOURCE(2), /!== true/);
+  assert.match(GUARD_SOURCE(2, false), /!== false/);
 });

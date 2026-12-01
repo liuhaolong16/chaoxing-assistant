@@ -88,22 +88,22 @@ export const READ_SOURCE = `JSON.stringify((function () {
   };
 })())`;
 
-/** 页面侧开播：静音 + 目标倍速 + play()。返回开播后的即时读数 */
-export const START_SOURCE = (rate) => `JSON.stringify((function () {
+/** 页面侧开播：静音（可关）+ 目标倍速 + play()。返回开播后的即时读数 */
+export const START_SOURCE = (rate, mute = true) => `JSON.stringify((function () {
   var v = window.__cxv ? window.__cxv() : null;
   if (!v) return { ok: false, reason: 'no-video' };
-  try { v.muted = true; } catch (e) {}
+  try { v.muted = ${mute ? 'true' : 'false'}; } catch (e) {}
   try { v.playbackRate = ${Number(rate) || 2}; } catch (e) {}
   var p = v.play();
   if (p && p.catch) p.catch(function () {});
   return { ok: true, rate: v.playbackRate, muted: v.muted, paused: v.paused };
 })())`;
 
-/** 页面侧守护：倍速被冲掉就重设，暂停就续播。返回读数 */
-export const GUARD_SOURCE = (rate) => `JSON.stringify((function () {
+/** 页面侧守护：倍速被冲掉就重设，暂停就续播。静音状态按 mute 保持。返回读数 */
+export const GUARD_SOURCE = (rate, mute = true) => `JSON.stringify((function () {
   var v = window.__cxv ? window.__cxv() : null;
   if (!v) return { found: false };
-  if (!v.muted) { try { v.muted = true; } catch (e) {} }
+  if (v.muted !== ${mute ? 'true' : 'false'}) { try { v.muted = ${mute ? 'true' : 'false'}; } catch (e) {} }
   if (Math.abs(v.playbackRate - ${Number(rate) || 2}) > 0.01) { try { v.playbackRate = ${Number(rate) || 2}; } catch (e) {} }
   if (v.paused && !v.ended) { var p = v.play(); if (p && p.catch) p.catch(function () {}); }
   return { found: true, rs: v.readyState, w: v.videoWidth || 0, t: Math.round((v.currentTime || 0) * 10) / 10,
@@ -132,15 +132,16 @@ export async function openChapter(session, { courseId, classId, personId, chapte
  * @param {object} o
  * @param {number} o.ratio       播到 duration 的多少（0.5 = 只到一半，平台阈值常见 50%）
  * @param {number} o.maxWallMs   兜底墙钟上限
+ * @param {boolean} o.mute       true=静音（默认），false=出声，给"我想边听边干别的"留口
  * @param {(s:object)=>void} [o.onTick] 每次采样回调（写状态文件用）
  */
 export async function playChapter(session, {
-  courseId, classId, personId, chapterId, enc, rate = 2, ratio = 1, maxWallMs = 0, onTick,
+  courseId, classId, personId, chapterId, enc, rate = 2, ratio = 1, maxWallMs = 0, mute = true, onTick,
 }) {
   const opened = await openChapter(session, { courseId, classId, personId, chapterId, enc });
   if (!opened.ok) return { status: 'no-video', memo: opened.reason };
 
-  const started = JSON.parse((await session.evaluate(START_SOURCE(rate))) || '{}');
+  const started = JSON.parse((await session.evaluate(START_SOURCE(rate, mute))) || '{}');
   if (!started.ok) return { status: 'failed', memo: '开播失败：' + (started.reason || '未知') };
 
   // 解码门禁：只有封面（rs<=1 / w=0）时给 8 秒，过了就判死，不许报"在播"
@@ -165,7 +166,7 @@ export async function playChapter(session, {
 
   while (true) {
     await sleep(2000);
-    const g = JSON.parse((await session.evaluate(GUARD_SOURCE(rate))) || '{"found":false}');
+    const g = JSON.parse((await session.evaluate(GUARD_SOURCE(rate, mute))) || '{"found":false}');
     if (!g.found) return { status: 'failed', memo: '视频元素中途消失', samples, duration };
     samples.push({ at: Date.now() - startedAt, t: g.t, rate: g.rate, paused: g.paused });
     if (onTick) onTick({ t: g.t, dur: g.dur, rate: g.rate, paused: g.paused, samples: samples.length });

@@ -182,8 +182,8 @@ const USAGE = `
       --find <关键词>                      递归搜（配合 --download 一起下载）
       --download <目录>
   cxa play --cid <id> --clz <id>          后台连播视频（题目/文档跳过）
-cxa watch start --cid <id> --clz <id> --cpi <id> [--rate 2] [--ratio 1] [--limit N] [--kid ID] [--headed]
-                                        真记账长时观看：studentstudy+enc 里真播，后台守护
+cxa watch start --cid <id> --clz <id> --cpi <id> [--rate 2] [--ratio 1] [--limit N] [--kid ID] [--headed] [--sound]
+                                        真记账长时观看：studentstudy+enc 里真播，后台守护（默认静音，--sound 才出声）
 cxa watch status [--json]               读守护进度（播到哪、完成/失败/跳过几个）
 cxa watch stop                          停守护
       --limit <n>                         本次最多处理 n 个**有待办任务点**的知识点

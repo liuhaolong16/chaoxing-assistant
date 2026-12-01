@@ -80,6 +80,8 @@ async function runWorker(flags) {
   const ratio = Number(flags.ratio) || 1;
   const limit = Number(flags.limit) || 0;
   const kid = flags.kid ? String(flags.kid) : '';
+  // 默认静音：挂课通常在后台，没人想深夜被网课声音吵醒；--sound 才出声。
+  const mute = !flags.sound;
 
   const base = {
     pid: process.pid,
@@ -89,6 +91,7 @@ async function runWorker(flags) {
     personId,
     rate,
     ratio,
+    mute,
     startedAt: Date.now(),
     done: [],
     failed: [],
@@ -104,7 +107,7 @@ async function runWorker(flags) {
     if (!encRes.ok) throw new Error(encRes.reason);
     writeState({ enc: encRes.enc, status: 'running' });
 
-    session = await ChromeSession.launch({ headless: !flags.headed, cookies: loadCookies() });
+    session = await ChromeSession.launch({ headless: !flags.headed, silent: mute, cookies: loadCookies() });
     const data = await listChapters(session, { courseId, classId, personId });
     if (!data?.chapters?.length) throw new Error('章节列表为空：' + (data?.reason || '未知'));
 
@@ -134,6 +137,7 @@ async function runWorker(flags) {
         personId,
         chapterId: t.knowledgeId,
         enc: encRes.enc,
+        mute,
         rate,
         ratio,
         onTick: ({ t: cur, dur }) => {
@@ -195,6 +199,7 @@ export async function cmdWatch({ log, has, arg, num, sub }) {
     kid: arg('kid'),
     from: arg('from'),
     headed: has('headed'),
+    sound: has('sound'),
   };
 
   if (sub === 'worker') return runWorker(flags);
@@ -260,7 +265,7 @@ export async function cmdWatch({ log, has, arg, num, sub }) {
     return 0;
   }
 
-  log('用法: cxa watch start|status|stop [--cid --clz --cpi --rate --ratio --limit --kid --from --headed --json]');
+  log('用法: cxa watch start|status|stop [--cid --clz --cpi --rate --ratio --limit --kid --from --headed --sound --json]');
   return 1;
 }
 

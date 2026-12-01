@@ -844,8 +844,21 @@ async function cmdHandout() {
 
   const out = arg('out');
   if (out) {
-    const p = path.resolve(out);
+    let p = path.resolve(out);
+    // --out 给的是目录：按课名拼默认文件名（原来直接拿目录当文件写，报 EISDIR）
+    if (fs.existsSync(p) && fs.statSync(p).isDirectory()) {
+      const safeCourse = (arg('course', '') || '课程').replace(/[\\/:*?"<>|]/g, '_');
+      p = path.join(p, `讲义-${safeCourse}.docx`);
+    }
     fs.mkdirSync(path.dirname(p), { recursive: true });
+    // 扩展名是 .docx 就真写 docx：原来把 Markdown 塞进 .docx，Word 打开报「已损坏」（前两字节 "# "）
+    if (/\.docx$/i.test(p)) {
+      const { renderMarkdownDocx } = await import('./export/docx.mjs');
+      const buf = renderMarkdownDocx(md, { title: arg('course', '') || '讲义' });
+      fs.writeFileSync(p, buf);
+      log(`✓ 已写 ${p}（Word 文档 ${(buf.length / 1024).toFixed(1)} KB；讲义 ${md.length} 字）`);
+      return 0;
+    }
     fs.writeFileSync(p, md, 'utf8');
     log(`✓ 已写 ${p}（${md.length} 字；粘到你的 AI 客户端即可）`);
     return 0;

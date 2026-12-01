@@ -338,3 +338,93 @@ export function renderDigestDocx(d, { author = '学习通小助手' } = {}) {
     { name: 'word/document.xml', data: document },
   ]);
 }
+
+/**
+ * 把「Markdown 讲义」渲染成真 .docx（Word/WPS 能直接打开）。
+ *
+ * 为什么必须有：`handout --out 讲义.docx` 原来是把 Markdown 文本直接写进 .docx 文件名，
+ * 前两个字节是 "# "（23 20），Word 打开会报「文件已损坏」。扩展名说谎比没这个功能更糟。
+ *
+ * 只认讲义里实际会出现的四类：`# / ## / ###` 标题、`- ` 列表、`> ` 引用、其余段落。
+ * 表格/图片不支持 —— 遇到就按普通段落输出，宁可朴素也不假装。
+ */
+export function renderMarkdownDocx(md, { title = '讲义', author = '学习通小助手' } = {}) {
+  const lines = String(md || '').split(/\r?\n/);
+  const body = [];
+  let firstHeadingSeen = false;
+
+  for (const raw of lines) {
+    const line = raw.replace(/\s+$/, '');
+    if (!line.trim()) continue;
+
+    const h = line.match(/^(#{1,4})\s+(.*)$/);
+    if (h) {
+      const lvl = h[1].length;
+      const sz = lvl === 1 ? 44 : lvl === 2 ? 32 : 26;
+      // 第一个一级标题当封面：居中加大
+      const isCover = lvl === 1 && !firstHeadingSeen;
+      if (lvl === 1) firstHeadingSeen = true;
+      body.push(
+        para(run(h[2].trim(), { b: true, sz }), {
+          before: isCover ? 0 : 200,
+          after: isCover ? 120 : 80,
+          align: isCover ? 'center' : null,
+        }),
+      );
+      continue;
+    }
+
+    const li = line.match(/^\s*[-*+]\s+(.*)$/);
+    if (li) {
+      body.push(para(run('· ' + li[1].trim(), { sz: 21 }), { before: 0, after: 40, ind: 420 }));
+      continue;
+    }
+
+    const quote = line.match(/^>\s?(.*)$/);
+    if (quote) {
+      body.push(para(run(quote[1].trim(), { sz: 19, color: '595959' }), { before: 40, after: 40, ind: 420 }));
+      continue;
+    }
+
+    body.push(para(run(line.trim(), { sz: 21 }), { before: 0, after: 60, ind: 420 }));
+  }
+
+  if (!body.length) body.push(para(run('（空讲义）', { sz: 21, color: '808080' })));
+
+  const document =
+    '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+    '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">' +
+    `<w:body>${body.join('')}` +
+    '<w:sectPr><w:pgSz w:w="11906" w:h="16838"/>' +
+    '<w:pgMar w:top="1134" w:right="1134" w:bottom="1134" w:left="1134" w:header="851" w:footer="992" w:gutter="0"/>' +
+    '</w:sectPr>' +
+    '</w:body></w:document>';
+
+  const contentTypes =
+    '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+    '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">' +
+    '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>' +
+    '<Default Extension="xml" ContentType="application/xml"/>' +
+    '<Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>' +
+    '</Types>';
+
+  const rels =
+    '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+    '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
+    '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/>' +
+    '</Relationships>';
+
+  const core =
+    '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+    '<cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" ' +
+    'xmlns:dc="http://purl.org/dc/elements/1.1/">' +
+    `<dc:title>${esc(title)}</dc:title><dc:creator>${esc(author)}</dc:creator>` +
+    '</cp:coreProperties>';
+
+  return makeZip([
+    { name: '[Content_Types].xml', data: contentTypes },
+    { name: '_rels/.rels', data: rels },
+    { name: 'docProps/core.xml', data: core },
+    { name: 'word/document.xml', data: document },
+  ]);
+}

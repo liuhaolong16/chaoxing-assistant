@@ -76,6 +76,36 @@ export const LIST_QUESTIONS_JS = `JSON.stringify((function(){
         visible: li.offsetParent !== null
       });
     }
+    // 题干文字：.Zy_TItle 是超星的题面节点（含题号与题型标注）。
+    // 去掉题号前缀后留给 AI 当上下文；遇到私有区字符（字体反爬）就标不可信，别拿它当原文。
+    var stemEl = el.querySelector('.Zy_TItle') || el.querySelector('.TiMu .Zy_TItle');
+    var stem = '';
+    if (stemEl) {
+      stem = (stemEl.innerText || '')
+        .replace(/\s+/g, ' ')
+        .replace(/^\s*\d+[\.、]\s*/, '')
+        .trim();
+    }
+    // 兜底（实测：作业作答页 doWork 没有 .Zy_TItle）：
+    // 克隆题目节点 → 删掉选项列表与作答区 → 剩下的文字就是题面。
+    if (!stem) {
+      try {
+        var clone = el.cloneNode(true);
+        var junk = clone.querySelectorAll('ul, li, textarea, input, .Cy_TItle, .Zy_ulTop, .mark_answer, .answerBoard');
+        for (var ji = 0; ji < junk.length; ji++) junk[ji].parentNode.removeChild(junk[ji]);
+        stem = (clone.innerText || '')
+          .replace(/\s+/g, ' ')
+          .replace(/^\s*\d+[\.、]\s*/, '')
+          .trim()
+          .slice(0, 600);
+      } catch (e) { stem = ''; }
+    }
+    var pua = false;
+    for (var ci = 0; ci < stem.length; ci++) {
+      var cp = stem.charCodeAt(ci);
+      if (cp >= 0xe000 && cp <= 0xf8ff) { pua = true; break; }
+    }
+
     // 判断题：题目级有 <input type=hidden name=answertypeXXXX value=3>
     var at = el.querySelector('input[name^="answertype"]');
     var judge = !!(at && String(at.value) === '3');
@@ -84,6 +114,8 @@ export const LIST_QUESTIONS_JS = `JSON.stringify((function(){
     out.push({
       no: i + 1,
       options: opts,
+      stem: stem,
+      textUnreliable: pua,
       rect: {
         x: Math.round(r.left + sx),
         y: Math.round(r.top + sy),
@@ -587,4 +619,21 @@ export function classifyDumpQuestion(q) {
     kind = String(q.qtype) === '1' ? 'multi' : 'choice';
   }
   return { no: q.no, kind, answerable, letters };
+}
+
+/**
+ * 清洗 dump 抓到的题干文字。
+ *
+ * 实测：作业作答页若整体取 innerText，会把整页外壳带进来（举报/题量/满分/作答时间/一堆制表符）。
+ * 规则：①空白压成一个空格；②出现过「(计算题)」「(单选题)」这类题型标记时，取最后一个之后的部分；
+ * ③去题号前缀；④截 500 字。清洗后为空就返回空串——**不拿脏字充数**。
+ */
+export function cleanStem(raw) {
+  let t = String(raw || '')
+    .replace(/\s+/g, ' ')
+    .trim();
+  const m = t.match(/\((?:计算题|单选题|多选题|判断题|简答题|论述题|填空题|名词解释|分析题)\)/);
+  if (m && m.index >= 0) t = t.slice(m.index + m[0].length).trim();
+  t = t.replace(/^\d+[\.、]\s*/, '').trim();
+  return t.slice(0, 500);
 }

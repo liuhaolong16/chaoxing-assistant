@@ -50,6 +50,7 @@ import {
   CONFIRM_SUBMIT_JS,
   WORK_LIST_JS,
   classifyDumpQuestion,
+  cleanStem,
   buildChooseJsWork,
   WORK_READ_ANSWERS_JS,
   buildWorkButtonJs,
@@ -3842,6 +3843,9 @@ async function cmdQuiz() {
           no: cls.no,
           qtype: q.qtype || '',
           kind: cls.kind,
+          // 题干文字：主观题尤其需要（截图之外给 AI 一段可读的题面）
+          stem: cleanStem(q.stem),
+          textUnreliable: q.textUnreliable === true,
           answerable: cls.answerable,
           letters: cls.letters,
           screenshot: shotPath,

@@ -162,11 +162,11 @@
           "pkg: <解压目录>",
           "check: true 只探测不写盘"
         ],
-        "onMissing": "pkg 缺失时在 CX_PKG / Downloads / Documents 下找 install-node.mjs；都找不到则 ok:false + tried[]"
+        "onMissing": "pkg 缺失时在 CX_PKG / Downloads / Documents 下找 install.cmd / install.sh / install.ps1 任一；都找不到则 ok:false + tried[]"
       },
       "returns": {
-        "ok": "{ok, pkg, script, target, check, code, out, next}",
-        "caveat": "这是**写操作**（会改宿主技能目录 / 写 shim / 可能装扩展）。check:true 时不写盘。退出码 3=缺运行环境、4=包不完整、5=工具数不对、6=桥没起来。"
+        "ok": "{ok, pkg, via, target, check, wouldRun?, code, out, next}",
+        "caveat": "这是**写操作**（会改宿主技能目录 / 写 shim / 可能装扩展）。check:true 时：Node 编排包带 --check 真跑；纯 shell 安装包没有 --check，只回 wouldRun，不执行、不写盘。退出码 3=缺运行环境、4=包不完整、5=工具数不对、6=桥没起来。"
       }
     },
     {

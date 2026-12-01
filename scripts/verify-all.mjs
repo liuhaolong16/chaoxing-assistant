@@ -1,0 +1,96 @@
+#!/usr/bin/env node
+/**
+ * 一条命令跑完「发布前必须全绿」的全部判据。
+ *
+ * 为什么需要它：CI 曾经在**本地全绿**的情况下连续红了四次 —— 因为 `pack-check` 只写在
+ * `.github/workflows/ci.yml` 里，不在 `selftest` 里。本地跑 28 项全绿、CI 却红，谁都发现不了。
+ *
+ * 所以现在：**门只写一份**（这个文件），CI 直接调 `npm run verify:all`。
+ * 想在 CI 加门 → 加到这里；想只跑一部分 → `--list` 看步骤名再 `--only <名>`。
+ *
+ * 纪律：任一步非 0 立即停；**空输出算失败**（不能"没报错就算过"）。
+ */
+import { spawnSync } from 'node:child_process';
+import fs from 'node:fs';
+import path from 'node:path';
+
+const ROOT = process.cwd();
+
+/**
+ * 步骤表。加门只改这里。
+ * `input` 用来把一段脚本喂给 node 的 stdin（走 spawnSync 而不是 shell，避免 Windows 引号问题）。
+ */
+const STEPS = [
+  // 内含：228 个文件语法 / 807 单测 / 密钥扫描 / USAGE 路由 / MCP 工具数 / 文档齐备 / 交付层一致性
+  { name: 'selftest', title: '全量自检（含单测与交付层一致性）', args: ['scripts/selftest.mjs'] },
+  { name: 'links', title: '文档断链', args: ['scripts/check-links.mjs'] },
+  { name: 'secrets', title: '凭据与个人信息扫描', args: ['scripts/scan-secrets.mjs'] },
+  { name: 'repo-url', title: '仓库地址一致', args: ['scripts/check-repo-url.mjs'] },
+  { name: 'pack', title: 'npm 打包预检（体积/白名单/必需文件）', args: ['scripts/pack-check.mjs'] },
+  { name: 'offline-zip', title: '离线包构建并复验（分隔符/敏感文件/必需条目）', args: ['scripts/make-offline-zip.mjs', '--check'] },
+];
+
+const argv = process.argv.slice(2);
+if (argv.includes('--list')) {
+  for (const s of STEPS) console.log(`${s.name.padEnd(12)} ${s.title}`);
+  process.exit(0);
+}
+
+const onlyIdx = argv.indexOf('--only');
+const only = onlyIdx >= 0 ? argv[onlyIdx + 1] : null;
+const steps = only ? STEPS.filter((s) => s.name === only) : STEPS;
+
+if (only && steps.length === 0) {
+  console.error(`✗ 没有名为 "${only}" 的步骤。可用：${STEPS.map((s) => s.name).join(', ')}`);
+  process.exit(2);
+}
+
+// 前置：所有步骤脚本必须存在。缺脚本 = 红（不是 skip）——
+// 「文件不在所以跳过了」正是把 CI 弄绿过的那种假绿。
+const missing = steps
+  .map((s) => s.args[0])
+  .filter((rel) => !fs.existsSync(path.join(ROOT, rel)));
+if (missing.length) {
+  console.error(`✗ 步骤脚本不存在：${missing.join(', ')}`);
+  process.exit(2);
+}
+
+console.log(`verify:all · ${steps.length} 步 · ${new Date().toISOString()}\n`);
+
+const results = [];
+const t0 = Date.now();
+
+for (const step of steps) {
+  const started = Date.now();
+  process.stdout.write(`\n===== [${step.name}] ${step.title} =====\n`);
+  const r = spawnSync(process.execPath, step.args, {
+    cwd: ROOT,
+    encoding: 'utf8',
+    timeout: 15 * 60 * 1000,
+    env: process.env,
+  });
+  const out = `${r.stdout || ''}${r.stderr || ''}`;
+  const secs = ((Date.now() - started) / 1000).toFixed(1);
+
+  // 判据：退出码 0 且**有输出**。空输出算失败（脚本崩了也可能出现空 stdout + 0）。
+  const ok = r.status === 0 && out.trim().length > 0;
+  if (out.trim()) process.stdout.write(out.endsWith('\n') ? out : out + '\n');
+
+  results.push({ name: step.name, ok, secs, code: r.status });
+  if (!ok) {
+    const why = r.error ? String(r.error.message) : r.status === 0 ? '输出为空（按失败算）' : `退出码 ${r.status}`;
+    console.error(`\n✗ [${step.name}] ${why} —— 后续步骤不再执行`);
+    break;
+  }
+}
+
+const failed = results.filter((r) => !r.ok);
+const total = ((Date.now() - t0) / 1000).toFixed(1);
+
+console.log('\n================ 汇总 ================');
+for (const r of results) console.log(`${r.ok ? '✓' : '✗'} ${r.name.padEnd(12)} ${r.secs}s`);
+console.log(
+  `\n${failed.length ? '✗ 有红项' : '✓ 全绿'}：${results.length - failed.length}/${results.length} 步，${total}s`,
+);
+
+process.exit(failed.length ? 1 : 0);

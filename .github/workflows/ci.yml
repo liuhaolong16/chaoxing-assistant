@@ -4,6 +4,11 @@ on:
   push:
   pull_request:
 
+# 判据只有一份：scripts/verify-all.mjs。
+#
+# 以前这里逐条列步骤，而 `pack-check` 只在这里、不在 selftest 里 —— 于是出现
+# 「本机 28 项全绿、CI 连红四次」的假绿（红的正是打包体积门）。
+# 现在本地一条 `npm run verify:all` 与 CI 完全等价，门不会再分叉。
 jobs:
   verify:
     runs-on: ubuntu-latest
@@ -18,21 +23,5 @@ jobs:
         with:
           node-version: '22'
 
-      # 四道门 + 打包预检。任何一道红的都不许合。
-      - name: 单测
-        run: node --test test/*.test.mjs
-
-      - name: 自检（21 项，含交付层一致性）
-        run: node scripts/selftest.mjs
-
-      - name: 文档断链
-        run: node scripts/check-links.mjs
-
-      - name: 凭据扫描
-        run: node scripts/scan-secrets.mjs
-
-      - name: 仓库地址一致（文档里的 clone URL 不能错）
-        run: node scripts/check-repo-url.mjs
-
-      - name: 打包预检
-        run: node scripts/pack-check.mjs
+      - name: 全部判据（自检 / 断链 / 凭据 / 仓库地址 / 打包 / 离线包）
+        run: npm run verify:all

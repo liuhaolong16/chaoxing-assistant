@@ -10,6 +10,8 @@ import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 
+import { SHIP_DOCS } from './lib/ship-docs.mjs';
+
 const ROOT = process.argv[2] || process.cwd();
 const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
 
@@ -62,17 +64,35 @@ for (const n of names) {
 }
 
 // 4) 体积
-const bytes = files.reduce((a, f) => a + (f.size || 0), 0);
+//
+// 口径修正（0.23.0）：以前量的是**解包体积**（各文件 size 之和），而用户真正下载的是
+// **压缩后的 tarball**。同一份包实测「解包 1.76MB / 压缩 687KB」，用解包体积卡 1.5MB
+// 会把「文档正常增长」直接判死，也看不出「到底哪个文件把包撑大了」。
+// 现在：压缩体积是**硬门**（用户下载大小），解包体积只作信息行。
+const packed = meta.size || 0;
+const unpacked = files.reduce((a, f) => a + (f.size || 0), 0);
+
+// 5) 发布面文档白名单：package.json 的 docs 项必须与 scripts/lib/ship-docs.mjs 双向一致，
+//    否则「包内只有几份必读文档」这句话又会变成假的。
+const pkgDocs = (JSON.parse(fs.readFileSync(path.join(process.cwd(), 'package.json'), 'utf8')).files || []).filter((f) => f.startsWith('docs/'));
+const extraInPkg = pkgDocs.filter((f) => !SHIP_DOCS.includes(f));
+const missingFromPkg = SHIP_DOCS.filter((f) => !pkgDocs.includes(f));
 
 const checks = [
   ['files 白名单每项都存在', missing.length === 0, missing.join(', ')],
   ['包里没有垃圾', junk.length === 0, junk.slice(0, 8).join('; ')],
-  // 1.5MB 是拍的上限（实测 154 文件 / 1.2MB）：超过这个量级通常意味着误打包了大文件
-  ['包体积 < 1.5MB', bytes < 1536 * 1024, `${(bytes / 1024).toFixed(0)}KB`],
+  ['tarball < 1.5MB', packed > 0 && packed < 1536 * 1024, `${(packed / 1024).toFixed(0)}KB（解包 ${(unpacked / 1024).toFixed(0)}KB）`],
+  [
+    'docs 白名单与 ship-docs 一致',
+    extraInPkg.length === 0 && missingFromPkg.length === 0,
+    [...extraInPkg.map((f) => `多:${f}`), ...missingFromPkg.map((f) => `少:${f}`)].join(', '),
+  ],
   ['包里有 CLI 入口 src/cli.mjs', names.includes('src/cli.mjs'), ''],
   ['包里有 MCP server mcp/server.mjs', names.includes('mcp/server.mjs'), ''],
   ['包里有 LICENSE', names.includes('LICENSE'), ''],
   ['包里有 SKILL（AI 客户端要用）', names.some((n) => n.endsWith('dsh/skills/cxstudy/SKILL.md')), ''],
+  // llms.txt 第一条就是「先读 docs/AI-安装引导.md」——包里有这个文件，那句话才成立
+  ['包里有 docs/AI-安装引导.md', names.includes('docs/AI-安装引导.md'), ''],
 ];
 
 let bad = 0;
@@ -80,5 +100,5 @@ for (const [label, ok, detail] of checks) {
   console.log(`${ok ? '✓' : '✗'} ${label}${detail ? `  → ${detail}` : ''}`);
   if (!ok) bad++;
 }
-console.log(`\n打包预检：${checks.length - bad}/${checks.length} 通过（共 ${names.length} 个文件，${(bytes / 1024).toFixed(0)}KB）${bad ? ' —— 有红项，别发' : ''}`);
+console.log(`\n打包预检：${checks.length - bad}/${checks.length} 通过（共 ${names.length} 个文件，tarball ${(packed / 1024).toFixed(0)}KB / 解包 ${(unpacked / 1024).toFixed(0)}KB）${bad ? ' —— 有红项，别发' : ''}`);
 process.exit(bad ? 1 : 0);

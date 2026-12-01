@@ -35,6 +35,8 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
 
+import { writeZip, readZipEntries } from './lib/zip-write.mjs';
+
 // ⚠️ 不能用 new URL(import.meta.url).pathname —— 它会把空格编码成 %20，
 // 这个仓库路径里就有空格（"deep seek工作区3"），会直接 ENOENT。
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -193,8 +195,8 @@ function main() {
 这个包是 ${new Date().toISOString().slice(0, 10)} 从主仓库打的。
 如果你是从别人那里拿到的，可能不是最新版。
 `;
-  fs.writeFileSync(path.join(ROOT, 'README-FIRST.txt'), '\uFEFF' + first, 'utf8');
-  files.push('README-FIRST.txt');
+  // 不落盘：以前写进仓库根目录，跑一次打包就把工作区弄脏（还被 .gitignore 掩盖）。
+  // 现在它只作为 zip 里的一条条目存在，见下面 entries。
 
   // 2b. 顺手生成「给 AI 的说明书」，一起打进包里
   //
@@ -213,86 +215,78 @@ function main() {
     console.warn(`  ⚠ 说明书生成失败（不阻断）：${(bundleRes.stderr || bundleRes.stdout || '').slice(0, 200)}`);
   }
 
-  // 3. 打包 —— **必须先复制到临时目录保留结构，再整目录压缩**
+  // 3. 打包 —— 用自写 zip 写入器（scripts/lib/zip-write.mjs）
   //
-  // 踩过的坑：`Compress-Archive -Path @(文件列表)` 会把每个文件都放到 zip 根，
-  // **不保留 src/ 这样的父子关系**。解压后 src 目录没了，整个包跑不起来。
-  // 所以这里先把要包的文件按原结构复制出来，再对一个目录打包。
+  // 为什么不再用 Compress-Archive：Windows PowerShell 5.1 会把条目分隔符写成**反斜杠**。
+  // 实测 0.16.1 的离线包 268/268 个条目都是 `chaoxing-assistant-0.16.1\docs\API.md` 这种形式，
+  // 而 ZIP 规范（APPNOTE 4.4.17.1）要求 `/` —— Linux/macOS 上 unzip 出来是一堆平铺的怪名字文件。
+  // 自写写入器还顺带去掉了「先复制到临时目录」这一步：条目名由本脚本决定，结构不会丢。
   const outDir = path.join(ROOT, 'dist');
   fs.mkdirSync(outDir, { recursive: true });
   const zipName = `chaoxing-assistant-${pkg.version}-offline.zip`;
   const zipPath = path.join(outDir, zipName);
   if (fs.existsSync(zipPath)) fs.unlinkSync(zipPath);
 
-  const stageRoot = path.join(outDir, '_stage');
-  if (fs.existsSync(stageRoot)) fs.rmSync(stageRoot, { recursive: true, force: true });
-  const stage = path.join(stageRoot, `chaoxing-assistant-${pkg.version}`);
-  fs.mkdirSync(stage, { recursive: true });
-
-  for (const rel of files) {
-    const src = path.join(ROOT, rel);
-    const dest = path.join(stage, rel);
-    fs.mkdirSync(path.dirname(dest), { recursive: true });
-    fs.copyFileSync(src, dest);
-  }
-
+  const prefix = `chaoxing-assistant-${pkg.version}`;
+  const entries = [
+    { name: `${prefix}/README-FIRST.txt`, data: '\uFEFF' + first },
+    ...files.map((rel) => ({
+      name: `${prefix}/${rel.replace(/\\/g, '/')}`,
+      data: fs.readFileSync(path.join(ROOT, rel)),
+    })),
+  ];
   // 说明书放在包根，跟 README-FIRST.txt 并列——解压第一眼就能看见
   if (haveAiDoc) {
-    fs.copyFileSync(aiDocPath, path.join(stage, AI_DOC_NAME));
+    entries.push({ name: `${prefix}/${AI_DOC_NAME}`, data: fs.readFileSync(aiDocPath) });
   }
 
-  let r;
-  if (process.platform === 'win32') {
-    r = spawnSync(
-      'powershell',
-      [
-        '-NoProfile',
-        '-Command',
-        // -Path 传目录 → 保留目录结构；用相对路径避免中文路径被 PS 编码搞坏
-        `Compress-Archive -Path '${path.join(stageRoot, 'chaoxing-assistant-' + pkg.version)}' -DestinationPath '${zipPath}' -Force`,
-      ],
-      { encoding: 'utf8', timeout: 180_000 },
-    );
-  } else {
-    r = spawnSync('zip', ['-qr', zipPath, `chaoxing-assistant-${pkg.version}`], {
-      cwd: stageRoot,
-      encoding: 'utf8',
-      timeout: 180_000,
-    });
-  }
-
-  if (!fs.existsSync(zipPath)) {
-    console.error(`\n✗ 打包失败：${r.stderr || r.stdout || '未知错误'}`);
-    console.error(`  临时目录保留在 ${stage} 供排查`);
-    process.exit(1);
-  }
-
-  // 清掉临时目录
-  try {
-    fs.rmSync(stageRoot, { recursive: true, force: true });
-  } catch {}
-
-  const size = fs.statSync(zipPath).size;
+  const written = writeZip(zipPath, entries);
+  const size = written.bytes;
   console.log(`\n=== 产物 ===`);
   console.log(`  ${zipPath}`);
-  console.log(`  ${(size / 1024).toFixed(1)} KB，${files.length} 个文件`);
+  console.log(`  ${(size / 1024).toFixed(1)} KB，${written.count} 个条目`);
 
-  // 4. 打完再验一次（防止打包工具把不该带的带进来）
+  // 4. 打完立刻复验：自写读取器读中央目录，不依赖平台的 unzip/Compress-Archive
   console.log(`\n=== 产物复验 ===`);
-  const listing =
-    process.platform === 'win32'
-      ? spawnSync('powershell', ['-NoProfile', '-Command', `Add-Type -A System.IO.Compression.FileSystem; [IO.Compression.ZipFile]::OpenRead('${zipPath}').Entries | ForEach-Object { $_.FullName }`], { encoding: 'utf8' })
-      : spawnSync('unzip', ['-Z1', zipPath], { encoding: 'utf8' });
-
-  const entries = (listing.stdout || '').split('\n').map((s) => s.trim()).filter(Boolean);
-  const leaked = entries.filter((e) => FORBIDDEN_IN_ZIP.some((rule) => rule.re.test(e)));
-  if (leaked.length) {
-    console.error(`✗ zip 里混进了敏感文件，已删掉产物：`);
-    for (const l of leaked) console.error(`    ${l}`);
+  const problems = [];
+  let listed = [];
+  try {
+    listed = readZipEntries(zipPath).map((e) => e.name);
+  } catch (e) {
+    problems.push(`zip 读不回来：${e.message}`);
+  }
+  if (listed.length !== entries.length) {
+    problems.push(`条目数对不上：写出 ${entries.length}，读回 ${listed.length}`);
+  }
+  const leaked = listed.filter((n) => FORBIDDEN_IN_ZIP.some((rule) => rule.re.test(n)));
+  if (leaked.length) problems.push(`混进敏感文件：${leaked.join(', ')}`);
+  // 这条是本轮修的核心：分隔符必须是 /
+  const backslashed = listed.filter((n) => n.includes('\\'));
+  if (backslashed.length) problems.push(`条目名含反斜杠 ${backslashed.length} 个（Linux/macOS 解不开）`);
+  const REQUIRED_IN_ZIP = [
+    'README-FIRST.txt',
+    'install.cmd',
+    'install.sh',
+    'llms.txt',
+    'manifest.json',
+    'src/cli.mjs',
+    'mcp/server.mjs',
+    'dsh/skills/cxstudy/SKILL.md',
+  ];
+  for (const need of REQUIRED_IN_ZIP) {
+    if (!listed.includes(`${prefix}/${need}`)) problems.push(`包里缺 ${need}`);
+  }
+  if (problems.length) {
+    console.error(`✗ 产物不合格，已删掉：`);
+    for (const p of problems) console.error(`    ${p}`);
     fs.unlinkSync(zipPath);
     process.exit(1);
   }
-  console.log(`  ✓ ${entries.length} 个条目，零敏感文件`);
+  console.log(`  ✓ ${listed.length} 个条目，零敏感文件，分隔符全为 /`);
+
+  if (process.argv.includes('--check')) {
+    console.log(JSON.stringify({ ok: true, zip: zipPath, entries: listed.length, bytes: size }));
+  }
 
   console.log(`\n下一步：`);
   console.log(`  1. 自己解压试一次能不能跑：node src/cli.mjs --version`);

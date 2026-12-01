@@ -41,6 +41,18 @@ import { AUDIT_DOC_FILES } from '../src/audit/rules.mjs';
 const ROOT = process.cwd();
 const results = [];
 
+/**
+ * 自检项数**只在这里声明一次**。
+ *
+ * 为什么不用 `results.length` 推算：交付面审计在跑到一半时就要拿这个数字去比文档，
+ * 那时 `results.length` 还没走完（实测算出 23，真实是 28），于是它把**正确的文档判成错**，
+ * 反而让「README 写 23 项」这种过期说法一直是绿的。
+ *
+ * 现在：常量是唯一真源，运行结束再断言 `results.length === SELFTEST_ITEMS`。
+ * 加了一条检查 → 这里会红，逼你同时改常量和文档，而不是悄悄漂。
+ */
+const SELFTEST_ITEMS = 28;
+
 function record(name, ok, detail = '') {
   results.push({ name, ok, detail });
   const mark = ok ? '  ✓' : '  ✗';
@@ -516,7 +528,7 @@ const manifestCli = [
       cliCommands: cliCases.length,
       mcpTools: mcpToolNames.length,
       unitTests: testsN, // 第 2 阶段真跑出来的**条数**（skip 不影响条数）
-      selftestItems: results.length + 1, // +1 是正在记的这一条
+      selftestItems: SELFTEST_ITEMS,
     },
   });
 
@@ -590,5 +602,15 @@ if (failed.length) {
   for (const f of failed) console.log(`   - ${f.name}: ${f.detail}`);
   process.exit(1);
 }
+
+// 项数漂移：声明值与实跑值不等就红。
+// 这不是「多一条检查」——它是元判据：防止 SELFTEST_ITEMS 与文档里那句「N 项自检」悄悄过期。
+if (results.length !== SELFTEST_ITEMS) {
+  console.log(`✗ 自检项数漂移：SELFTEST_ITEMS 声明 ${SELFTEST_ITEMS} 项，实际跑了 ${results.length} 项。`);
+  console.log(`  改法：把 scripts/selftest.mjs 的 SELFTEST_ITEMS 改成 ${results.length}，`);
+  console.log(`        并同步文档里写的「${SELFTEST_ITEMS} 项自检」（交付面审计会逐处比对）。`);
+  process.exit(1);
+}
+
 console.log(`✓ 自检全绿（${results.length} 项）`);
 process.exit(0);

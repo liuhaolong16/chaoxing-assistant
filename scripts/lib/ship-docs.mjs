@@ -1,0 +1,32 @@
+/**
+ * **npm 发布面**的文档白名单（单一真源）。
+ *
+ * 背景：`package.json` 的 `files` 曾写 `"docs"`，等于把仓库里 56 份文档全塞进 npm 包
+ * （321KB），既撑大了包，也让「包内只有几份必读文档」这句描述一直是假的。
+ *
+ * 现在 npm 包只带「装 / 用 / 修 / 给 AI」四类必读的 7 份。
+ * `scripts/pack-check.mjs` 断言 `package.json.files` 里 docs 项与本清单**双向一致**。
+ *
+ * 注意：**离线 zip 不受这份清单约束**，它仍是 docs 全量 —— 因为离线包里要能跑
+ * `node scripts/selftest.mjs`，而自检会读 `docs/STATUS-SNAPSHOT.md` 等文件。
+ * 「npm 精简、离线包完整」这个差异是故意的，两边承诺不同。
+ */
+export const SHIP_DOCS = [
+  // 给 AI 的装载顺序（llms.txt 第一条就指向它）
+  'docs/AI-安装引导.md',
+  // 人读的功能清单
+  'docs/FEATURE-MATRIX.md',
+  // 架构与分层
+  'docs/ARCHITECTURE.md',
+  // 排障：现象 → 原因 → 处置
+  'docs/TROUBLESHOOTING.md',
+  // 接 AI 客户端（豆包/千问/WorkBuddy/Claude/Cursor/DSH）
+  'docs/AI-CLIENT-INTEGRATION.md',
+  // 拉不下 GitHub 时的三条路
+  'docs/INSTALL-WITHOUT-GH.md',
+  // 接口层（AI 直连 HTTP 时要用）
+  'docs/API.md',
+];
+
+/** 给人和脚本看的一句话摘要，避免各处手写「5 份 / 6 份」。 */
+export const SHIP_DOCS_HINT = `npm 包内 docs 仅 ${SHIP_DOCS.length} 份`;

@@ -1352,8 +1352,10 @@ const tools = {
   cx_install: {
     description:
       '安装/修复本助手的三部分（CLI 入口 / 浏览器扩展 / 宿主技能）。' +
-      '**需要一个解压后的安装包**：用 pkg 指向那个目录（含 install-node.mjs）。' +
-      '找不到包会如实报错并列出试过的路径 —— 不会假装装好。',
+      '**需要一个解压后的安装包**：用 pkg 指向那个目录（含 install.cmd / install.sh / install.ps1 之一）。' +
+      '会修改本机（npm link 会写全局 bin）——跑之前先告诉用户在装什么。' +
+      '找不到包会如实报错并列出试过的路径 —— 不会假装装好。' +
+      'check=true 只探测：Node 编排包带 --check 真跑；纯 shell 安装包没有 --check，只回「会跑什么」，不执行。',
     inputSchema: {
       type: 'object',
       properties: {
@@ -1379,10 +1381,14 @@ const tools = {
         path.join(os.homedir(), 'Documents', 'cxstudy-assistant'),
       ].filter(Boolean);
 
+      // 判据从「目录里有没有 install-node.mjs」改成「有没有任一安装入口」。
+      // 0.23.0 之前的仓库与离线包里从来没有 install-node.mjs / cx-boot.mjs，
+      // 于是这个工具**永远**返回「没有找到安装包」——对外宣称「装/修走 cx_install」却永远失败。
+      const INSTALL_ENTRIES = ['cx-boot.mjs', 'install-node.mjs', 'install.cmd', 'install.sh', 'install.ps1'];
       let pkgDir = null;
       for (const c of candidates) {
         const d = path.resolve(String(c));
-        if (fs.existsSync(path.join(d, 'install-node.mjs'))) {
+        if (INSTALL_ENTRIES.some((f) => fs.existsSync(path.join(d, f)))) {
           pkgDir = d;
           break;
         }
@@ -1391,23 +1397,56 @@ const tools = {
       if (!pkgDir) {
         return {
           ok: false,
-          reason: '没有找到安装包（目录里没有 install-node.mjs）',
+          reason: '没有找到安装包（目录里没有 install.cmd / install.sh / install.ps1）',
           tried: candidates.map((c) => path.resolve(String(c))),
           next:
-            '把 cxstudy-assistant-full.zip 解压到任意目录，再用 pkg 参数指向它；' +
-            '或直接 `npm i -g cxstudy-toolkit` 先把 CLI 装上，扩展和技能再走手装。',
+            '把离线包（chaoxing-assistant-<版本>-offline.zip）解压到任意目录，再用 pkg 参数指向它；' +
+            '或直接 `npm i -g cxstudy-toolkit` 装 CLI（装完核 `cxa --version` 是否等于 manifest 的 pkgVersion）。',
         };
       }
 
-      // cx-boot.mjs 是四路编排入口；没有它（老包）就退回单装 CLI
+      // 执行入口：优先 Node 编排脚本（能拿结构化回执），否则用平台自带的安装脚本
       const boot = path.join(pkgDir, 'cx-boot.mjs');
+      const nodeInstaller = path.join(pkgDir, 'install-node.mjs');
       const hasBoot = fs.existsSync(boot);
-      const script = hasBoot ? boot : path.join(pkgDir, 'install-node.mjs');
-      const argv = hasBoot ? [target] : [];
-      if (check) argv.push('--check');
-      argv.push('--json');
+      const hasNodeInstaller = fs.existsSync(nodeInstaller);
+      let cmd;
+      let argv;
+      let via;
+      if (hasBoot || hasNodeInstaller) {
+        cmd = process.execPath;
+        argv = hasBoot ? [boot, target] : [nodeInstaller];
+        via = hasBoot ? 'cx-boot.mjs' : 'install-node.mjs';
+        if (check) argv.push('--check');
+        argv.push('--json');
+      } else if (process.platform === 'win32' && fs.existsSync(path.join(pkgDir, 'install.cmd'))) {
+        cmd = 'cmd.exe';
+        argv = ['/c', 'install.cmd'];
+        via = 'install.cmd';
+      } else if (fs.existsSync(path.join(pkgDir, 'install.sh'))) {
+        cmd = 'bash';
+        argv = ['install.sh'];
+        via = 'install.sh';
+      } else {
+        cmd = 'powershell';
+        argv = ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', 'install.ps1'];
+        via = 'install.ps1';
+      }
 
-      const r = spawnSync(process.execPath, [script, ...argv], {
+      // 纯 shell 安装脚本没有统一的 --check。**不能假装验证过**：只回「会跑什么」，一个字节都不写。
+      if (check && !hasBoot && !hasNodeInstaller) {
+        return {
+          ok: true,
+          pkg: pkgDir,
+          via,
+          target,
+          check: true,
+          wouldRun: `${cmd} ${argv.join(' ')}`,
+          note: '这个包没有 --check 模式；check 时不会执行任何写操作。去掉 check 才会真的装。',
+        };
+      }
+
+      const r = spawnSync(cmd, argv, {
         cwd: pkgDir,
         encoding: 'utf8',
         timeout: 240000,

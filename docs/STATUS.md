@@ -22,13 +22,14 @@
 
 | 命令 | 查什么 | 耗时 | 什么时候跑 |
 |---|---|---|---|
-| `npm test` | 807 条单测 | ~30s | 每次改动 |
-| `npm run selftest` | 19 项（语法/单测/密钥/命令表/MCP/文档/路径/交付层/**USAGE 参数接线**） | ~40s | 每次提交前 |
+| `npm test` | 813 条单测 | ~30s | 每次改动 |
+| `npm run selftest` | 28 项（语法/单测/密钥/命令表/MCP/文档/路径/交付层/**USAGE 参数接线**） | ~40s | 每次提交前 |
 | `npm run smoke` | 6 个高频命令的**关键段齐全**（专治「跑通但缺段」） | ~45s | 改了命令输出后 |
 | `npm run live:matrix` | 21 条只读命令真跑 + 形态校验 | ~3.5min | 改了 API 层 |
 | `npm run json:contract` | 21 条 `--json` 输出合法 | ~3.5min | 改了 `--json` |
 | `npm run mcp:contract` | 18 个只读 MCP 工具契约 | ~3min | 改了 MCP |
 | **`npm run verify`** | 上面四项合并 + 写 `docs/VERIFY-STATUS.json` 凭证 | **~10.5min** | 交付/发版前 |
+| **`npm run verify:all`** | **CI 的全部判据**（selftest + 断链 + 凭据 + 仓库地址 + npm 打包 + 离线包），与 `.github/workflows/ci.yml` 逐条等价 | ~1min | **推送前 / 发版前（新增）** |
 
 **最近一次凭证**：`docs/VERIFY-STATUS.json`——commit `9caf8af` · 2026-11-29 21:02 · **四项全过**（命令矩阵 22/22 + JSON 契约 22/22 + MCP 契约 18/18 + 输出完整性 6/6）。
 （凭证只代表跑的时刻；之后再有提交就过期，发版前重跑一次 `verify`。）

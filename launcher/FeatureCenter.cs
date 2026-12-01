@@ -125,6 +125,9 @@ namespace CxStudyLauncher
             tabs = new TabControl();
             tabs.Dock = DockStyle.Fill;
             tabs.Font = new Font("Microsoft YaHei UI", 9f);
+            tabs.Multiline = false;
+            tabs.SizeMode = TabSizeMode.Fixed;
+            tabs.ItemSize = new Size(96, 26);
             Controls.Add(tabs);
             tabs.BringToFront();
 
@@ -134,7 +137,7 @@ namespace CxStudyLauncher
 
         void BuildTabs()
         {
-            AddPage("今日 / 进度", new Item[] {
+            AddPage("今日", new Item[] {
                 new Item("今日聚合", "今天课表 + 最近考试 + 待办（一次看完）", "today"),
                 new Item("今日 + 快到期作业", "按截止时间算还剩几小时（--urgent）", "today --urgent"),
                 new Item("全部课进度一屏", "每门课 已完成/总数，剩余多的排前面", "dash --all"),
@@ -146,7 +149,7 @@ namespace CxStudyLauncher
                 new Item("明日课表", "明天上什么课 + 空闲", "schedule --tomorrow"),
             });
 
-            AddPage("课程 / 班级", new Item[] {
+            AddPage("课程", new Item[] {
                 CourseItemNew("课程章节与进度", "章节 + 知识点 + 已完成", "chapters"),
                 CourseItemNew("课程统计", "排名 / 任务完成数 / 讨论数 / 学习天数", "stats"),
                 CourseItemNew("任务点全景", "每个任务点类型 + 能不能自动过", "jobs"),
@@ -158,7 +161,7 @@ namespace CxStudyLauncher
                 CourseItemNew("签到 / 活动状态", "只读查询，不代签", "signin"),
             });
 
-            AddPage("作业 / 考试 / 错题", new Item[] {
+            AddPage("作业考试", new Item[] {
                 new Item("跨课待处理作业", "默认扫 5 门，优先有作业通知的课", "work --all"),
                 new Item("跨课待处理考试", "默认扫 5 门，优先有考试通知的课", "examlist --all"),
                 new Item("跨课成绩总览", "作业分 + 考试分，按课汇总", "score --all --limit 5"),
@@ -170,7 +173,7 @@ namespace CxStudyLauncher
                 new Item("收件箱 JSON", "给 AI 机器可读", "inbox --json"),
             });
 
-            var pageData = new TabPage("资料 / 复习");
+            var pageData = new TabPage("资料复习");
             pageData.BackColor = Color.White;
             tabs.TabPages.Add(pageData);
             AddItems(pageData, new Item[] {
@@ -183,7 +186,7 @@ namespace CxStudyLauncher
             AddFolderItem(pageData, "课件正文 → 复习手册", "选 _text 目录，切页/归章/抽题/题密度", "digest");
             AddFolderItem(pageData, "课件 → 给 AI 的材料包", "选 _text 目录，生成可粘贴的材料包", "handout");
 
-            AddPage("签到 / 提醒", new Item[] {
+            AddPage("签到提醒", new Item[] {
                 new Item("签到时间窗（按课表）", "算出今天哪些时段值得查签到，不开浏览器", "signin --next"),
                 new Item("课表本周", "本周课表", "schedule --week 1"),
                 new Item("通知通道状态", "企业微信/飞书/钉钉/Server酱/PushPlus 配没配", "notify status"),
@@ -191,7 +194,7 @@ namespace CxStudyLauncher
                 CourseItemNew("签到状态（本课）", "只读；不会替你签", "signin"),
             });
 
-            AddPage("资料 / 扩展", new Item[] {
+            AddPage("资料扩展", new Item[] {
                 CourseItemNew("资料区（列 / 搜）", "课件、讲义、压缩包；按关键词递归搜", "materials --find "),
                 CourseItemNew("章节测验取题", "把题目抓出来给 AI 看（不自动作答）", "quiz"),
                 CourseItemNew("备考档案", "课件按章归组 + 证据分级 + 倒计时", "exam"),
@@ -207,7 +210,7 @@ namespace CxStudyLauncher
             AddFolderItem(tabs.TabPages[tabs.TabPages.Count - 1], "课件 → 复习手册", "选 _text 目录，抽出题目与要点", "digest");
             AddFolderItem(tabs.TabPages[tabs.TabPages.Count - 1], "课件 → 讲义大纲", "选 _text 目录，生成备课 / 复习大纲", "handout");
 
-            AddPage("体检 / 工具", new Item[] {
+            AddPage("体检", new Item[] {
                 new Item("能力自检", "登录/课程/章节/统计/签到各跑一次真实请求", "doctor"),
                 new Item("能力自检（全量）", "再加 pbl / inbox / today，约多 60 秒", "doctor --full"),
                 new Item("判据门", "跑项目自检判据", "check"),
@@ -393,6 +396,33 @@ namespace CxStudyLauncher
                 cmd = cmd.Replace("{cid}", host.Cid).Replace("{clz}", host.Clz).Replace("{course}", host.CourseName);
             }
 
+            // 特殊命令：不能盲跑，要么先问参数，要么只给指引（避免把写操作一键点下去 / 把 stdio server 挂死）
+            if (it.Cmd == "mcp")
+            {
+                Clipboard.SetText(McpConfigJson());
+                Append("MCP 注册 JSON 已复制到剪贴板，粘到宿主的 MCP 配置里即可（服务由宿主拉起，不在客户端常驻）。" + Environment.NewLine);
+                SetStatus("已复制 MCP 注册 JSON。");
+                return;
+            }
+            if (it.Cmd == "setup" || it.Cmd == "install")
+            {
+                MessageBox.Show(this, "这是会改本机文件的安装/修复动作，不在功能中心一键执行。\n需要时在终端手动跑：cxa " + it.Cmd, "写操作", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                return;
+            }
+            if (cmd.Trim() == "materials --find")
+            {
+                string kw = InputDlg.Ask(this, "递归搜课件", "输入关键词（会匹配完整路径，例如：课件 / 第三章 / PDF）", "");
+                if (kw == null || kw.Trim() == "") return;
+                cmd = "materials --find \"" + kw.Trim() + "\" --course \"" + host.CourseName + "\"";
+            }
+            if (cmd.StartsWith("quiz --cid"))
+            {
+                string kid = InputDlg.Ask(this, "章节测验取题", "输入知识点 ID（kid，从「课程章节与进度」输出里找 kid）", "");
+                if (kid == null || kid.Trim() == "") return;
+                if (!Regex.IsMatch(kid.Trim(), "^[0-9]+$")) { SetStatus("kid 必须是数字。"); return; }
+                cmd += " --kid " + kid.Trim() + " --dump";
+            }
+
             if (cmd.IndexOf("{") >= 0) { SetStatus("这条命令缺参数，先在主界面补齐。"); return; }
             RunCmd(it.Title, "cxa " + cmd, cmd);
         }
@@ -476,6 +506,7 @@ namespace CxStudyLauncher
 
         string McpTools(string server)
         {
+            Process p = null;
             try
             {
                 var psi = new ProcessStartInfo();
@@ -488,44 +519,102 @@ namespace CxStudyLauncher
                 psi.RedirectStandardOutput = true;
                 psi.RedirectStandardError = true;
                 psi.StandardOutputEncoding = Encoding.UTF8;
-                var p = new Process(); p.StartInfo = psi; p.Start();
+
+                var got = new ManualResetEvent(false);
+                var holder = new string[1];
+                p = new Process();
+                p.StartInfo = psi;
+                p.OutputDataReceived += delegate(object s, DataReceivedEventArgs e)
+                {
+                    if (e.Data == null) return;
+                    if (e.Data.IndexOf("\"id\":2") >= 0) { lock (holder) holder[0] = e.Data; got.Set(); }
+                };
+                p.ErrorDataReceived += delegate { };
+                p.Start();
+                p.BeginOutputReadLine();
+                p.BeginErrorReadLine();
 
                 p.StandardInput.WriteLine("{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"initialize\",\"params\":{\"protocolVersion\":\"2024-11-05\",\"capabilities\":{},\"clientInfo\":{\"name\":\"cxstudy-launcher\",\"version\":\"1\"}}}");
                 p.StandardInput.WriteLine("{\"jsonrpc\":\"2.0\",\"method\":\"notifications/initialized\"}");
                 p.StandardInput.WriteLine("{\"jsonrpc\":\"2.0\",\"id\":2,\"method\":\"tools/list\"}");
                 p.StandardInput.Flush();
 
-                string line; int n = 0;
-                var names = new List<string>();
+                got.WaitOne(15000);
+                string line = holder[0];
+                if (line == null) return "MCP 没返回工具清单（15 秒内无响应）。server=" + server;
+
+                var doc = new JavaScriptSerializer().DeserializeObject(line) as Dictionary<string, object>;
+                object res; if (doc == null || !doc.TryGetValue("result", out res)) return "MCP 返回格式异常：" + line.Substring(0, Math.Min(200, line.Length));
+                var rd = res as Dictionary<string, object>;
+                object tools; if (rd == null || !rd.TryGetValue("tools", out tools)) return "MCP 返回里没有 tools 字段";
+
                 var sb = new StringBuilder();
-                var sw = Stopwatch.StartNew();
-                while (sw.ElapsedMilliseconds < 12000 && (line = p.StandardOutput.ReadLine()) != null)
+                var names = new List<string>();
+                foreach (object o in (System.Collections.IEnumerable)tools)
                 {
-                    if (!line.Contains("\"id\":2")) continue;
-                    try
-                    {
-                        var doc = new JavaScriptSerializer().DeserializeObject(line) as Dictionary<string, object>;
-                        object res; if (doc == null || !doc.TryGetValue("result", out res)) continue;
-                        var rd = res as Dictionary<string, object>;
-                        object tools; if (rd == null || !rd.TryGetValue("tools", out tools)) continue;
-                        foreach (object o in (System.Collections.IEnumerable)tools)
-                        {
-                            var td = o as Dictionary<string, object>;
-                            if (td == null) continue;
-                            object nm; string name = td.TryGetValue("name", out nm) ? Convert.ToString(nm) : "";
-                            object ds; string desc = td.TryGetValue("description", out ds) ? Convert.ToString(ds) : "";
-                            if (name == "") continue;
-                            names.Add(name);
-                            sb.AppendLine((names.Count) + ". " + name + "  —  " + (desc.Length > 90 ? desc.Substring(0, 90) + "…" : desc));
-                        }
-                    }
-                    catch { }
+                    var td = o as Dictionary<string, object>;
+                    if (td == null) continue;
+                    object nm; string name = td.TryGetValue("name", out nm) ? Convert.ToString(nm) : "";
+                    object ds; string desc = td.TryGetValue("description", out ds) ? Convert.ToString(ds) : "";
+                    if (name == "") continue;
+                    names.Add(name);
+                    sb.AppendLine(names.Count + ". " + name + "  —  " + (desc.Length > 90 ? desc.Substring(0, 90) + "…" : desc));
                 }
-                try { p.Kill(); } catch { }
-                if (names.Count == 0) return "MCP 没返回工具清单（服务可能提前退出）。server=" + server;
+                if (names.Count == 0) return "MCP 返回了空工具清单";
                 return "MCP 工具 " + names.Count + " 个：" + Environment.NewLine + sb.ToString();
             }
             catch (Exception ex) { return "MCP 调用失败: " + ex.Message; }
+            finally { if (p != null) { try { p.Kill(); } catch { } } }
+        }
+    }
+
+    /// <summary>一个小的输入框，用来补 --find 关键词 / kid 这类单个参数。</summary>
+    public class InputDlg : Form
+    {
+        TextBox box;
+        string value;
+
+        InputDlg(string title, string label, string def)
+        {
+            Text = title;
+            ClientSize = new Size(420, 150);
+            FormBorderStyle = FormBorderStyle.FixedDialog;
+            MaximizeBox = false; MinimizeBox = false;
+            StartPosition = FormStartPosition.CenterParent;
+            BackColor = Color.White;
+            Font = new Font("Microsoft YaHei UI", 9f);
+
+            var l = new Label();
+            l.Text = label;
+            l.ForeColor = Color.FromArgb(71, 85, 105);
+            l.SetBounds(18, 14, 384, 40);
+            Controls.Add(l);
+
+            box = new TextBox();
+            box.Text = def;
+            box.SetBounds(18, 58, 384, 26);
+            Controls.Add(box);
+
+            var ok = new Button();
+            ok.Text = "确定";
+            ok.SetBounds(232, 100, 80, 28);
+            ok.Click += delegate { value = box.Text; DialogResult = DialogResult.OK; Close(); };
+            Controls.Add(ok);
+
+            var cancel = new Button();
+            cancel.Text = "取消";
+            cancel.SetBounds(322, 100, 80, 28);
+            cancel.Click += delegate { DialogResult = DialogResult.Cancel; Close(); };
+            Controls.Add(cancel);
+
+            AcceptButton = ok;
+            CancelButton = cancel;
+        }
+
+        public static string Ask(IWin32Window owner, string title, string label, string def)
+        {
+            using (var d = new InputDlg(title, label, def))
+                return d.ShowDialog(owner) == DialogResult.OK ? d.value : null;
         }
     }
 }

@@ -381,7 +381,7 @@ namespace CxStudyLauncher
             cLog.Controls.Add(log);
 
             LoadConfig();
-            // 课程下拉：选中就自动带 ID；启动时后台读一次列表（读不到会明说「先登录」）
+            ToggleAdvanced(); // 让「手填 ID」三个小标签也按开关初始隐藏，不留空标签
             cmbCourse.SelectedIndexChanged += delegate { ApplyCourseSelection(); };
             LoadCoursesAsync(false);
             SyncLoginMode();

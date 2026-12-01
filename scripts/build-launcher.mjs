@@ -65,10 +65,11 @@ if (haveZip && !haveExe) {
 // ---------- 前置：csc ----------
 if (!fs.existsSync(CSC)) die(`找不到 csc.exe（需要 .NET Framework 4.x）: ${CSC}`);
 const launcherCs = path.join(ROOT, 'launcher', 'Launcher.cs');
+const featureCs = path.join(ROOT, 'launcher', 'FeatureCenter.cs');
 const installerCs = path.join(ROOT, 'launcher', 'Installer.cs');
 const iconIco = path.join(ROOT, 'launcher', 'assets', 'app.ico');
 const iconPng = path.join(ROOT, 'launcher', 'assets', 'icon.png');
-for (const f of [launcherCs, installerCs]) if (!fs.existsSync(f)) die(`缺少源文件: ${f}`);
+for (const f of [launcherCs, featureCs, installerCs]) if (!fs.existsSync(f)) die(`缺少源文件: ${f}`);
 if (!fs.existsSync(iconIco) || !fs.existsSync(iconPng))
   die(`缺少图标资源: ${iconIco} / ${iconPng}（用 launcher/assets/make-icon.py 生成）`);
 
@@ -101,7 +102,7 @@ const EXCLUDE = [
   /\.zip$/i,
   /\.tgz$/i,
 ];
-const COPY_ENTRIES = ['src', 'scripts', 'docs', 'dsh', 'extension', 'share', 'workbuddy', 'test', 'package.json', 'manifest.json', 'AGENT-CONTRACT.md', 'llms.txt', 'README.md', 'QUICKSTART.md', 'CLAUDE.md', '.cursorrules', 'GEMINI.md'];
+const COPY_ENTRIES = ['src', 'scripts', 'docs', 'dsh', 'extension', 'mcp', 'share', 'workbuddy', 'test', 'package.json', 'manifest.json', 'AGENT-CONTRACT.md', 'llms.txt', 'README.md', 'QUICKSTART.md', 'CLAUDE.md', '.cursorrules', 'GEMINI.md'];
 
 function copyTree(src, dst, relBase = '') {
   const st = fs.statSync(src);
@@ -155,7 +156,7 @@ const csCommon = ['/nologo', '/target:winexe', '/optimize', '/codepage:65001'];
 const launcherExe = path.join(appDir, 'Launcher.exe');
 log('编译 Launcher.exe …');
 try {
-  execFileSync(CSC, [...csCommon, '/win32icon:' + iconIco, '/resource:' + iconIco + ',appicon.ico', '/resource:' + iconPng + ',appicon.png', '/r:System.Windows.Forms.dll', '/r:System.Drawing.dll', '/r:System.Web.Extensions.dll', `/out:${launcherExe}`, launcherCs], { stdio: 'inherit' });
+  execFileSync(CSC, [...csCommon, '/win32icon:' + iconIco, '/resource:' + iconIco + ',appicon.ico', '/resource:' + iconPng + ',appicon.png', '/r:System.Windows.Forms.dll', '/r:System.Drawing.dll', '/r:System.Web.Extensions.dll', `/out:${launcherExe}`, launcherCs, featureCs], { stdio: 'inherit' });
 } catch {
   die('Launcher 编译失败（若报 CS0016，先关掉正在运行的 Launcher.exe / setup.exe）');
 }

@@ -212,6 +212,22 @@ namespace CxStudyLauncher
             };
             header.Controls.Add(chip);
 
+            var btnFeature = Btn("全部功能 →", 592, 64, 96, 26, false);
+            btnFeature.Font = new Font("Microsoft YaHei UI", 8.5f);
+            btnFeature.Click += delegate
+            {
+                try
+                {
+                    using (var fc = new FeatureCenter(this)) fc.ShowDialog(this);
+                }
+                catch (Exception ex)
+                {
+                    SetLog("功能中心打开失败: " + ex);
+                    MessageBox.Show(this, ex.Message + "\n\n" + ex.StackTrace, "功能中心打开失败", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                }
+            };
+            header.Controls.Add(btnFeature);
+
             /* ---------------- 登录 ---------------- */
             var cLogin = new Card();
             cLogin.SetBounds(18, 108, 684, 168);
@@ -383,6 +399,21 @@ namespace CxStudyLauncher
             };
             timer.Start();
             WriteReport();
+        }
+
+        /* 给「功能中心」用的上下文：当前选中的课 */
+        public string Cid { get { return txtCid.Text.Trim(); } }
+        public string Clz { get { return txtClz.Text.Trim(); } }
+        public string Cpi { get { return txtCpi.Text.Trim(); } }
+        public string AppVersion { get { return version; } }
+        public string CourseName
+        {
+            get
+            {
+                string t = cmbCourse.Text;
+                int i = t.IndexOf(" · ");
+                return i > 0 ? t.Substring(0, i).Trim() : t.Trim();
+            }
         }
 
         void LoadAppIcon()

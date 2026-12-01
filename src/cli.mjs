@@ -463,6 +463,15 @@ async function cmdCourses() {
     log(JSON.stringify({ ok: true, authenticated: true, count: courses.length, courses }, null, 2));
     return 0;
   }
+  // --plain：给启动器的下拉框用（C# 侧不想为了一个下拉框引入 JSON 解析器）。
+  // 一行一门课：courseId|classId|personId|课名|教师；字段里的 | 换成 ／ 免得切错列。
+  if (has('plain')) {
+    for (const c of courses) {
+      const f = (v) => String(v ?? '').replace(/\|/g, '／').replace(/[\r\n]/g, ' ').trim();
+      log([f(c.courseId), f(c.classId), f(c.personId), f(c.name), f(c.teacher)].join('|'));
+    }
+    return 0;
+  }
   log(`共 ${courses.length} 门课\n`);
   const pad = (s, n) => String(s ?? '').padEnd(n).slice(0, n);
   log(`${pad('courseId', 12)} ${pad('classId', 12)} ${pad('personId', 12)} ${pad('课程名', 34)} 教师`);

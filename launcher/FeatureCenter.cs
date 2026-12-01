@@ -1,0 +1,531 @@
+﻿using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Drawing;
+using System.IO;
+using System.Text;
+using System.Text.RegularExpressions;
+using System.Threading;
+using System.Web.Script.Serialization;
+using System.Windows.Forms;
+
+namespace CxStudyLauncher
+{
+    /// <summary>
+    /// 功能中心：把 cxa 的全部只读能力（今日/进度/作业/考试/资料/签到/体检）和 MCP 注册信息
+    /// 都摆到一个窗口里，不用记命令。写操作（发帖/交卷/改配置）不进这里，避免误点。
+    /// </summary>
+    public class FeatureCenter : Form
+    {
+        class Item
+        {
+            public string Title, Desc, Cmd;
+            public bool NeedCourse;
+            public string FolderKind; // digest / handout：先选目录再拼命令
+            public Item(string t, string d, string c) { Title = t; Desc = d; Cmd = c; }
+        }
+
+        MainForm host;
+        string appDir, nodeExe, cliPath;
+        TextBox output;
+        Label lblStatus, lblCtx;
+        TabControl tabs;
+        bool busy;
+
+        Color Ink = Color.FromArgb(15, 23, 42);
+        Color Muted = Color.FromArgb(100, 116, 139);
+        Color Bg = Color.FromArgb(244, 247, 252);
+
+        public FeatureCenter(MainForm h)
+        {
+            host = h;
+            appDir = AppDomain.CurrentDomain.BaseDirectory.TrimEnd('\\');
+            nodeExe = Path.Combine(appDir, "runtime", "node.exe");
+            if (!File.Exists(nodeExe)) nodeExe = "node";
+            cliPath = Path.Combine(appDir, "toolkit", "src", "cli.mjs");
+
+            Text = "功能中心 · 超星小助手 " + host.AppVersion;
+            ClientSize = new Size(980, 780);
+            StartPosition = FormStartPosition.CenterParent;
+            BackColor = Bg;
+            Font = new Font("Microsoft YaHei UI", 9f);
+
+            var head = new Panel();
+            head.Dock = DockStyle.Top;
+            head.Height = 84;
+            head.BackColor = Color.White;
+            head.Paint += delegate(object s, PaintEventArgs e)
+            {
+                using (var p = new Pen(Color.FromArgb(226, 232, 240))) e.Graphics.DrawLine(p, 0, head.Height - 1, head.Width, head.Height - 1);
+            };
+            Controls.Add(head);
+
+            var t = new Label();
+            t.Text = "功能中心";
+            t.Font = new Font("Microsoft YaHei UI", 16f, FontStyle.Bold);
+            t.ForeColor = Ink;
+            t.SetBounds(20, 14, 220, 30);
+            head.Controls.Add(t);
+
+            var sub = new Label();
+            sub.Text = "项目里的只读能力都在这：今日、进度、作业考试、资料复习、签到提醒、体检工具、MCP。";
+            sub.ForeColor = Muted;
+            sub.SetBounds(22, 46, 640, 20);
+            head.Controls.Add(sub);
+
+            lblCtx = new Label();
+            lblCtx.ForeColor = Color.FromArgb(37, 99, 235);
+            lblCtx.SetBounds(20, 66, 760, 16);
+            head.Controls.Add(lblCtx);
+
+            var btnSync = new RoundButton();
+            btnSync.Text = "同步当前课程";
+            btnSync.SetBounds(828, 16, 130, 30);
+            btnSync.Click += delegate { UpdateCtx(); };
+            head.Controls.Add(btnSync);
+
+            var bottom = new Panel();
+            bottom.Dock = DockStyle.Bottom;
+            bottom.Height = 214;
+            bottom.BackColor = Color.White;
+            bottom.Paint += delegate(object s, PaintEventArgs e)
+            {
+                using (var p = new Pen(Color.FromArgb(226, 232, 240))) e.Graphics.DrawLine(p, 0, 0, bottom.Width, 0);
+            };
+            Controls.Add(bottom);
+
+            output = new TextBox();
+            output.Multiline = true;
+            output.ReadOnly = true;
+            output.ScrollBars = ScrollBars.Vertical;
+            output.BackColor = Color.FromArgb(250, 252, 255);
+            output.ForeColor = Color.FromArgb(30, 41, 59);
+            output.Font = new Font("Consolas", 9f);
+            output.SetBounds(18, 40, 944, 160);
+            bottom.Controls.Add(output);
+
+            lblStatus = new Label();
+            lblStatus.Text = "就绪。所有命令都是只读查询；不会替你发帖、交卷、改配置。";
+            lblStatus.ForeColor = Muted;
+            lblStatus.SetBounds(18, 12, 560, 18);
+            bottom.Controls.Add(lblStatus);
+
+            var btnCopy = new RoundButton();
+            btnCopy.Text = "复制输出";
+            btnCopy.SetBounds(700, 6, 110, 26);
+            btnCopy.Click += delegate { if (output.Text != "") Clipboard.SetText(output.Text); };
+            bottom.Controls.Add(btnCopy);
+
+            var btnClear = new RoundButton();
+            btnClear.Text = "清空";
+            btnClear.SetBounds(820, 6, 80, 26);
+            btnClear.Click += delegate { output.Clear(); };
+            bottom.Controls.Add(btnClear);
+
+            tabs = new TabControl();
+            tabs.Dock = DockStyle.Fill;
+            tabs.Font = new Font("Microsoft YaHei UI", 9f);
+            Controls.Add(tabs);
+            tabs.BringToFront();
+
+            BuildTabs();
+            UpdateCtx();
+        }
+
+        void BuildTabs()
+        {
+            AddPage("今日 / 进度", new Item[] {
+                new Item("今日聚合", "今天课表 + 最近考试 + 待办（一次看完）", "today"),
+                new Item("今日 + 快到期作业", "按截止时间算还剩几小时（--urgent）", "today --urgent"),
+                new Item("全部课进度一屏", "每门课 已完成/总数，剩余多的排前面", "dash --all"),
+                new Item("未来 7 天安排", "课 + 作业截止 + 考试 + 空闲", "plan --days 7"),
+                new Item("未来 14 天安排", "同上，拉长到两周", "plan --days 14"),
+                new Item("生成 Markdown 简报", "粘给豆包/千问/WorkBuddy 用", "brief --days 7"),
+                new Item("待办提醒", "未来 7 天要做什么（只读，不装计划任务）", "remind --days 7"),
+                new Item("今日课表", "今天上什么课 + 教室", "schedule --today"),
+                new Item("明日课表", "明天上什么课 + 空闲", "schedule --tomorrow"),
+            });
+
+            AddPage("课程 / 班级", new Item[] {
+                CourseItemNew("课程章节与进度", "章节 + 知识点 + 已完成", "chapters"),
+                CourseItemNew("课程统计", "排名 / 任务完成数 / 讨论数 / 学习天数", "stats"),
+                CourseItemNew("任务点全景", "每个任务点类型 + 能不能自动过", "jobs"),
+                CourseItemNew("成绩汇总", "作业分 + 考试分（不编绩点）", "score"),
+                CourseItemNew("分组任务 PBL", "分组任务列表（只读）", "pbl"),
+                CourseItemNew("讨论区（只读）", "判空 / 取条目区原文，不发帖", "discuss"),
+                CourseItemNew("课程作业列表", "状态 / 分数 / 截止时间", "work"),
+                CourseItemNew("课程考试列表", "状态 / 时间 / 分数", "examlist"),
+                CourseItemNew("签到 / 活动状态", "只读查询，不代签", "signin"),
+            });
+
+            AddPage("作业 / 考试 / 错题", new Item[] {
+                new Item("跨课待处理作业", "默认扫 5 门，优先有作业通知的课", "work --all"),
+                new Item("跨课待处理考试", "默认扫 5 门，优先有考试通知的课", "examlist --all"),
+                new Item("跨课成绩总览", "作业分 + 考试分，按课汇总", "score --all --limit 5"),
+                new Item("作业/考试通知", "通知中心，只看作业与考试入口", "notices --work"),
+                new Item("全部考试安排", "含历史考试（--all）", "exams --all"),
+                new Item("错题本：今天该看", "Leitner 1/3/7/15/30 天排期", "wrongs due"),
+                new Item("错题本统计", "各掌握等级分布", "wrongs stats"),
+                new Item("收件箱 / 站内信", "标题 / 时间 / 发件人 / 已读统计", "inbox"),
+                new Item("收件箱 JSON", "给 AI 机器可读", "inbox --json"),
+            });
+
+            var pageData = new TabPage("资料 / 复习");
+            pageData.BackColor = Color.White;
+            tabs.TabPages.Add(pageData);
+            AddItems(pageData, new Item[] {
+                NameItem("课程资料区", "列资料区根目录", "materials --course {course}"),
+                new Item("云盘根目录", "需要浏览器，约 8 秒（服务端签名）", "pan"),
+                NameItem("备考档案", "课件/考试/作业/通知聚合成 Markdown", "exam --course {course}"),
+                new Item("错题本：全部列表", "看全部错题", "wrongs list"),
+                new Item("错题本：复习计划", "按天排的复习队列", "wrongs review"),
+            });
+            AddFolderItem(pageData, "课件正文 → 复习手册", "选 _text 目录，切页/归章/抽题/题密度", "digest");
+            AddFolderItem(pageData, "课件 → 给 AI 的材料包", "选 _text 目录，生成可粘贴的材料包", "handout");
+
+            AddPage("签到 / 提醒", new Item[] {
+                new Item("签到时间窗（按课表）", "算出今天哪些时段值得查签到，不开浏览器", "signin --next"),
+                new Item("课表本周", "本周课表", "schedule --week 1"),
+                new Item("通知通道状态", "企业微信/飞书/钉钉/Server酱/PushPlus 配没配", "notify status"),
+                new Item("会话保活（查一次）", "只读鉴权接口；失效时提示要重登", "auth keepalive --once"),
+                CourseItemNew("签到状态（本课）", "只读；不会替你签", "signin"),
+            });
+
+            AddPage("资料 / 扩展", new Item[] {
+                CourseItemNew("资料区（列 / 搜）", "课件、讲义、压缩包；按关键词递归搜", "materials --find "),
+                CourseItemNew("章节测验取题", "把题目抓出来给 AI 看（不自动作答）", "quiz"),
+                CourseItemNew("备考档案", "课件按章归组 + 证据分级 + 倒计时", "exam"),
+                new Item("四六级 / 考研 / 考公资讯", "报名、时间、政策（只读）", "info"),
+                new Item("学校数据源（图书馆等）", "查馆藏 / 校园服务入口", "library"),
+                new Item("自愈预演（不碰文件）", "探测能修的问题，先看计划", "heal"),
+                new Item("标注用得对 / 错", "给下一次迭代留反馈", "feedback --help"),
+                new Item("环境与登录向导", "第一次用：按步骤装好跑通", "setup"),
+                new Item("MCP 接入命令", "给 Claude/Cursor 等客户端的配置", "mcp"),
+                new Item("重装 / 修复扩展", "CLI·扩展·技能 一键修（需解压包）", "install"),
+            });
+            // 这两项要先选目录（_text），所以用 AddFolderItem：点下去先弹目录框
+            AddFolderItem(tabs.TabPages[tabs.TabPages.Count - 1], "课件 → 复习手册", "选 _text 目录，抽出题目与要点", "digest");
+            AddFolderItem(tabs.TabPages[tabs.TabPages.Count - 1], "课件 → 讲义大纲", "选 _text 目录，生成备课 / 复习大纲", "handout");
+
+            AddPage("体检 / 工具", new Item[] {
+                new Item("能力自检", "登录/课程/章节/统计/签到各跑一次真实请求", "doctor"),
+                new Item("能力自检（全量）", "再加 pbl / inbox / today，约多 60 秒", "doctor --full"),
+                new Item("判据门", "跑项目自检判据", "check"),
+                new Item("交付面审计", "文档数字/清单/过时结论 vs 实现", "audit"),
+                new Item("登录态", "cookie 数 + 鉴权接口真实返回", "auth status"),
+                new Item("扩展状态", "Chrome/Edge 各 profile 装没装", "ext status"),
+                new Item("扩展心跳", "扩展在跑吗 + 当前页路径", "ext alive"),
+                new Item("已保存账号", "只显示掩码，不打印密码", "auth credential"),
+            });
+
+            BuildMcpPage();
+        }
+
+        Item CourseItemNew(string t, string d, string baseCmd)
+        {
+            var it = new Item(t, d, baseCmd + " --cid {cid} --clz {clz}");
+            it.NeedCourse = true;
+            return it;
+        }
+
+        Item NameItem(string t, string d, string cmdTemplate)
+        {
+            var it = new Item(t, d, cmdTemplate);
+            it.NeedCourse = true;
+            return it;
+        }
+
+        void AddPage(string title, Item[] items)
+        {
+            var page = new TabPage(title);
+            page.BackColor = Color.White;
+            tabs.TabPages.Add(page);
+            AddItems(page, items);
+        }
+
+        void AddItems(TabPage page, Item[] items)
+        {
+            var panel = new Panel();
+            panel.Dock = DockStyle.Fill;
+            panel.AutoScroll = true;
+            panel.BackColor = Color.White;
+            page.Controls.Add(panel);
+
+            int x = 16, y = 16, col = 0;
+            foreach (var it in items)
+            {
+                var b = new RoundButton();
+                b.Text = it.Title;
+                b.Primary = false;
+                b.Font = new Font("Microsoft YaHei UI", 9.5f);
+                b.SetBounds(x + col * 452, y, 436, 40);
+                var tip = new ToolTip();
+                tip.SetToolTip(b, it.Desc);
+                var captured = it;
+                b.Click += delegate { RunItem(captured); };
+                panel.Controls.Add(b);
+
+                var d = new Label();
+                d.Text = it.Desc;
+                d.ForeColor = Muted;
+                d.Font = new Font("Microsoft YaHei UI", 8f);
+                d.SetBounds(x + col * 452 + 4, y + 42, 428, 18);
+                panel.Controls.Add(d);
+
+                col++;
+                if (col == 2) { col = 0; y += 68; }
+            }
+        }
+
+        void AddFolderItem(TabPage page, string title, string desc, string kind)
+        {
+            var it = new Item(title, desc, "");
+            it.FolderKind = kind;
+            var panel = (Panel)page.Controls[0];
+            int top = panel.Controls.Count == 0 ? 16 : 16;
+            foreach (Control c in panel.Controls) if (c.Top + c.Height > top) top = c.Top + c.Height;
+            var b = new RoundButton();
+            b.Text = title;
+            b.SetBounds(16, top + 6, 436, 40);
+            var tip = new ToolTip(); tip.SetToolTip(b, desc);
+            b.Click += delegate { RunItem(it); };
+            panel.Controls.Add(b);
+            var d = new Label();
+            d.Text = desc; d.ForeColor = Muted; d.Font = new Font("Microsoft YaHei UI", 8f);
+            d.SetBounds(20, top + 48, 428, 18);
+            panel.Controls.Add(d);
+        }
+
+        void BuildMcpPage()
+        {
+            var page = new TabPage("MCP");
+            page.BackColor = Color.White;
+            tabs.TabPages.Add(page);
+
+            var p = new Panel(); p.Dock = DockStyle.Fill; p.AccessibleName = "mcp"; page.Controls.Add(p);
+
+            var l1 = new Label();
+            l1.Text = "MCP 服务（stdio）：让 DSH / WorkBuddy / Claude 直接把学习通当工具用。";
+            l1.Font = new Font("Microsoft YaHei UI", 10.5f, FontStyle.Bold);
+            l1.ForeColor = Ink;
+            l1.SetBounds(18, 16, 820, 24);
+            p.Controls.Add(l1);
+
+            var l2 = new Label();
+            l2.Text = "服务文件: " + Path.Combine(appDir, "toolkit", "mcp", "server.mjs");
+            l2.ForeColor = Muted;
+            l2.SetBounds(18, 46, 900, 18);
+            p.Controls.Add(l2);
+
+            var l3 = new Label();
+            l3.Text = "MCP 是 stdio 协议，必须由宿主（DSH/WorkBuddy）拉起；本客户端负责给出正确路径和注册 JSON，并检查工具清单。";
+            l3.ForeColor = Muted;
+            l3.SetBounds(18, 68, 900, 18);
+            p.Controls.Add(l3);
+
+            var b1 = new RoundButton(); b1.Text = "检查 MCP 工具清单";
+            b1.SetBounds(18, 100, 220, 38);
+            b1.Click += delegate { RunMcpTools(); };
+            p.Controls.Add(b1);
+
+            var b2 = new RoundButton(); b2.Text = "复制 MCP 注册 JSON";
+            b2.SetBounds(254, 100, 220, 38);
+            b2.Click += delegate { Clipboard.SetText(McpConfigJson()); SetStatus("MCP 注册 JSON 已复制。"); };
+            p.Controls.Add(b2);
+
+            var b3 = new RoundButton(); b3.Text = "复制 server 路径";
+            b3.SetBounds(490, 100, 200, 38);
+            b3.Click += delegate { Clipboard.SetText(Path.Combine(appDir, "toolkit", "mcp", "server.mjs")); SetStatus("server.mjs 路径已复制。"); };
+            p.Controls.Add(b3);
+
+            var b4 = new RoundButton(); b4.Text = "打开 MCP 目录";
+            b4.SetBounds(706, 100, 180, 38);
+            b4.Click += delegate { Process.Start("explorer.exe", Path.Combine(appDir, "toolkit", "mcp")); };
+            p.Controls.Add(b4);
+
+            var box = new TextBox();
+            box.Multiline = true; box.ReadOnly = true; box.ScrollBars = ScrollBars.Vertical;
+            box.Font = new Font("Consolas", 9f);
+            box.BackColor = Color.FromArgb(250, 252, 255);
+            box.SetBounds(18, 156, 928, 220);
+            box.Text = McpConfigJson();
+            p.Controls.Add(box);
+        }
+
+        string McpConfigJson()
+        {
+            var d = new Dictionary<string, object>();
+            var srv = new Dictionary<string, object>();
+            srv["command"] = nodeExe;
+            srv["args"] = new object[] { Path.Combine(appDir, "toolkit", "mcp", "server.mjs") };
+            var all = new Dictionary<string, object>();
+            all["cxstudy"] = srv;
+            d["mcpServers"] = all;
+            return new JavaScriptSerializer().Serialize(d);
+        }
+
+        void UpdateCtx()
+        {
+            string c = host.Cid == "" ? "未选课程" : (host.CourseName + "（cid " + host.Cid + " / clz " + host.Clz + "）");
+            lblCtx.Text = "当前课程：" + c + "    账号 cpi：" + (host.Cpi == "" ? "-" : host.Cpi);
+        }
+
+        void RunItem(Item it)
+        {
+            if (busy) { SetStatus("上一条还在跑，等它结束。"); return; }
+
+            string cmd = it.Cmd;
+            if (it.FolderKind != null)
+            {
+                var dlg = new FolderBrowserDialog();
+                dlg.Description = "选择课件正文目录（_text）";
+                if (dlg.ShowDialog(this) != DialogResult.OK) return;
+                cmd = it.FolderKind + " --dir \"" + dlg.SelectedPath + "\"";
+                if (host.CourseName != "" && host.CourseName.IndexOf("点这里选课") < 0) cmd += " --course \"" + host.CourseName + "\"";
+            }
+            else
+            {
+                if (it.NeedCourse && host.Cid == "")
+                {
+                    MessageBox.Show(this, "先在主界面「课程 / 播放」里选一门课（或勾手填 ID 填三个 ID）。", "还没选课", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                    return;
+                }
+                cmd = cmd.Replace("{cid}", host.Cid).Replace("{clz}", host.Clz).Replace("{course}", host.CourseName);
+            }
+
+            if (cmd.IndexOf("{") >= 0) { SetStatus("这条命令缺参数，先在主界面补齐。"); return; }
+            RunCmd(it.Title, "cxa " + cmd, cmd);
+        }
+
+        void RunCmd(string label, string shown, string args)
+        {
+            busy = true;
+            SetStatus("正在运行：" + label + " …");
+            Append("> " + shown + Environment.NewLine);
+            ThreadPool.QueueUserWorkItem(delegate
+            {
+                string outp = RunCli(args, 240000);
+                try
+                {
+                    BeginInvoke(new Action(delegate
+                    {
+                        Append(outp + Environment.NewLine);
+                        SetStatus("完成：" + label + "  " + DateTime.Now.ToString("HH:mm:ss"));
+                        busy = false;
+                    }));
+                }
+                catch { busy = false; }
+            });
+        }
+
+        string RunCli(string args, int timeoutMs)
+        {
+            try
+            {
+                var psi = new ProcessStartInfo();
+                psi.FileName = nodeExe;
+                psi.Arguments = "\"" + cliPath + "\" " + args;
+                psi.WorkingDirectory = appDir;
+                psi.UseShellExecute = false;
+                psi.CreateNoWindow = true;
+                psi.RedirectStandardOutput = true;
+                psi.RedirectStandardError = true;
+                psi.StandardOutputEncoding = Encoding.UTF8;
+                psi.StandardErrorEncoding = Encoding.UTF8;
+                var p = new Process(); p.StartInfo = psi; p.Start();
+                string o = p.StandardOutput.ReadToEnd();
+                string e = p.StandardError.ReadToEnd();
+                if (!p.WaitForExit(timeoutMs)) { try { p.Kill(); } catch { } return "TIMEOUT（超过 " + (timeoutMs / 1000) + " 秒）"; }
+                return (o + "\n" + e).Trim();
+            }
+            catch (Exception ex) { return "ERROR: " + ex.Message; }
+        }
+
+        void Append(string s)
+        {
+            if (s == null) return;
+            if (output.Text.Length > 120000) output.Text = output.Text.Substring(output.Text.Length - 80000);
+            output.AppendText(s);
+        }
+
+        void SetStatus(string s)
+        {
+            lblStatus.Text = s;
+        }
+
+        /* ---------------------------- MCP 工具清单 ---------------------------- */
+
+        void RunMcpTools()
+        {
+            if (busy) { SetStatus("上一条还在跑，等它结束。"); return; }
+            string server = Path.Combine(appDir, "toolkit", "mcp", "server.mjs");
+            if (!File.Exists(server))
+            {
+                Append("找不到 MCP 服务文件：" + server + Environment.NewLine + "（这个安装包没带 mcp 目录，重新装 0.22.9 之后的版本）");
+                return;
+            }
+            busy = true;
+            SetStatus("正在向 MCP 服务请求 tools/list …");
+            ThreadPool.QueueUserWorkItem(delegate
+            {
+                string list = McpTools(server);
+                try { BeginInvoke(new Action(delegate { Append(list + Environment.NewLine); SetStatus("MCP 工具清单已返回。"); busy = false; })); }
+                catch { busy = false; }
+            });
+        }
+
+        string McpTools(string server)
+        {
+            try
+            {
+                var psi = new ProcessStartInfo();
+                psi.FileName = nodeExe;
+                psi.Arguments = "\"" + server + "\"";
+                psi.WorkingDirectory = Path.GetDirectoryName(server);
+                psi.UseShellExecute = false;
+                psi.CreateNoWindow = true;
+                psi.RedirectStandardInput = true;
+                psi.RedirectStandardOutput = true;
+                psi.RedirectStandardError = true;
+                psi.StandardOutputEncoding = Encoding.UTF8;
+                var p = new Process(); p.StartInfo = psi; p.Start();
+
+                p.StandardInput.WriteLine("{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"initialize\",\"params\":{\"protocolVersion\":\"2024-11-05\",\"capabilities\":{},\"clientInfo\":{\"name\":\"cxstudy-launcher\",\"version\":\"1\"}}}");
+                p.StandardInput.WriteLine("{\"jsonrpc\":\"2.0\",\"method\":\"notifications/initialized\"}");
+                p.StandardInput.WriteLine("{\"jsonrpc\":\"2.0\",\"id\":2,\"method\":\"tools/list\"}");
+                p.StandardInput.Flush();
+
+                string line; int n = 0;
+                var names = new List<string>();
+                var sb = new StringBuilder();
+                var sw = Stopwatch.StartNew();
+                while (sw.ElapsedMilliseconds < 12000 && (line = p.StandardOutput.ReadLine()) != null)
+                {
+                    if (!line.Contains("\"id\":2")) continue;
+                    try
+                    {
+                        var doc = new JavaScriptSerializer().DeserializeObject(line) as Dictionary<string, object>;
+                        object res; if (doc == null || !doc.TryGetValue("result", out res)) continue;
+                        var rd = res as Dictionary<string, object>;
+                        object tools; if (rd == null || !rd.TryGetValue("tools", out tools)) continue;
+                        foreach (object o in (System.Collections.IEnumerable)tools)
+                        {
+                            var td = o as Dictionary<string, object>;
+                            if (td == null) continue;
+                            object nm; string name = td.TryGetValue("name", out nm) ? Convert.ToString(nm) : "";
+                            object ds; string desc = td.TryGetValue("description", out ds) ? Convert.ToString(ds) : "";
+                            if (name == "") continue;
+                            names.Add(name);
+                            sb.AppendLine((names.Count) + ". " + name + "  —  " + (desc.Length > 90 ? desc.Substring(0, 90) + "…" : desc));
+                        }
+                    }
+                    catch { }
+                }
+                try { p.Kill(); } catch { }
+                if (names.Count == 0) return "MCP 没返回工具清单（服务可能提前退出）。server=" + server;
+                return "MCP 工具 " + names.Count + " 个：" + Environment.NewLine + sb.ToString();
+            }
+            catch (Exception ex) { return "MCP 调用失败: " + ex.Message; }
+        }
+    }
+}

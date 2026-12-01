@@ -59,13 +59,21 @@ export function parsePanList(json) {
   return { ok: true, items, total: Number(json.totalCount) || items.length };
 }
 
-/** 从一堆 CDP 抓到的请求里，挑出云盘列表那条 */
-export function pickPanListUrl(requests) {
+/**
+ * 从一堆 CDP 抓到的请求里，挑出云盘列表那条。
+ *
+ * `last:true` 用来「进目录」：进目录会在根请求之后**再发一次** listres，
+ * 那时该取**最后一个**——取第一个拿到的还是根目录（这是最容易写错的地方，
+ * 而且错了不报错，只是安静地又列一次根）。
+ */
+export function pickPanListUrl(requests, { last = false } = {}) {
+  const hit = [];
   for (const r of requests) {
     const u = typeof r === 'string' ? r : r.url;
-    if (u && u.includes(PAN_LIST_PATH) && u.includes('enc=')) return u;
+    if (u && u.includes(PAN_LIST_PATH) && u.includes('enc=')) hit.push(u);
   }
-  return null;
+  if (!hit.length) return null;
+  return last ? hit[hit.length - 1] : hit[0];
 }
 
 /**
@@ -74,9 +82,18 @@ export function pickPanListUrl(requests) {
  * @param {object} deps {ChromeSession, loadCookies, request}
  * @param {{waitMs?:number, parentId?:string}} [opts]
  */
+/**
+ * 读云盘目录。`path` 为空 = 根目录；给了 = 先进这个子目录再读。
+ *
+ * 进目录为什么必须靠「双击页面上的目录项」而不是自己拼 URL：
+ * `enc` 是服务端签名且**绑定参数**（同一个 enc 换 parentId → 拿不到数据，
+ * 见本文件顶部实测记录）。所以只能让页面自己发请求，我们再抓那条 URL。
+ * 代价：仍是约 8 秒，且**多一次点击**。
+ */
 export async function listPanRoot(deps, opts = {}) {
   const { ChromeSession, loadCookies, request } = deps;
   const waitMs = opts.waitMs ?? 8000;
+  const wantPath = (opts.path || '').trim();
 
   const cookies = await loadCookies();
   if (!cookies || !Object.keys(cookies).length) {
@@ -85,6 +102,7 @@ export async function listPanRoot(deps, opts = {}) {
 
   const session = await ChromeSession.launch({ headless: true });
   const seen = [];
+  let enterNote = null; // 进目录成功后记住进去的是哪个，供返回值回显
   try {
     await session.setCookies(cookies);
     session.on('Network.requestWillBeSent', (p) => {
@@ -92,11 +110,51 @@ export async function listPanRoot(deps, opts = {}) {
       if (r && r.request && r.request.url) seen.push(r.request.url);
     });
     await session.goto(opts.url || 'https://pan-yz.chaoxing.com/', waitMs);
+
+    if (wantPath) {
+      // 实测（2026-12-02）：
+      //   ul.dataBody_td 上 dispatch 双击 → **不触发**任何目录请求（而且不报错，静悄悄的）
+      //   span.name-hover 上 .click()      → ✅ 触发，parentId 从根的 1051… 变成子目录的 1059…
+      // 所以点最小的那个 span，别点整行。这是「点了没反应也不报错」那类坑，只能靠实测发现。
+      const clicked = await session.evaluateJson(`JSON.stringify((() => {
+        const target = ${JSON.stringify(wantPath)};
+        const spans = document.querySelectorAll('span.name-hover');
+        for (const s of spans) {
+          if ((s.innerText || '').trim() === target) { s.click(); return { ok: true, text: target, via: 'span' }; }
+        }
+        // 退一步：文字容器本身（有些条目没有 name-hover）
+        for (const d of document.querySelectorAll('div.dataBody_text')) {
+          if ((d.innerText || '').trim() === target) { d.click(); return { ok: true, text: target, via: 'div' }; }
+        }
+        const names = [];
+        for (const s of spans) {
+          const t = (s.innerText || '').trim();
+          if (t) names.push(t);
+        }
+        return { ok: false, names: names.slice(0, 20) };
+      })())`);
+
+      if (!clicked || !clicked.ok) {
+        // 找不到就如实报（并把根目录里有哪些名字带回去，省得用户要再跑一次根目录）
+        return {
+          ok: false,
+          items: [],
+          total: 0,
+          reason: 'no-such-folder',
+          wantPath,
+          candidates: (clicked && clicked.names) || [],
+        };
+      }
+      enterNote = clicked.text;
+      // 等目录请求发出（页面是异步渲染的，抢早了抓到的是根目录）
+      await new Promise((r) => setTimeout(r, 2500));
+    }
   } finally {
     await session.close().catch(() => {});
   }
 
-  const listUrl = pickPanListUrl(seen);
+  // 进目录时必须取**最后**一条 listres：第一个永远是根目录的
+  const listUrl = pickPanListUrl(seen, { last: Boolean(wantPath) });
   if (!listUrl) {
     return { ok: false, items: [], total: 0, reason: 'no-listreq', captured: seen.length };
   }
@@ -105,5 +163,5 @@ export async function listPanRoot(deps, opts = {}) {
   if (!r.json) return { ok: false, items: [], total: 0, reason: 'not-json' };
 
   const parsed = parsePanList(r.json);
-  return { ...parsed, listUrl };
+  return { ...parsed, listUrl, path: enterNote || undefined };
 }

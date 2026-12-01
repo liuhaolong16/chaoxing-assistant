@@ -197,7 +197,8 @@ cxa signin --watch --windowed [--wait]               只在上述时段里轮询
   cxa notices [--work] [--all] [--json]   通知中心（--work 只看作业/考试入口）
   cxa exam --course <名> [--out <目录>]    备考档案：把课件/考试/作业/通知聚合成一份 Markdown
   cxa info <cet|ncre|kaoyan|gongkao|school>  外部考试与学校入口（只给官方链接与一般规律，不编日期）
-  cxa pan [--json]                        云盘根目录（需浏览器，约 8 秒——接口 enc 是服务端签名）
+  cxa pan [--path <目录名>] [--json]      云盘（需浏览器，约 8 秒——接口 enc 是服务端签名）；
+                                          --path 进这个子目录（名字要与列表里一字不差）
   cxa materials --course <名>              课程资料区
       --find <关键词>                      递归搜（配合 --download 一起下载）
       --download <目录>
@@ -223,7 +224,9 @@ cxa watch stop                          停守护
       --refresh                           重建扫描缓存
   cxa jobs --cid <id> --clz <id> [--json]  任务点全景（只读）：每个任务点的类型/名称/workId + 能不能自动过
       --kind workid                       只看某一类（workid=章节测验/作业）
-  cxa today [--cid --clz] [--json]      今日聚合：今天课表 + 最近考试 + 待办/作业 +（可选）签到状态
+  cxa today [--cid --clz] [--json] [--before N --after N]
+                                        今日聚合：课表 + 签到窗口提示 + 考试 + 待办/作业；
+                                        --before/--after 调签到窗口的宽（默认各 15 分钟）
   cxa today --inbox                      今日聚合 + 最近站内信（多开一次浏览器，约 10 秒）
 cxa today --urgent                     今日聚合 + 快到期作业（按截止时间算还剩几小时，只列「待做」）
 cxa dash [--limit N] [--all]           全部课进度一屏（已完成任务点 x/y，剩余多的排前面）
@@ -1881,7 +1884,8 @@ async function cmdPan() {
     return 0;
   }
   log('打开 headless Chrome 抓云盘列表（约 8 秒）…');
-  const r = await listPanRoot({ ChromeSession, loadCookies, request });
+  const wantPath = (arg('path') || '').trim();
+  const r = await listPanRoot({ ChromeSession, loadCookies, request }, { path: wantPath });
   if (!r.ok) {
     const hints = {
       'no-cookie': '本地没有 cookie，先跑 cxa auth login',
@@ -1889,9 +1893,14 @@ async function cmdPan() {
       'api-refused': '服务端拒绝了（enc 过期或参数不符）',
       'not-json': '返回不是 JSON',
       'no-list-field': '返回里没有 list 字段',
+      'no-such-folder': `云盘里没有叫「${wantPath}」的目录`,
     };
     log(`✖ ${r.reason}${hints[r.reason] ? '　— ' + hints[r.reason] : ''}`);
     if (r.captured != null) log(`  抓到 ${r.captured} 条网络请求，但没找到云盘列表那条`);
+    if ((r.candidates || []).length) {
+      log('  根目录里实际有：');
+      for (const c of r.candidates) log(`    · ${c}`);
+    }
     return 1;
   }
 
@@ -1904,7 +1913,7 @@ async function cmdPan() {
   // 否则用户会以为「云盘里就这么多东西」。
   const shown = r.items.length;
   const paged = r.total != null && shown < r.total;
-  log(`云盘根目录：共 ${r.total} 项${paged ? `，本页显示 ${shown} 项（翻页与进子目录暂未实现：列表接口的 enc 要每次重取）` : ""}\n`);
+  log(`${r.path ? `云盘 / ${r.path}` : '云盘根目录'}：共 ${r.total} 项${paged ? `，本页显示 ${shown} 项（翻页暂未实现：列表接口的 enc 要每次重取；进子目录用 --path）` : ""}\n`);
   const p = (n) => String(n).padStart(2, '0');
   for (const it of r.items) {
     const when = it.modifyDate instanceof Date
@@ -4091,6 +4100,38 @@ async function cmdToday() {
     for (const l of out.lessons) log(`  ${l.start}-${l.end}  ${l.name}  ${l.location}`);
   } else {
     log('今天没课');
+  }
+  log('');
+
+  // 签到提醒（零额外请求）：课表已经在手，用同一套窗口算法算「现在值不值得去查签到」。
+  // 为什么不直接在 today 里开浏览器查：那要多 10 秒，而 today 是「一屏看今天」，
+  // 大多数时候根本没有签到；真要查时再跑 cxa signin（它才是会开浏览器的那条）。
+  if (out.lessons.length) {
+    const sb = Number(arg('before') || 15);
+    const sa = Number(arg('after') || 15);
+    const wins = signinWindows(out.lessons, { before: sb, after: sa });
+    const nowD = new Date();
+    const nowMin = nowD.getHours() * 60 + nowD.getMinutes();
+    const st = windowState(wins, nowMin);
+    out.signin = { windows: wins.length, ...st };
+    if (st.inWindow) {
+      // 连排的两节课同名，不去重会显示「习近平… / 习近平…」
+      const who = [...new Set((st.current.names || []).filter(Boolean))].slice(0, 2).join(' / ');
+      log(
+        '🎯 现在可能是签到窗口（' +
+          st.current.start +
+          '-' +
+          st.current.end +
+          (who ? '，' + who : '') +
+          '）→ 查一次：cxa signin --cid <id> --clz <id>',
+      );
+    } else if (st.next && st.minutesUntilNext <= 30) {
+      log('⏳ ' + st.minutesUntilNext + ' 分钟后进入签到窗口（' + st.next.start + '）');
+    } else if (st.next) {
+      log('· 下一个签到窗口 ' + st.next.start + '（' + st.minutesUntilNext + ' 分钟后）');
+    } else if (wins.length) {
+      log('· 今天的签到窗口都过完了（老师临时发的那种不在推断内）');
+    }
   }
   log('');
   if (out.exams.length) {

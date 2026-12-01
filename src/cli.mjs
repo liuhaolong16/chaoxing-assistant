@@ -49,6 +49,7 @@ import {
   SUBMIT_QUIZ_JS,
   CONFIRM_SUBMIT_JS,
   WORK_LIST_JS,
+  classifyDumpQuestion,
   buildChooseJsWork,
   WORK_READ_ANSWERS_JS,
   buildWorkButtonJs,
@@ -3824,7 +3825,9 @@ async function cmdQuiz() {
 
       const out = [];
       for (const q of questions) {
-        const answerable = Array.isArray(q.options) && q.options.length > 0;
+        // answerable 只看「真的抓到了选项字母」——选项元素不等于可点选（主观题也有 li）
+        const rawLetters = Array.isArray(q.options) ? q.options.map((o) => o && o.letter).filter(Boolean) : [];
+        const cls = classifyDumpQuestion({ no: q.no, qtype: q.qtype, letters: rawLetters });
         let shotPath = null;
         if (q.rect && q.rect.w > 10 && q.rect.h > 10) {
           try {
@@ -3836,10 +3839,11 @@ async function cmdQuiz() {
           }
         }
         out.push({
-          no: q.no,
+          no: cls.no,
           qtype: q.qtype || '',
-          answerable,
-          letters: answerable ? q.options.map((o) => o.letter).filter(Boolean) : [],
+          kind: cls.kind,
+          answerable: cls.answerable,
+          letters: cls.letters,
           screenshot: shotPath,
         });
       }
@@ -3848,10 +3852,10 @@ async function cmdQuiz() {
       if (answerableCount === 0) {
         log('');
         log('⚠ 这个作业一题都没有选项。常见于：计算题 / 实践报告 / 简答题。');
-        log('  这类题 cxa 提交不了（选项点选机制用不上），只能看截图自己写。');
+        log('  cxa 只负责把题干截清楚（见 screenshot），不代写；题干可发给 AI 求讲解，答案自己写。');
       }
       log('');
-      log(`共 ${out.length} 题，其中 ${answerableCount} 题有选项（可自动答），${out.length - answerableCount} 题没选项（实践报告/简答，AI 也答不了）`);
+      log(`共 ${out.length} 题，其中 ${answerableCount} 题有选项（可点选作答），${out.length - answerableCount} 题是主观题（计算/简答/实践，没有选项）`);
       log('');
       for (const q of out) {
         log(`  第 ${q.no} 题  ${q.answerable ? '选项 ' + q.letters.join('/') : '（无选项）'}  ${q.screenshot ? '截图 ' + q.screenshot : '（无截图）'}`);
@@ -3860,8 +3864,13 @@ async function cmdQuiz() {
       log('json:');
       log(JSON.stringify({ ok: true, workId, title, questions: out }, null, 2));
       log('');
-      log('下一步：把截图发给 AI 答题，然后：');
-      log(`  cxa quiz --url <同一个URL> --submit '{"1":"A"}' --yes`);
+      if (answerableCount === 0) {
+        log('下一步：这批题都没有选项，cxa 提交不了。');
+        log('  做法：把 screenshot 里的题干发给 AI 求讲解/核对思路，答案自己在页面上写。');
+      } else {
+        log('下一步：把截图发给 AI 答题，然后：');
+        log("  cxa quiz --url <同一个URL> --submit '{\"1\":\"A\"}' --yes");
+      }
       return 0;
     }
 

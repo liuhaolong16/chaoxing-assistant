@@ -566,3 +566,25 @@ export function buildWorkButtonJs(textPattern) {
     return { ok: false, reason: '没找到匹配「' + pat + '」的按钮', seen: [].map.call(btns, function(b){ return (b.textContent||b.value||'').trim(); }).filter(Boolean).slice(0, 8) };
   })())`;
 }
+
+/**
+ * 判一道抓下来的题「能不能点选作答」，并给题型分类。
+ *
+ * **判据只看 letters（真的抓到 radio/checkbox 的 value）**，不看 optionCount：
+ * 主观题的富文本编辑器里也有 \`<li>\`，按 li 数量判会把计算题/简答题标成「可作答」，
+ * 下游 AI 就会去提交 {"1":"A"} —— 必然失败（实测踩过）。
+ *
+ * @param {{no:number, qtype?:string|number, letters?:string[]}} q
+ * @returns {{no:number, kind:'choice'|'multi'|'judge'|'subjective', answerable:boolean, letters:string[]}}
+ */
+export function classifyDumpQuestion(q) {
+  const letters = Array.isArray(q && q.letters) ? q.letters.filter(Boolean) : [];
+  const answerable = letters.length > 0;
+  let kind = 'subjective';
+  if (answerable) {
+    // qtype 1 = 多选（本题抓取口径）；判断题是单选但 value 为 true/false，另按字母数无法区分，
+    // 所以这里只分 choice / multi，判断题交给 buildChooseJsWork 归一。
+    kind = String(q.qtype) === '1' ? 'multi' : 'choice';
+  }
+  return { no: q.no, kind, answerable, letters };
+}

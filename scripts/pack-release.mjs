@@ -13,6 +13,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
+import zlib from 'node:zlib';
 import { execFileSync } from 'node:child_process';
 
 const ROOT = process.cwd();
@@ -41,21 +42,70 @@ if (!fs.existsSync(zip)) {
 const mb = (f) => `${(fs.statSync(f).size / 1024 / 1024).toFixed(1)} MB`;
 const sha256 = (f) => crypto.createHash('sha256').update(fs.readFileSync(f)).digest('hex');
 
+/**
+ * 从 zip 里读一个条目（零依赖，只解 store/deflate）。
+ * 需要它是为了让产物门能真读到 BUILD-INFO —— 从 exe 里扫明文会永远读不到，那是假绿。
+ */
+function readZipEntry(zipPath, suffix) {
+  const buf = fs.readFileSync(zipPath);
+  // 找 EOCD（从尾部往前）
+  let eocd = -1;
+  for (let i = buf.length - 22; i >= Math.max(0, buf.length - 66000); i -= 1) {
+    if (buf.readUInt32LE(i) === 0x06054b50) {
+      eocd = i;
+      break;
+    }
+  }
+  if (eocd < 0) return null;
+  const count = buf.readUInt16LE(eocd + 10);
+  let p = buf.readUInt32LE(eocd + 16);
+  for (let i = 0; i < count; i += 1) {
+    if (buf.readUInt32LE(p) !== 0x02014b50) return null;
+    const method = buf.readUInt16LE(p + 10);
+    const compSize = buf.readUInt32LE(p + 20);
+    const nameLen = buf.readUInt16LE(p + 28);
+    const extraLen = buf.readUInt16LE(p + 30);
+    const cmtLen = buf.readUInt16LE(p + 32);
+    const localOff = buf.readUInt32LE(p + 42);
+    const name = buf.toString('utf8', p + 46, p + 46 + nameLen);
+    if (name.endsWith(suffix)) {
+      const lNameLen = buf.readUInt16LE(localOff + 26);
+      const lExtraLen = buf.readUInt16LE(localOff + 28);
+      const dataStart = localOff + 30 + lNameLen + lExtraLen;
+      const raw = buf.subarray(dataStart, dataStart + compSize);
+      const out = method === 0 ? raw : zlib.inflateRawSync(raw);
+      return out.toString('utf8');
+    }
+    p += 46 + nameLen + extraLen + cmtLen;
+  }
+  return null;
+}
+
 console.log(`版本 ${version}`);
 console.log(`  安装包 ${path.basename(setup)} ${mb(setup)}`);
 console.log(`  绿色包 ${path.basename(zip)} ${mb(zip)}`);
 
 if (checkOnly) {
-  // 产物门：BUILD-INFO 的 pkgVersion 必须与 package.json 一致
-  const entries = execFileSync(process.execPath, [
-    '-e',
-    `const fs=require('fs');const b=fs.readFileSync(process.argv[1]);` +
-      `const s=b.toString('latin1');` +
-      `const m=s.match(/"pkgVersion"\\s*:\\s*"([^"]+)"/);console.log(m?m[1]:'');`,
-    setup,
-  ], { encoding: 'utf8' }).trim();
-  if (entries && entries !== version) fail(`安装包内 BUILD-INFO.pkgVersion=${entries}，与 ${version} 不一致`);
-  console.log(`✓ 产物与版本一致（BUILD-INFO ${entries || '未读到，跳过'}）`);
+  // 产物门：包内 BUILD-INFO.pkgVersion 必须与 package.json 一致。
+  //
+  // 为什么从 zip 读而不是从 exe 读：setup.exe 是人造打包器，BUILD-INFO 在它里面**不是明文**，
+  // 早先版本用 latin1 扫 exe 找 "pkgVersion"，结果永远读不到 → 打成「未读到，跳过」= 假绿。
+  // zip 里 BUILD-INFO.json 是明文条目，能真读、真比。
+  const info = readZipEntry(zip, 'BUILD-INFO.json');
+  if (!info) {
+    fail('绿色包里读不到 BUILD-INFO.json —— 产物不完整，不能发');
+  }
+  let pkgVersion = '';
+  try {
+    pkgVersion = JSON.parse(info).pkgVersion || '';
+  } catch {
+    fail('BUILD-INFO.json 不是合法 JSON');
+  }
+  if (!pkgVersion) fail('BUILD-INFO.json 里没有 pkgVersion 字段');
+  if (pkgVersion !== version) {
+    fail(`包内 pkgVersion=${pkgVersion}，与 package.json 的 ${version} 不一致`);
+  }
+  console.log(`✓ 产物与版本一致（包内 pkgVersion=${pkgVersion}）`);
   process.exit(0);
 }
 

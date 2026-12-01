@@ -4867,12 +4867,26 @@ async function cmdDoctor() {
     }
   }
 
-  const courseId = num('cid');
-  const classId = num('clz');
+  let courseId = num('cid');
+  let classId = num('clz');
+  let autoPickNote = '';
+  // doctor: 没给 ID 时自动解析课程（--course 名字也行），否则这三项永远 skip = 没体检
+  if ((!courseId || !classId) && hasCookie && (num('cid') || arg('course'))) {
+    try {
+      const r = await resolveCourseArg();
+      if (r.ok && r.course) {
+        courseId = Number(r.course.courseId);
+        classId = Number(r.course.clazzId);
+        autoPickNote = `（用 --course 解析到 ${r.course.name || courseId}）`;
+      }
+    } catch {
+      /* 解析不出来就仍 skip，下面写明原因 */
+    }
+  }
   if (!courseId || !classId) {
-    add('chapters', 'skip', '未给 --cid/--clz');
-    add('stats', 'skip', '未给 --cid/--clz');
-    add('signin', 'skip', '未给 --cid/--clz');
+    add('chapters', 'skip', '未给 --cid/--clz；补 --course <课名> 或 --cid/--clz 才会真查');
+    add('stats', 'skip', '未给 --cid/--clz；补 --course <课名> 或 --cid/--clz 才会真查');
+    add('signin', 'skip', '未给 --cid/--clz；补 --course <课名> 或 --cid/--clz 才会真查');
   } else if (!hasCookie) {
     add('chapters', 'skip', '未登录');
     add('stats', 'skip', '未登录');
@@ -4889,7 +4903,7 @@ async function cmdDoctor() {
     try {
       try {
         const data = await listChapters(session, { courseId, classId, personId });
-        add('chapters', 'pass', `${data.chapters.length} 个知识点`);
+        add('chapters', 'pass', `${data.chapters.length} 个知识点` + autoPickNote);
       } catch (e) {
         add('chapters', 'fail', e.message);
       }

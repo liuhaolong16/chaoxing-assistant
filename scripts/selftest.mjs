@@ -531,6 +531,18 @@ const manifestCli = [
     );
   }
 
+  // 8.10 文档 vs 实现：docs 里说「无 xxx.mjs」而它其实存在 → 红（改文档，不改实现）
+  {
+    const r2 = spawnSync(process.execPath, [path.join(ROOT, 'scripts', 'doc-claims.mjs')], {
+      encoding: 'utf8',
+      timeout: 30000,
+    });
+    const out2 = (r2.stdout || '') + (r2.stderr || '');
+    const stale = /文档过期\s+(\d+)\s+处/.exec(out2);
+    const ok2 = r2.status === 0 && !stale;
+    record('doc-claims', ok2, stale ? `文档过期 ${stale[1]} 处（说没有、其实有）` : '文档断言与 src/api 一致');
+  }
+
   const failedItems = a.groups.flatMap((g) => g.results).filter((r) => r.verdict === 'fail');
   record(
     '交付面审计',

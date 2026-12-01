@@ -560,6 +560,12 @@ const manifestCli = [
     record('live-matrix', p.status === 0, p.status === 0 ? '文档里的 cxa 命令全部存在' : (p.out || p.err || '检查失败'));
   }
 
+  // 一页快照（人看的那页）里的版本必须等于 package.json —— 人读的页最容易过期
+  {
+    const p = run('node', [path.join(ROOT, 'scripts', 'snapshot-version-check.mjs')]);
+    record('snapshot-version', p.status === 0, p.status === 0 ? '一页快照版本与实际一致' : (p.out || p.err || '检查失败'));
+  }
+
   const failedItems = a.groups.flatMap((g) => g.results).filter((r) => r.verdict === 'fail');
   record(
     '交付面审计',

@@ -140,7 +140,8 @@ install.cmd
 - 回传通道（分发版默认可用）：
   - `launcher-events.jsonl`：动作/状态一变就追加一行，AI 直接 tail 即可，不依赖定时任务、不依赖某台机器的会话。
   - Webhook：功能中心「回传」页填地址才开启；每条事件 POST 一次 JSON，5 秒超时、不重试、不阻塞 UI；地址只存本机 `launcher.json`，不内置、不进报告。
-- 固定入口：`cxa agent --json` 看现状（版本/pid/已选课/播放进度/cli/node/事件路径），MCP 工具 `cx_launcher` 同源。
+  - **AI 可以自己配，不用人点界面**：`cxa push set <url>` / `cxa push off` / `cxa push test`，或 MCP 工具 `cx_push`（status/set/off/test）；客户端在线时立即生效，没开就写配置文件、下次启动生效。
+- 固定入口：`cxa agent --json` 看现状（版本/pid/已选课/播放进度/cli/node/事件路径/推送主机），MCP 工具 `cx_launcher` 同源。
 
 ```bash
 # 静默安装（AI 可驱动）；默认装 D:\DeepSeek\cxstudy-app

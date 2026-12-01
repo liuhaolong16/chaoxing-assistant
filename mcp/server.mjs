@@ -716,6 +716,30 @@ const tools = {
     },
   },
 
+  cx_push: {
+    description:
+      '「超星小助手」的回传通道（AI 可自己配，不用人点界面）。action=status/set/off/test。' +
+      'set 需要 url（http/https）；off 清空；test 让客户端立刻发一条测试事件。' +
+      '地址只写本机 launcher.json，不进报告/事件；返回里只给 host，不回显完整地址。' +
+      '客户端没开时 set/off 仍会改配置文件，下次启动生效；test 必须先开客户端。',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        action: { type: 'string', enum: ['status', 'set', 'off', 'test'], description: '默认 status' },
+        url: { type: 'string', description: 'set 用：接收端 http(s) 地址' },
+      },
+      additionalProperties: false,
+    },
+    async run(args) {
+      const push = await import('../src/api/launcher-push.mjs');
+      const action = (args && args.action) || 'status';
+      if (action === 'set') return push.setPushUrl(args && args.url);
+      if (action === 'off') return push.clearPushUrl();
+      if (action === 'test') return push.testPush();
+      return push.pushStatus();
+    },
+  },
+
   cx_wrongs: {
     description:
       '错题本（本地 JSONL）：action=add/due/list/review/stats。Leitner 1-3-7-15-30 天排期。' +

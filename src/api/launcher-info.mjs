@@ -40,6 +40,10 @@ export function mergeLauncherState({ http = null, file = null, now = Date.now() 
     dataDir: base.dataDir || null,
     eventsPath: base.eventsPath || null,
     pushEnabled: base.pushEnabled ?? null,
+    // 对方的 AI 靠这三个字段就能自己把回传配好，不必反问人
+    pushHost: base.pushHost || null,
+    pushApi: base.pushApi || null,
+    pushCli: base.pushCli || null,
     loginMode: base.loginMode || null,
     lastAction: base.lastAction || null,
     config: base.config || null,

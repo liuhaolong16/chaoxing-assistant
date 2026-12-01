@@ -58,6 +58,7 @@ import {
 } from './api/quiz.mjs';
 import { locateWorkFrame, quizByKid, quizByKidSubmit, resolveWorkEntry, workUrlFromFrame } from './api/quiz-flow.mjs';
 import { launcherInfo, readHttpLog, DEFAULT_PORT } from './api/launcher-info.mjs';
+import { pushStatus, setPushUrl, clearPushUrl, testPush, launcherDataDir } from './api/launcher-push.mjs';
 import { makeBackup as makeQuizBackup, writeBackup as writeQuizBackup, readBackup, answersFromDoc } from './api/quiz-backup.mjs';
 import { recordPlayEvidence } from './evidence/play.mjs';
 import { cmdLibrary } from './commands/library.mjs';
@@ -222,6 +223,7 @@ cxa watch stop                          停守护
 cxa today --urgent                     今日聚合 + 快到期作业（按截止时间算还剩几小时，只列「待做」）
 cxa dash [--limit N] [--all]           全部课进度一屏（已完成任务点 x/y，剩余多的排前面）
 cxa agent [--json] [--log]                 客户端（exe）现在什么状态：版本/已选课/播放进度
+cxa push [status|set <url>|off|test]       回传通道（AI 可自己配）：事件队列 + 可选 webhook，地址只存本机
 cxa wrongs [add|due|list|review|stats]  错题本：今天该看哪几道（Leitner 1/3/7/15/30 天，本地存）
   cxa work --cid <id> --clz <id> [--ics <目录>]  作业列表（只读）：状态/分数/截止；--ics 导出手机日历提醒
   cxa work --all [--limit N] [--ics <目录>]  跨课汇总待处理作业（默认 5 门，优先有作业通知的课）
@@ -4198,6 +4200,10 @@ async function cmdAgent() {
   }
   if (info.probedPort) log(`  接口端口：${info.probedPort}（8799 被占时会顺延，已自动探测）`);
   if (info.loginMode) log(`  登录方式：${info.loginMode === 'pwd' ? '账号密码' : '扫码'}`);
+  if (info.eventsPath) {
+    log(`  回传：${info.pushEnabled ? '推送已开 · ' + (info.pushHost || '?') : '只写本地事件'}（${info.eventsPath}）`);
+    log('        要接自己的通道，AI 直接跑：cxa push set <http(s)://地址>（地址只存本机，不进报告）');
+  }
   if (info.config) {
     const c = info.config;
     log(`  已选课：${c.cid || '（未选）'}${c.mute ? ' · 静音' : ''}${c.headed ? ' · 显示窗口' : ''}`);
@@ -4216,6 +4222,47 @@ async function cmdAgent() {
   }
   return 0;
 }
+
+async function cmdPush() {
+  const sub = argv[1] || 'status';
+  let r;
+  if (sub === 'status') r = await pushStatus();
+  else if (sub === 'set') {
+    const u = argv[2] || arg('url') || '';
+    if (!u) {
+      log('用法：cxa push set <http(s)://地址>   （地址会存本机 launcher.json，不进报告）');
+      return 1;
+    }
+    r = await setPushUrl(u);
+  } else if (sub === 'off' || sub === 'clear') r = await clearPushUrl();
+  else if (sub === 'test') r = await testPush();
+  else {
+    log('用法：cxa push status | set <url> | off | test');
+    return 1;
+  }
+
+  if (has('json')) {
+    log(JSON.stringify(r, null, 2));
+    return r.ok ? 0 : 1;
+  }
+  if (!r.ok) {
+    log('✖ ' + (r.error || '操作失败'));
+    return 1;
+  }
+  if (sub === 'test') {
+    log(`✓ 已让客户端发一条测试事件（${r.source === 'client' ? '客户端在线' : '?'}）`);
+    log(`  看接收端有没有收到；本地事件：${r.eventsPath || launcherDataDir() + '\\launcher-events.jsonl'}`);
+    return 0;
+  }
+  log(`${r.pushEnabled ? '● 推送已开' : '○ 推送已关（只写本地事件）'}`);
+  if (r.pushHost) log(`  接收主机：${r.pushHost}（完整地址只在本机配置里，不回显）`);
+  log(`  事件文件：${r.eventsPath || launcherDataDir() + '\\launcher-events.jsonl'}`);
+  log(`  生效方式：${r.source === 'client' ? '客户端在线，已立即生效' : '客户端没开，下次启动生效'}`);
+  if (r.warning) log('  ⚠ ' + r.warning);
+  if (r.note) log('  · ' + r.note);
+  return 0;
+}
+
 
 async function cmdDash() {
   const all = has('all');
@@ -5118,6 +5165,8 @@ async function main() {
       return cmdToday();
     case 'agent':
       return cmdAgent();
+    case 'push':
+      return cmdPush();
     case 'dash':
       return cmdDash();
     case 'wrongs':

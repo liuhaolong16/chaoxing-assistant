@@ -431,16 +431,37 @@ namespace CxStudyLauncher
         /// <summary>设置/清空 webhook 回传地址；空字符串 = 关闭推送（事件仍写本地 jsonl）。</summary>
         public void SetPushUrl(string u)
         {
+            string err = TrySetPushUrl(u);
+            if (err != "") MessageBox.Show(this, err, "地址不对", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+        }
+
+        /// <summary>
+        /// 给 AI/CLI 用的同一套设置逻辑：不弹窗，返回 "" 表示成功，否则是错误文案。
+        /// 这样「对方的 AI」可以自己把地址配好，不用人去点界面。
+        /// </summary>
+        public string TrySetPushUrl(string u)
+        {
             u = (u ?? "").Trim();
             if (u != "" && !(u.StartsWith("http://") || u.StartsWith("https://")))
+                return "回传地址必须以 http:// 或 https:// 开头。";
+            if (u != "")
             {
-                MessageBox.Show(this, "回传地址必须以 http:// 或 https:// 开头。", "地址不对", MessageBoxButtons.OK, MessageBoxIcon.Warning);
-                return;
+                Uri parsed;
+                if (!Uri.TryCreate(u, UriKind.Absolute, out parsed) || string.IsNullOrEmpty(parsed.Host))
+                    return "回传地址不是合法 URL（缺少主机名）。";
             }
             pushUrl = u;
             SaveConfig();
-            SetLog(u == "" ? "已关闭主动推送（本地事件照常记录）。" : "已开启主动推送：" + u);
+            SetLog(u == "" ? "已关闭主动推送（本地事件照常记录）。" : "已开启主动推送：" + PushHost());
             WriteReport();
+            return "";
+        }
+
+        /// <summary>只回主机名给外部看：带 token 的路径不回显，避免摊到对话/日志里。</summary>
+        public string PushHost()
+        {
+            try { return pushUrl == "" ? "" : new Uri(pushUrl).Authority; }
+            catch { return ""; }
         }
         public string CourseName
         {
@@ -1102,6 +1123,11 @@ namespace CxStudyLauncher
             d["dataDir"] = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "cxstudy");
             d["eventsPath"] = eventsPath;
             d["pushEnabled"] = pushUrl != "";
+            // 只给主机名，不给完整地址（地址里可能带 token）；AI 排障够用
+            d["pushHost"] = PushHost();
+            // 告诉对方的 AI「这个口子能自己配」，省得人去点界面
+            d["pushApi"] = "POST /push {\"url\":\"https://...\"} | POST /push {\"url\":\"\"} 关闭 | POST /push/test";
+            d["pushCli"] = "cxa push set <url> | cxa push off | cxa push test";
             d["loginMode"] = rbPwd.Checked ? "password" : "scan";
             d["lastAction"] = lastAction;
             d["config"] = new Dictionary<string, object>
@@ -1154,17 +1180,50 @@ namespace CxStudyLauncher
                     using (var c = http.AcceptTcpClient())
                     using (var s = c.GetStream())
                     {
-                        var buf = new byte[2048];
-                        int n = s.Read(buf, 0, buf.Length);
-                        string req = Encoding.ASCII.GetString(buf, 0, Math.Max(0, n));
+                        // 先读到空行，再按 Content-Length 读完 body（POST /push 要用）
+                        var ms = new MemoryStream();
+                        var buf = new byte[4096];
+                        int contentLength = 0;
+                        bool headerDone = false;
+                        while (true)
+                        {
+                            int n = s.Read(buf, 0, buf.Length);
+                            if (n <= 0) break;
+                            ms.Write(buf, 0, n);
+                            if (!headerDone)
+                            {
+                                string headText = Encoding.ASCII.GetString(ms.ToArray());
+                                int idx = headText.IndexOf("\r\n\r\n");
+                                if (idx >= 0)
+                                {
+                                    headerDone = true;
+                                    var mlen = Regex.Match(headText, "(?i)^Content-Length:\\s*(\\d+)", RegexOptions.Multiline);
+                                    if (mlen.Success) contentLength = int.Parse(mlen.Groups[1].Value);
+                                    // 头已完整：body 已到的部分留在 ms 里，继续读够
+                                    if (ms.Length - (idx + 4) >= contentLength) break;
+                                }
+                            }
+                            else if (ms.Length >= contentLength) break;
+                        }
+                        byte[] all = ms.ToArray();
+                        string req = Encoding.UTF8.GetString(all);
+                        int hend = req.IndexOf("\r\n\r\n");
+                        string head = hend >= 0 ? req.Substring(0, hend) : req;
+                        string body = hend >= 0 ? req.Substring(hend + 4) : "";
+                        string method = "GET";
                         string path = "/";
-                        var m = Regex.Match(req, "^GET\\s+(\\S+)");
-                        if (m.Success) path = m.Groups[1].Value;
-                        string body;
+                        var m = Regex.Match(head, "^(GET|POST)\\s+(\\S+)");
+                        if (m.Success) { method = m.Groups[1].Value; path = m.Groups[2].Value; }
+
                         if (path.StartsWith("/log"))
                         {
-                            lock (logBuf) { body = logBuf.ToString(); }
-                            Respond(s, "text/plain; charset=utf-8", body);
+                            string bodyText;
+                            lock (logBuf) { bodyText = logBuf.ToString(); }
+                            Respond(s, "text/plain; charset=utf-8", bodyText);
+                        }
+                        else if (path.StartsWith("/push"))
+                        {
+                            RespondPush(s, method, path, body);
                         }
                         else if (path.StartsWith("/status"))
                         {
@@ -1173,12 +1232,60 @@ namespace CxStudyLauncher
                         }
                         else
                         {
-                            Respond(s, "text/plain; charset=utf-8", "超星小助手\nGET /status\nGET /log\n");
+                            Respond(s, "text/plain; charset=utf-8", "超星小助手\nGET /status\nGET /log\nGET /push\nPOST /push {url}\nPOST /push/test\n");
                         }
                     }
                 }
                 catch { Thread.Sleep(500); }
             }
+        }
+
+        /// <summary>
+        /// 本机控制口：让「对方的 AI」自己配置回传，不用人点界面。
+        /// 只监听 127.0.0.1，只能改这一项（不暴露挂课/登录等能力）。
+        /// </summary>
+        void RespondPush(Stream s, string method, string path, string body)
+        {
+            var r = new Dictionary<string, object>();
+            try
+            {
+                if (path.StartsWith("/push/test"))
+                {
+                    BeginInvoke(new Action(delegate { EmitTestEvent(); }));
+                    r["ok"] = true; r["accepted"] = "test";
+                }
+                else if (method == "POST")
+                {
+                    var d = new JavaScriptSerializer().Deserialize<Dictionary<string, object>>(string.IsNullOrEmpty(body) ? "{}" : body);
+                    string action = S(d, "action");
+                    string url = S(d, "url");
+                    if (action == "status")
+                    {
+                        r["ok"] = true;
+                    }
+                    else
+                    {
+                        // 必须回 UI 线程改（要写配置、刷新界面、写报告）
+                        object res = Invoke(new Func<string, string>(TrySetPushUrl), url);
+                        string err = res == null ? "" : res.ToString();
+                        if (err != "") { r["ok"] = false; r["error"] = err; }
+                        else { r["ok"] = true; r["urlChanged"] = true; }
+                    }
+                }
+                else
+                {
+                    r["ok"] = true;
+                }
+                r["pushEnabled"] = pushUrl != "";
+                r["pushHost"] = PushHost();
+                r["eventsPath"] = eventsPath;
+                r["version"] = version;
+            }
+            catch (Exception ex)
+            {
+                r["ok"] = false; r["error"] = ex.Message;
+            }
+            Respond(s, "application/json; charset=utf-8", new JavaScriptSerializer().Serialize(r));
         }
 
         void Respond(Stream s, string type, string body)

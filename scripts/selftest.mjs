@@ -409,7 +409,43 @@ const manifestCli = [
   record('文档断链', r.status === 0, r.status === 0 ? last : out.slice(0, 400));
 }
 
-/* ---------------------------------------------------------------- 11. manifest since ≤ 版本 */
+/* ---------------------------------------------------------------- 12. 桌面客户端源齐备 */
+// 0.17.0 起 launcher/ 是仓库一等公民（Launcher.cs / Installer.cs / build-launcher.mjs）。
+// 这里只做**静态**检查（不编译——csc 会花几十秒，且 CI 上未必有 .NET 4.x）；
+// 真正的产出门在 scripts/build-launcher.mjs 里（体积 / 内嵌条目 / BUILD-INFO / exe 中文）。
+// 缺省判失败：launcher/ 整个不见了也红，不写成「没有就跳过」——那等于默默取消这条门。
+{
+  const L = path.join(ROOT, 'launcher');
+  const need = [
+    'Launcher.cs',
+    'Installer.cs',
+    'README.md',
+    path.join('assets', 'install-launcher.cmd'),
+    path.join('assets', 'uninstall-launcher.cmd'),
+    path.join('..', 'scripts', 'build-launcher.mjs'),
+  ];
+  const missing = [];
+  for (const rel of need) {
+    const p = path.join(L, rel);
+    if (!fs.existsSync(p) || fs.statSync(p).size === 0) missing.push(rel);
+  }
+  // .cs 必须带 UTF-8 BOM：csc 对无 BOM 源按系统代码页解释，中文有风险
+  // （实测本机去 /codepage 也没复现乱码，所以这是预防；但 BOM 是零成本的确定性做法）
+  const noBom = [];
+  for (const f of ['Launcher.cs', 'Installer.cs']) {
+    const p = path.join(L, f);
+    if (!fs.existsSync(p)) continue;
+    const b = fs.readFileSync(p);
+    if (b.slice(0, 3).toString('hex') !== 'efbbbf') noBom.push(f);
+  }
+  const ok = missing.length === 0 && noBom.length === 0;
+  const parts = [];
+  if (missing.length) parts.push(`缺 ${missing.join('、')}`);
+  if (noBom.length) parts.push(`无 UTF-8 BOM: ${noBom.join('、')}`);
+  record('桌面客户端源齐备', ok, ok ? `${need.length} 个文件齐、.cs 均带 BOM` : parts.join('；'));
+}
+
+
 // 每个能力的 since 不能大于 package.version——2026-11-29 实测踩到过：
 // 10 个命令标了 since: 0.13.0，而包版本一直停在 0.12.0，指向了不存在的版本，之前没有任何门抓它。
 {

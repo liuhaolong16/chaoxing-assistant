@@ -21,7 +21,7 @@
 |---|---|
 | [`COMMAND-LIVE-MATRIX.md`](COMMAND-LIVE-MATRIX.md) | 21 条只读命令的 live 结果（exit + 数据形态 + 耗时），由 `npm run live:matrix:write` 生成 |
 
-复跑入口：`npm run selftest`（21 项自检）· `npm run smoke`（覆盖 6 条高频命令的关键段）· `npm run verify`（四项合并 + 写凭证）
+复跑入口：`npm run selftest`（22 项自检）· `npm run smoke`（覆盖 6 条高频命令的关键段）· `npm run verify`（四项合并 + 写凭证）
 
 ## 三、想查某个入口 / 功能的探针结论
 

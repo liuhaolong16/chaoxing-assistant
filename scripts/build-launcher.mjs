@@ -1,0 +1,229 @@
+#!/usr/bin/env node
+/**
+ * 一条命令出「桌面客户端 + 单文件安装器」。
+ *
+ *   node scripts/build-launcher.mjs            真出包
+ *   node scripts/build-launcher.mjs --dry-run  只打印计划（不编译、不写 dist）
+ *
+ * 产物（版本号只从 manifest.json 的 pkgVersion 取，不接受命令行传版本——消灭第二套版本源）：
+ *   dist/cxstudy-launcher-<ver>.zip   便携版（解压双击 Launcher.exe）
+ *   dist/cxstudy-setup-<ver>.exe      单文件安装器（内嵌上面那个 zip）
+ *
+ * 为什么要自己包一层而不是沿用外部工程的 build-launcher.ps1：
+ *   1) .ps1 有 BOM / 引号 / 5.1 解析坑，这里是零依赖 Node；
+ *   2) csc 会按系统代码页解释源文件，中文字面量有变成乱码的风险 —— 本脚本显式传
+ *      /codepage:65001，并在产物门里**真的去 exe 里找「超星小助手」**。
+ *      实测更正（2026-12-01，本机中文 Windows）：**去掉 /codepage 并没有复现乱码**，
+ *      所以这一条是预防措施，不是已被证实的故障修复；能证实的是——
+ *      「exe 里找中文」这个检查本身有效（含该串的 exe 命中、不含的不命中）。
+ *   3) 版本一致性、体积、内嵌资源、BUILD-INFO 都在这里一次性校验完。
+ */
+import fs from 'node:fs';
+import path from 'node:path';
+import { execFileSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+
+const ROOT = fileURLToPath(new URL('..', import.meta.url)).replace(/[\\/]$/, '');
+const DRY = process.argv.includes('--dry-run');
+const DIST = path.join(ROOT, 'dist');
+const STAGE_ROOT = path.join(ROOT, '_launcher-stage');
+const APP_NAME = 'cxstudy-assistant';
+const CSC = 'C:\\Windows\\Microsoft.NET\\Framework64\\v4.0.30319\\csc.exe';
+
+const log = (...a) => console.log(...a);
+const die = (msg) => {
+  console.error('\n✖ ' + msg);
+  process.exit(1);
+};
+
+// ---------- 版本：唯一来源 ----------
+const manifest = JSON.parse(fs.readFileSync(path.join(ROOT, 'manifest.json'), 'utf8'));
+const VER = String(manifest.pkgVersion || '').trim();
+if (!/^\d+\.\d+\.\d+$/.test(VER)) die(`manifest.json 的 pkgVersion 不是 x.y.z：${JSON.stringify(manifest.pkgVersion)}`);
+
+const launcherZip = path.join(DIST, `cxstudy-launcher-${VER}.zip`);
+const setupExe = path.join(DIST, `cxstudy-setup-${VER}.exe`);
+
+log(`版本（来自 manifest.json）: ${VER}`);
+log(`产物: ${path.basename(launcherZip)} / ${path.basename(setupExe)}`);
+
+// ---------- 版本纪律：同版本不重出 ----------
+// 例外：只有 zip、没有 setup.exe = 上一次构建**失败**留下的半成品（本脚本失败时会自己清理，
+// 但 csc 中途报错、进程被杀等情况可能留下）。这种半成品不算「已发布」，删掉重来。
+const haveZip = fs.existsSync(launcherZip);
+const haveExe = fs.existsSync(setupExe);
+if (haveZip && !haveExe) {
+  log(`清理上次失败留下的半成品: ${path.basename(launcherZip)}（没有配套 setup.exe）`);
+  fs.rmSync(launcherZip, { force: true });
+} else if (haveZip || haveExe) {
+  die(
+    `dist 里已有 ${VER} 的产物：\n  ${haveZip ? launcherZip : ''}\n  ${haveExe ? setupExe : ''}\n` +
+      `先升版本: node scripts/bump-version.mjs patch`,
+  );
+}
+
+// ---------- 前置：csc ----------
+if (!fs.existsSync(CSC)) die(`找不到 csc.exe（需要 .NET Framework 4.x）: ${CSC}`);
+const launcherCs = path.join(ROOT, 'launcher', 'Launcher.cs');
+const installerCs = path.join(ROOT, 'launcher', 'Installer.cs');
+for (const f of [launcherCs, installerCs]) if (!fs.existsSync(f)) die(`缺少源文件: ${f}`);
+
+if (DRY) {
+  log('\n（dry-run）会做：');
+  log('  1. 复制 toolkit + runtime/node.exe + 两个 .cmd 到 stage');
+  log('  2. csc /codepage:65001 编译 Launcher.exe');
+  log('  3. 打 cxstudy-launcher-' + VER + '.zip');
+  log('  4. csc 内嵌 zip 编译 cxstudy-setup-' + VER + '.exe');
+  log('  5. 过 5 道产物门（体积 / 内嵌条目 / BUILD-INFO / 版本 / exe 中文不乱码）');
+  process.exit(0);
+}
+
+// ---------- 1. stage ----------
+fs.rmSync(STAGE_ROOT, { recursive: true, force: true });
+const appDir = path.join(STAGE_ROOT, APP_NAME);
+fs.mkdirSync(appDir, { recursive: true });
+
+const EXCLUDE = [
+  /^dist([\\/]|$)/,
+  /^_launcher-stage([\\/]|$)/,
+  /^_stage([\\/]|$)/,
+  /^node_modules([\\/]|$)/,
+  /^\.git([\\/]|$)/,
+  /^\.cxstudy-evidence([\\/]|$)/,
+  /^\.cxstudy-tmp([\\/]|$)/,
+  /^\.cxstudy-questions([\\/]|$)/,
+  /^\.preview([\\/]|$)/,
+  /^launcher([\\/]|$)/, // 源码不进包，编译产物单独放
+  /\.zip$/i,
+  /\.tgz$/i,
+];
+const COPY_ENTRIES = ['src', 'scripts', 'docs', 'dsh', 'extension', 'share', 'workbuddy', 'test', 'package.json', 'manifest.json', 'AGENT-CONTRACT.md', 'llms.txt', 'README.md', 'QUICKSTART.md', 'CLAUDE.md', '.cursorrules', 'GEMINI.md'];
+
+function copyTree(src, dst, relBase = '') {
+  const st = fs.statSync(src);
+  const rel = relBase;
+  if (EXCLUDE.some((re) => re.test(rel))) return 0;
+  if (st.isDirectory()) {
+    fs.mkdirSync(dst, { recursive: true });
+    let n = 0;
+    for (const e of fs.readdirSync(src)) n += copyTree(path.join(src, e), path.join(dst, e), rel ? rel + '/' + e : e);
+    return n;
+  }
+  fs.mkdirSync(path.dirname(dst), { recursive: true });
+  fs.copyFileSync(src, dst);
+  return 1;
+}
+
+const toolkitDir = path.join(appDir, 'toolkit');
+let copied = 0;
+for (const e of COPY_ENTRIES) {
+  const p = path.join(ROOT, e);
+  if (!fs.existsSync(p)) continue;
+  copied += copyTree(p, path.join(toolkitDir, e), e);
+}
+if (!fs.existsSync(path.join(toolkitDir, 'src', 'cli.mjs'))) die('stage 里没有 toolkit/src/cli.mjs，复制失败');
+
+// runtime/node.exe：从当前进程的 node 复制（不下载、不猜路径）
+const nodeDst = path.join(appDir, 'runtime', 'node.exe');
+fs.mkdirSync(path.dirname(nodeDst), { recursive: true });
+fs.copyFileSync(process.execPath, nodeDst);
+const nodeVersion = execFileSync(process.execPath, ['--version'], { encoding: 'utf8' }).trim();
+
+// 安装/卸载脚本
+for (const f of ['install-launcher.cmd', 'uninstall-launcher.cmd']) {
+  fs.copyFileSync(path.join(ROOT, 'launcher', 'assets', f), path.join(appDir, f));
+}
+
+log(`stage: toolkit ${copied} 个文件 + node ${nodeVersion}`);
+
+// BUILD-INFO.json（Launcher 用它显示版本）
+const buildInfo = {
+  pkgVersion: VER,
+  kind: 'launcher',
+  builtAt: new Date().toISOString(),
+  nodeVersion,
+  cscPath: CSC,
+};
+fs.writeFileSync(path.join(appDir, 'BUILD-INFO.json'), JSON.stringify(buildInfo, null, 2), 'utf8');
+
+// ---------- 2. 编译 Launcher ----------
+const csCommon = ['/nologo', '/target:winexe', '/optimize', '/codepage:65001'];
+const launcherExe = path.join(appDir, 'Launcher.exe');
+log('编译 Launcher.exe …');
+try {
+  execFileSync(CSC, [...csCommon, '/r:System.Windows.Forms.dll', '/r:System.Drawing.dll', '/r:System.Web.Extensions.dll', `/out:${launcherExe}`, launcherCs], { stdio: 'inherit' });
+} catch {
+  die('Launcher 编译失败（若报 CS0016，先关掉正在运行的 Launcher.exe / setup.exe）');
+}
+
+// ---------- 3. 打 launcher zip ----------
+fs.mkdirSync(DIST, { recursive: true });
+log('打 launcher zip …');
+execFileSync('powershell', ['-NoProfile', '-Command', `Compress-Archive -Path '${appDir}' -DestinationPath '${launcherZip}' -Force`], { stdio: 'inherit' });
+if (!fs.existsSync(launcherZip)) die('launcher zip 没有产出');
+
+// ---------- 4. 编译安装器（内嵌 zip） ----------
+log('编译 setup.exe（内嵌 payload）…');
+try {
+  execFileSync(
+    CSC,
+    [
+      ...csCommon,
+      '/r:System.Windows.Forms.dll',
+      '/r:System.Drawing.dll',
+      '/r:System.IO.Compression.dll',
+      '/r:System.IO.Compression.FileSystem.dll',
+      `/resource:${launcherZip},payload.zip`,
+      `/out:${setupExe}`,
+      installerCs,
+    ],
+    { stdio: 'inherit' },
+  );
+} catch {
+  die('Setup 编译失败');
+}
+
+// ---------- 5. 产物门 ----------
+log('\n=== 产物门 ===');
+const problems = [];
+const zipSize = fs.statSync(launcherZip).size;
+const exeSize = fs.statSync(setupExe).size;
+if (zipSize < 10 * 1024 * 1024) problems.push(`launcher zip 只有 ${(zipSize / 1048576).toFixed(2)}MB，像是没带 runtime/node.exe`);
+if (exeSize < 10 * 1024 * 1024) problems.push(`setup.exe 只有 ${(exeSize / 1048576).toFixed(2)}MB，payload 可能没内嵌`);
+
+const list = execFileSync('tar', ['-tf', launcherZip], { encoding: 'utf8' }).split(/\r?\n/).filter(Boolean);
+for (const need of ['Launcher.exe', 'runtime/node.exe', 'toolkit/src/cli.mjs', 'BUILD-INFO.json', 'install-launcher.cmd']) {
+  if (!list.some((l) => l.endsWith(need))) problems.push(`zip 里缺 ${need}`);
+}
+
+// BUILD-INFO 版本 == 文件名版本（读回 zip 里的内容，不信任 stage）
+const extracted = execFileSync('tar', ['-xOf', launcherZip, `${APP_NAME}/BUILD-INFO.json`], { encoding: 'utf8' });
+let info = {};
+try {
+  info = JSON.parse(extracted);
+} catch {
+  problems.push('zip 里的 BUILD-INFO.json 解不开');
+}
+if (info.pkgVersion !== VER) problems.push(`BUILD-INFO.pkgVersion=${info.pkgVersion} 与文件名版本 ${VER} 不一致`);
+
+// exe 里的中文：csc 若按 ANSI 解码源码，这里会找不到
+const exeText = fs.readFileSync(launcherExe).toString('utf16le');
+if (!exeText.includes('超星小助手')) problems.push('Launcher.exe 里找不到「超星小助手」—— 窗口标题的中文没进 exe（检查源码编码 / /codepage:65001）');
+
+if (problems.length) {
+  fs.rmSync(launcherZip, { force: true });
+  fs.rmSync(setupExe, { force: true });
+  fs.rmSync(STAGE_ROOT, { recursive: true, force: true });
+  die('产物门失败：\n  - ' + problems.join('\n  - '));
+}
+
+log(`  ✓ 体积：launcher ${(zipSize / 1048576).toFixed(2)}MB / setup ${(exeSize / 1048576).toFixed(2)}MB`);
+log(`  ✓ 内嵌条目：${list.length} 条，关键 5 项齐`);
+log(`  ✓ BUILD-INFO.pkgVersion = ${info.pkgVersion}`);
+log(`  ✓ Launcher.exe 中文不乱码（命中「超星小助手」）`);
+
+fs.rmSync(STAGE_ROOT, { recursive: true, force: true });
+log('\n完成：');
+log('  ' + launcherZip);
+log('  ' + setupExe);
+log('\n安装: setup.exe 双击，或 setup.exe --silent --dest D:\\某个目录');

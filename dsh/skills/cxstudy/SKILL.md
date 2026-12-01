@@ -14,14 +14,14 @@ description: 超星学习通小助手。读课程/章节进度、后台静默播
 
 | 用户说的 | 该用谁 | 为什么不是我们 |
 |---|---|---|
-| 「这个 PDF 讲什么」/「转成 Word」 | `pdf` / `pdfkit-py` | 我们只**下载**材料，不解析 |
+| 「这个 PDF 讲什么」/「转成 Word」 | `pdf` / `pdfkit-py` | 我们只**下载**材料 |
 | 「改这个 Excel / Word」 | `xlsx` / `docx` | 通用文档处理 |
 | 「点这个网页的按钮」 | `agent-browser` | 通用浏览器自动化 |
-| 「帮我写作业 / 写论文」 | **都不用** | 硬边界：只整理复习材料，不代写 |
+| 「帮我写作业 / 写论文」 | **都不用** | 硬边界：只整理材料，不代写 |
 | 「考试中帮我答题」 | **都不用** | 硬边界：作弊 |
-| 「查个四六级政策」 | 先问清楚 | 只要常识就直接答，别为它装工具 |
+| 「查个四六级政策」 | 先问清楚 | 常识就直接答，别为它装工具 |
 
-**判据**：任务里有没有「超星/学习通这个平台」这一环。有 → 我们；没有 → 找专门技能。
+**判据**：任务里有没有「超星/学习通」这一环。有 → 我们；没有 → 找专门技能。
 
 ---
 
@@ -36,18 +36,18 @@ cxa auth status           # 任何异常的**第一站**：90% 的「没数据�
 cxa courses               # 拿 courseId / clazzId / cpi，后面几乎每个命令都要
 ```
 
-登录后主要用途是**真实播放过任务点**：`cxa watch start/status` 走 studentstudy 真播记账，`cxa play` 走 cards 直链不记账，**不是刷课**。课表 / 提醒 / 推送都可选，用户不要就别装。
-**不要瞎猜课程名**，有重名课时用 `--cid --clz`。
+登录后主要用途是**真实播放过任务点**：`watch start/status` 走 studentstudy 真播记账，`cxa play` 走 cards 直链不记账。课表/提醒/推送可选。
+**不要瞎猜课程名**，重名课用 `--cid --clz`。
 
 ### 七条硬约束（实测踩出来的，别绕）
 
-1. **登录只认 `cxa auth login` 的返回值。** 不许让用户贴网址/截图当证据；判不了就等它超时。
-2. **技能装宿主的 `.user_skills\`**，不装 `.skills\`（后者是内置目录，宿主升级会被覆盖/清掉）。
-3. **装技能只需 5 个文件**（`SKILL.md` + 它引用的 4 个），别把整个 `docs\` 塞进去——技能槽有条目上限，塞满会让下次安装失败。
-4. **用户说「我看不见 / 屏幕是空的」→ 加 `--headed` 重跑**，别回答「这是正常的」。`cxa play` 默认 headless，屏幕上没有窗口。
-5. **扩展和 CLI 是两条不通的路**：扩展用浏览器登录态；CLI 用临时 profile + `~/.cxstudy-toolkit/cookies.json`，扫码用不上。
-6. **进度只认 `cxa chapters` 的平台计数。** 不许用浮窗读数、页面数字或自己算——浮窗是本地 `video.currentTime`，不是服务端记账。
-7. **改宿主/浏览器的设置属于持久副作用**（加白名单、关休眠、改默认项…），先说清改了什么、怎么撤、要同意，别顺手做。
+1. **登录只认 `cxa auth login` 的返回值。** 不许拿用户贴的网址/截图当证据；判不了就等超时。
+2. **技能装 `.user_skills\`**，不装 `.skills\`（内置目录，宿主升级会被清）。
+3. **装技能只需 5 个文件**（`SKILL.md` + 它引用的 4 个），别塞整个 `docs\`——技能槽有上限，塞满下次装不上。
+4. **用户说「看不见 / 屏幕是空的」→ 加 `--headed`**，别答「这是正常的」；`play` 默认 headless。
+5. **扩展与 CLI 是两条不通的路**：扩展用浏览器登录态；CLI 用临时 profile + `cookies.json`，扫码用不上。
+6. **进度只认 `cxa chapters` 的平台计数**，不许用浮窗/页面数字或自己算（浮窗是本地 currentTime）。
+7. **改宿主/浏览器设置属持久副作用**（白名单、关休眠、改默认项…）：先说清改了什么、怎么撤、要同意。
 
 ---
 
@@ -234,7 +234,11 @@ cxa quiz ... --answers .cxstudy-questions/quiz-<kid>/ANSWERS.json --save-only
 
 ---
 
-## 九、给其他 AI 客户端
+## 九、桌面客户端（人自己双击跑课）
+
+`launcher/` 界面 = `watch start`（同一 CLI/守护）；产物与坑见 `launcher/README.md`。
+
+## 十、给其他 AI 客户端
 
 - **支持 MCP** → `node mcp/server.mjs`，23 个工具：`cx_status` `cx_ext` `cx_courses` `cx_chapters` `cx_exams` `cx_notices` `cx_materials` `cx_schedule` `cx_play` `cx_quiz` `cx_library` `cx_gates` `cx_stats` `cx_signin` `cx_doctor` `cx_today` `cx_work` `cx_examlist` `cx_score` `cx_inbox` `cx_pbl` `cx_handout` `cx_install`（装/修：CLI·扩展·技能；需解压包）
 - **有 shell** → `cxa <子命令> --json`（38 个命令，`--json` 出机器可读）

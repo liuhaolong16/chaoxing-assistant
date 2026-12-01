@@ -554,6 +554,12 @@ const manifestCli = [
     record('doc-claims', ok2, stale ? `文档过期 ${stale[1]} 处（说没有、其实有）` : '文档断言与 src/api 一致');
   }
 
+  // 已验证链路清单 vs 真实命令：文档写了 cxa xxx，就必须真有这条命令
+  {
+    const p = run('node', [path.join(ROOT, 'scripts', 'live-matrix-check.mjs')]);
+    record('live-matrix', p.status === 0, p.status === 0 ? '文档里的 cxa 命令全部存在' : (p.out || p.err || '检查失败'));
+  }
+
   const failedItems = a.groups.flatMap((g) => g.results).filter((r) => r.verdict === 'fail');
   record(
     '交付面审计',

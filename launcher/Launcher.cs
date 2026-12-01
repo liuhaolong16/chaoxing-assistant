@@ -114,6 +114,12 @@ namespace CxStudyLauncher
     public class MainForm : Form
     {
         TextBox txtCid, txtClz, txtCpi, txtRate, txtRatio, txtUser, txtPass;
+        // 课程选择（0.22.7）：下拉框点名选课 → 自动带三个 ID；手填 ID 收进「高级」
+        ComboBox cmbCourse;
+        CheckBox chkAdv;
+        Label[] advLabels;   // 「课程ID / 班级ID / 人名ID」三个小标签，跟着「手填 ID」开关显隐
+        readonly System.Collections.Generic.List<string[]> courseRows = new System.Collections.Generic.List<string[]>();
+        bool loadingCourses;
         CheckBox chkHeaded, chkMute;
         RadioButton rbScan, rbPwd;
         Label lblStatus, lblChapter, lblProgress, lblPid, lblLogin, lblPort;
@@ -245,17 +251,42 @@ namespace CxStudyLauncher
             cLogin.Controls.Add(lblLogin);
 
             /* ---------------- 课程 / 播放 ---------------- */
+            //
+            // 2026-12-01 改：原来要用户手填「课程ID / 班级ID / 人名ID」——学生根本不知道这三个数是啥。
+            // 现在第一行是「课程下拉框」（点名选课），选中自动带上三个 ID 存进隐藏输入框；
+            // 勾「手填 ID（高级）」才露出那三个框，给调试和跨课程场景用。
             var cCourse = new Card();
             cCourse.SetBounds(18, 286, 684, 152);
             Controls.Add(cCourse);
             cCourse.Controls.Add(CardTitle("课程 / 播放"));
 
-            cCourse.Controls.Add(FldLabel("课程ID", 16, 48));
-            txtCid = Fld(66, 44, 136); cCourse.Controls.Add(txtCid);
-            cCourse.Controls.Add(FldLabel("班级ID", 218, 48));
-            txtClz = Fld(268, 44, 136); cCourse.Controls.Add(txtClz);
-            cCourse.Controls.Add(FldLabel("人名ID", 420, 48));
-            txtCpi = Fld(470, 44, 136); cCourse.Controls.Add(txtCpi);
+            cCourse.Controls.Add(FldLabel("课程", 16, 48));
+            cmbCourse = new ComboBox();
+            cmbCourse.SetBounds(66, 44, 400, 26);
+            cmbCourse.DropDownStyle = ComboBoxStyle.DropDownList;
+            cmbCourse.FlatStyle = FlatStyle.Standard;
+            cmbCourse.BackColor = Color.White;
+            cmbCourse.ForeColor = Ink;
+            cmbCourse.Font = new Font("Microsoft YaHei UI", 10f);
+            cCourse.Controls.Add(cmbCourse);
+
+            var btnReload = Btn("刷新课程", 472, 43, 84, 28, false);
+            btnReload.Click += delegate { LoadCoursesAsync(true); };
+            cCourse.Controls.Add(btnReload);
+
+            chkAdv = new CheckBox(); chkAdv.Text = "手填 ID";
+            chkAdv.SetBounds(564, 46, 100, 22); chkAdv.ForeColor = Muted;
+            chkAdv.CheckedChanged += delegate { ToggleAdvanced(); };
+            cCourse.Controls.Add(chkAdv);
+
+            // 三个 ID 输入框：默认隐藏（勾「手填 ID」才可填），值由下拉框自动写入
+            advLabels = new Label[3];
+            advLabels[0] = FldLabel("课程ID", 16, 116); cCourse.Controls.Add(advLabels[0]);
+            txtCid = Fld(70, 112, 90); txtCid.Visible = false; cCourse.Controls.Add(txtCid);
+            advLabels[1] = FldLabel("班级ID", 168, 116); cCourse.Controls.Add(advLabels[1]);
+            txtClz = Fld(222, 112, 90); txtClz.Visible = false; cCourse.Controls.Add(txtClz);
+            advLabels[2] = FldLabel("人名ID", 320, 116); cCourse.Controls.Add(advLabels[2]);
+            txtCpi = Fld(374, 112, 90); txtCpi.Visible = false; cCourse.Controls.Add(txtCpi);
 
             cCourse.Controls.Add(FldLabel("倍速", 16, 86));
             txtRate = Fld(56, 82, 46); txtRate.Text = "2"; cCourse.Controls.Add(txtRate);
@@ -334,6 +365,9 @@ namespace CxStudyLauncher
             cLog.Controls.Add(log);
 
             LoadConfig();
+            // 课程下拉：选中就自动带 ID；启动时后台读一次列表（读不到会明说「先登录」）
+            cmbCourse.SelectedIndexChanged += delegate { ApplyCourseSelection(); };
+            LoadCoursesAsync(false);
             SyncLoginMode();
             RefreshState();
             StartHttp();
@@ -431,6 +465,28 @@ namespace CxStudyLauncher
             string e = p.StandardError.ReadToEnd();
             if (!p.WaitForExit(timeoutMs)) { try { p.Kill(); } catch { } return "TIMEOUT"; }
             return (o + "\n" + e).Trim();
+        }
+
+        /// <summary>同 RunCli，但把 stdout / stderr 分开返回（读课程列表要纯 stdout，报错要 stderr）。</summary>
+        string RunCliOut(string args, int timeoutMs, out string err)
+        {
+            var psi = new ProcessStartInfo();
+            psi.FileName = nodeExe;
+            psi.Arguments = "\"" + cliPath + "\" " + args;
+            psi.WorkingDirectory = appDir;
+            psi.UseShellExecute = false;
+            psi.CreateNoWindow = true;
+            psi.RedirectStandardOutput = true;
+            psi.RedirectStandardError = true;
+            psi.StandardOutputEncoding = Encoding.UTF8;
+            psi.StandardErrorEncoding = Encoding.UTF8;
+            var p = new Process();
+            p.StartInfo = psi;
+            p.Start();
+            string o = p.StandardOutput.ReadToEnd();
+            err = (p.StandardError.ReadToEnd() ?? "").Trim();
+            if (!p.WaitForExit(timeoutMs)) { try { p.Kill(); } catch { } err = "TIMEOUT"; return ""; }
+            return o;
         }
 
         string RunCliWithStdin(string args, string stdin, int timeoutMs)
@@ -538,6 +594,177 @@ namespace CxStudyLauncher
             catch { }
         }
 
+        /// <summary>
+        /// 读课程列表填下拉框。**用 `courses --plain`（一行一课）而不是 --json**：
+        /// 启动器只为一个下拉框，不值得把嵌套 JSON 再解一遍；字段里的 | 已在 CLI 侧换成 ／。
+        /// 登录态失效时会读到空——此时明确说「先登录」，而不是给个空下拉框让用户以为没课。
+        /// </summary>
+        void LoadCoursesAsync(bool fromUser)
+        {
+            if (loadingCourses) return;
+            loadingCourses = true;
+            if (fromUser) SetLog("正在读取课程列表…");
+            System.Threading.ThreadPool.QueueUserWorkItem(delegate
+            {
+                string outp = "";
+                string err = "";
+                try { outp = RunCliOut("courses --plain", 90000, out err); }
+                catch (Exception ex) { err = ex.Message; }
+                var rows = new System.Collections.Generic.List<string[]>();
+                foreach (string raw in (outp ?? "").Split('\n'))
+                {
+                    string line = raw.Trim();
+                    if (line == "") continue;
+                    string[] parts = line.Split('|');
+                    if (parts.Length < 4) continue;
+                    rows.Add(parts);
+                }
+                // 旧版 CLI 没有 --plain（装的还是 0.22.6 之前的包时会这样）。
+                // 这时退到 --json 再解一遍：不能让「命令不认」被显示成「你没登录」——那是假诊断。
+                string fallbackNote = "";
+                if (rows.Count == 0)
+                {
+                    string j = "";
+                    try { j = RunCliOut("courses --json", 90000, out err); } catch (Exception ex) { err = ex.Message; }
+                    rows = ParseCoursesJson(j);
+                    if (rows.Count > 0) fallbackNote = "（当前是旧版 CLI，已按 --json 读取）";
+                }
+                try
+                {
+                    BeginInvoke((Action)delegate
+                    {
+                        loadingCourses = false;
+                        courseRows.Clear();
+                        cmbCourse.Items.Clear();
+                        if (rows.Count == 0)
+                        {
+                            string why = (err ?? "").Trim();
+                            if (why == "") why = "命令没返回任何课程";
+                            SetLog("读不到课程列表：" + why + "。先点「登录」授权一次，再点「刷新课程」。");
+                            return;
+                        }
+                        courseRows.AddRange(rows);
+                        cmbCourse.Items.Add("— 点这里选课（共 " + rows.Count + " 门）—");
+                        foreach (string[] p in rows)
+                        {
+                            string label = p[3];
+                            if (p.Length > 4 && p[4] != "") label += " · " + p[4];
+                            cmbCourse.Items.Add(label);
+                        }
+                        cmbCourse.SelectedIndex = 0;
+                        PreselectSavedCourse();
+                        if (fromUser) SetLog("读到 " + courseRows.Count + " 门课，点下拉框选一门就开始。" + fallbackNote);
+                    });
+                }
+                catch { loadingCourses = false; }
+            });
+        }
+
+        /// <summary>
+        /// 兜底解析 `courses --json`（旧版 CLI 没有 --plain 时用）。
+        /// 只取四个字段；解析不出来就返回空列表——**不猜**，让上层说「读不到」而不是显示半截课。
+        /// </summary>
+        System.Collections.Generic.List<string[]> ParseCoursesJson(string json)
+        {
+            var rows = new System.Collections.Generic.List<string[]>();
+            if (string.IsNullOrWhiteSpace(json)) return rows;
+            try
+            {
+                var ser = new JavaScriptSerializer();
+                ser.MaxJsonLength = 8 * 1024 * 1024;
+                var doc = ser.DeserializeObject(json) as Dictionary<string, object>;
+                if (doc == null || !doc.ContainsKey("courses")) return rows;
+                // JavaScriptSerializer 把 JSON 数组反序列化成 ArrayList（ICollection），
+                // 不是 object[]；`as object[]` 在这里恒为 null，课程列表就永远读成 0 门。
+                var list = doc["courses"] as System.Collections.IEnumerable;
+                if (list == null) return rows;
+                foreach (object it in list)
+                {
+                    var c = it as Dictionary<string, object>;
+                    if (c == null) continue;
+                    // csc v4 只支持 C# 5，**没有局部函数**（写成 string F(k){} 会报 CS1513）——只能用委托变量。
+                    Func<string, string> F = delegate(string k)
+                    {
+                        return c.ContainsKey(k) && c[k] != null ? Convert.ToString(c[k]) : "";
+                    };
+                    string name = F("name");
+                    if (name == "") continue;
+                    rows.Add(new string[] { F("courseId"), F("classId"), F("personId"), name, F("teacher") });
+                }
+            }
+            catch { rows.Clear(); }
+            return rows;
+        }
+
+        /// <summary>把已保存的 cid 在下拉框里选中（重启后不用重选）。</summary>
+        void PreselectSavedCourse()
+        {
+            string want = txtCid.Text.Trim();
+            if (want == "") return;
+            for (int i = 0; i < courseRows.Count; i++)
+            {
+                if (courseRows[i][0] == want) { cmbCourse.SelectedIndex = i + 1; return; }
+            }
+        }
+
+        /// <summary>
+        /// 不开窗跑一遍「读课程列表」并写证据文件，返回读到的课程数。
+        /// 走的是和下拉框**同一条**路径（同一个 RunCliOut / 同一个解析），所以它绿 = 下拉框也不空。
+        /// </summary>
+        public int DumpCourses(string outPath, StringBuilder sb)
+        {
+            string err;
+            string plain = RunCliOut("courses --plain", 90000, out err);
+            sb.AppendLine("cmd: courses --plain");
+            sb.AppendLine("stdout_lines: " + (plain ?? "").Split('\n').Length);
+            sb.AppendLine("stderr: " + (err ?? "").Trim());
+            var rows = new System.Collections.Generic.List<string[]>();
+            foreach (string raw in (plain ?? "").Split('\n'))
+            {
+                string line = raw.Trim();
+                if (line == "") continue;
+                string[] q = line.Split('|');
+                if (q.Length < 4) continue;
+                rows.Add(q);
+            }
+            string how = "plain";
+            if (rows.Count == 0)
+            {
+                string j = RunCliOut("courses --json", 90000, out err);
+                rows = ParseCoursesJson(j);
+                how = "json-fallback";
+                sb.AppendLine("json_stderr: " + (err ?? "").Trim());
+            }
+            sb.AppendLine("parsed_by: " + how);
+            sb.AppendLine("courses: " + rows.Count);
+            for (int i = 0; i < rows.Count; i++)
+            {
+                string[] q = rows[i];
+                sb.AppendLine((i + 1) + ". " + q[3] + " | cid=" + q[0] + " clz=" + q[1] + " cpi=" + q[2]);
+            }
+            return rows.Count;
+        }
+
+        void ApplyCourseSelection()
+        {
+            int i = cmbCourse.SelectedIndex;
+            // 第 0 项是「点这里选课」占位，不指向任何课程
+            if (i <= 0 || i - 1 >= courseRows.Count) return;
+            string[] p = courseRows[i - 1];
+            txtCid.Text = p[0];
+            txtClz.Text = p[1];
+            txtCpi.Text = p[2];
+            SaveConfig();
+        }
+
+        void ToggleAdvanced()
+        {
+            bool on = chkAdv.Checked;
+            txtCid.Visible = on; txtClz.Visible = on; txtCpi.Visible = on;
+            if (advLabels != null) foreach (Label l in advLabels) if (l != null) l.Visible = on;
+            if (on) SetLog("已展开手填 ID（一般不需要：课程下拉框会自动带）。");
+        }
+
         string S(Dictionary<string, object> d, string k)
         {
             object v; if (d != null && d.TryGetValue(k, out v) && v != null) return v.ToString();
@@ -564,7 +791,7 @@ namespace CxStudyLauncher
         void StartWatch()
         {
             if (txtCid.Text.Trim() == "" || txtClz.Text.Trim() == "" || txtCpi.Text.Trim() == "")
-            { SetLog("缺参数：课程ID / 班级ID / 人名ID 都要填（cxa courses --json 能查）。"); return; }
+            { SetLog("还没选课：上面「课程 / 播放」里点开下拉框选一门（没有列表就点「刷新课程」）。"); return; }
             SaveConfig();
             string a = "watch start --cid " + txtCid.Text.Trim() + " --clz " + txtClz.Text.Trim() + " --cpi " + txtCpi.Text.Trim()
                      + " --rate " + txtRate.Text.Trim() + " --ratio " + txtRatio.Text.Trim();
@@ -819,6 +1046,27 @@ namespace CxStudyLauncher
             bool uicheck = false;
             foreach (string a in args) if (a == "--selftest") selftest = true;
             else if (a == "--uicheck") uicheck = true;
+
+            // --courses-dump <file>：不开窗跑一遍「读课程列表」，把解析结果写文件（可判定证据）。
+            int dumpIdx = Array.IndexOf(args, "--courses-dump");
+            if (dumpIdx >= 0 && dumpIdx + 1 < args.Length)
+            {
+                string outPath = args[dumpIdx + 1];
+                var sb2 = new StringBuilder();
+                int code2 = 0;
+                try
+                {
+                    using (var f = new MainForm())
+                    {
+                        f.CreateControl();
+                        int n = f.DumpCourses(outPath, sb2);
+                        if (n <= 0) code2 = 1;
+                    }
+                }
+                catch (Exception ex) { sb2.AppendLine("EXCEPTION " + ex.Message); code2 = 2; }
+                try { File.WriteAllText(outPath, sb2.ToString(), new UTF8Encoding(false)); } catch { }
+                Environment.Exit(code2);
+            }
 
             if (uicheck)
             {

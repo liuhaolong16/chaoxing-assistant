@@ -130,6 +130,9 @@ namespace CxStudyLauncher
         string eventsPath;
         string pushUrl = "";
         string lastEventKey = "";
+        DateTime lastEventAt = DateTime.MinValue;   // 上次写事件的时刻（心跳用）
+        int heartbeatMin = 5;                        // 心跳间隔（分钟），0=关；从配置读
+        bool firstRunDone = false;                   // 首启引导是否已完成
         bool pushBusy;
         string lastAction = "idle";
         int ticks = 0;
@@ -386,6 +389,7 @@ namespace CxStudyLauncher
             cLog.Controls.Add(log);
 
             LoadConfig();
+            ShowFirstRunGuide();
             ToggleAdvanced(); // 让「手填 ID」三个小标签也按开关初始隐藏，不留空标签
             cmbCourse.SelectedIndexChanged += delegate { ApplyCourseSelection(); };
             LoadCoursesAsync(false);
@@ -562,6 +566,52 @@ namespace CxStudyLauncher
             t.Start();
         }
 
+
+        /// <summary>
+        /// 首启引导：第一次启动且没配回传地址时问一次，只问一次。
+        /// 为什么要问：分发版装完是空白能力，不提示的话用户根本不知道有「回传」这件事；
+        /// 但也不能强制——选「以后再说」就写 firstRunDone，不再打扰。
+        /// </summary>
+        void ShowFirstRunGuide()
+        {
+            try
+            {
+                if (firstRunDone) return;
+                // 静默安装/自动化测试不该弹窗：命令行 --no-firstrun 或环境变量 CXP_NO_FIRSTRUN=1
+                bool noGuide = Environment.GetEnvironmentVariable("CXP_NO_FIRSTRUN") == "1";
+                foreach (string a in Environment.GetCommandLineArgs()) if (a == "--no-firstrun") noGuide = true;
+                if (noGuide) { firstRunDone = true; try { SaveConfig(); } catch { } return; }
+                if (pushUrl != "")
+                {
+                    firstRunDone = true; SaveConfig(); return;
+                }
+                var r = MessageBox.Show(
+                    "要不要现在配置「回传」地址？\n\n" +
+                    "配了之后，本客户端每次开始/停止/换课/进度变化都会 POST 一条 JSON 到你填的地址，\n" +
+                    "AI 就能知道你这边在干什么。\n\n" +
+                    "不配也能用：事件照常写到本机 launcher-events.jsonl，AI 读文件同样能拿到。\n" +
+                    "地址只存本机，不进报告、不跟包走。",
+                    "首次使用 · 回传（可选）",
+                    MessageBoxButtons.YesNo,
+                    MessageBoxIcon.Question);
+                firstRunDone = true;
+                SaveConfig();
+                if (r == DialogResult.Yes)
+                {
+                    SetLog("首启引导：在「全部功能 → 回传」里填 http(s) 地址即可，或让 AI 跑 cxa push set <url>。");
+                    MessageBox.Show(
+                        "在「全部功能 → 回传」页填写地址并保存；\n" +
+                        "也可以直接让 AI 执行：cxa push set <你的地址>\n\n" +
+                        "只想本地留痕：什么都不用做。",
+                        "怎么配",
+                        MessageBoxButtons.OK,
+                        MessageBoxIcon.Information);
+                }
+                else SetLog("首启引导：跳过（以后可在「全部功能 → 回传」里配置，或让 AI 跑 cxa push set）。");
+            }
+            catch (Exception ex) { try { SetLog("首启引导失败：" + ex.Message); } catch { } }
+        }
+
         void SetLog(string s)
         {
             string line = "[" + DateTime.Now.ToString("HH:mm:ss") + "] " + s + Environment.NewLine;
@@ -710,8 +760,19 @@ namespace CxStudyLauncher
             try
             {
                 string key = lastAction + "|" + S(st, "status") + "|" + S(st, "done");
-                if (key == lastEventKey) return;
-                lastEventKey = key;
+                bool changed = key != lastEventKey;
+                // 进度心跳：**正在播放**且距上次事件已过 heartbeatMin 分钟时，
+                // 即使 done 没变化也补一条（kind=progress），让 AI 知道"还在跑、没卡死"。
+                // 为什么按时间而不是按 done：长视频几分钟才涨 1 个百分点，
+                // 只按 done 去重会让外界半小时收不到任何消息，看起来像挂了。
+                bool heartbeat = false;
+                if (!changed && heartbeatMin > 0 && S(st, "status") == "playing")
+                {
+                    heartbeat = lastEventAt == DateTime.MinValue
+                        || (DateTime.Now - lastEventAt).TotalMinutes >= heartbeatMin;
+                }
+                if (!changed && !heartbeat) return;
+                if (changed) lastEventKey = key;
 
                 var ev = new Dictionary<string, object>();
                 ev["schema"] = 1;
@@ -725,6 +786,7 @@ namespace CxStudyLauncher
                 ev["total"] = S(st, "totalDone");
                 ev["courseId"] = S(st, "courseId");
                 ev["pushEnabled"] = pushUrl != "";
+                ev["kind"] = heartbeat && !changed ? "progress" : "state";
                 string line = new JavaScriptSerializer().Serialize(ev) + "\n";
 
                 Directory.CreateDirectory(Path.GetDirectoryName(eventsPath));
@@ -732,6 +794,7 @@ namespace CxStudyLauncher
                     File.WriteAllText(eventsPath, "", Encoding.UTF8); // 超 2MB 直接重开，事件不是账本
                 File.AppendAllText(eventsPath, line, Encoding.UTF8);
 
+                lastEventAt = DateTime.Now;
                 if (pushUrl != "") PushEvent(ev);
             }
             catch (Exception ex) { try { SetLog("事件写入失败: " + ex.Message); } catch { } }
@@ -782,6 +845,8 @@ namespace CxStudyLauncher
                 rbScan.Checked = mode != "password";
                 txtUser.Text = S(d, "user");
                 pushUrl = S(d, "pushUrl");
+                int hb; if (int.TryParse(S(d, "heartbeatMin"), out hb)) heartbeatMin = hb;
+                firstRunDone = S(d, "firstRunDone") == "1";
                 SyncLoginMode();
             }
             catch { }
@@ -977,6 +1042,8 @@ namespace CxStudyLauncher
                 d["loginMode"] = rbPwd.Checked ? "password" : "scan";
                 d["user"] = txtUser.Text.Trim();
                 d["pushUrl"] = pushUrl;
+                d["heartbeatMin"] = heartbeatMin.ToString();
+                d["firstRunDone"] = firstRunDone ? "1" : "0";
                 File.WriteAllText(cfgPath, new JavaScriptSerializer().Serialize(d), Encoding.UTF8);
             }
             catch (Exception ex) { SetLog("保存失败: " + ex.Message); }

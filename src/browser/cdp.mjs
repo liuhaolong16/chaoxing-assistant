@@ -350,6 +350,40 @@ export class ChromeSession {
     return { ok, failed };
   }
 
+  /**
+   * 在视口坐标 (x, y) 上发一次**真实鼠标左键点击**（按下 → 抬起）。
+   *
+   * 为什么需要：超星个人空间左侧导航是纯 JS 驱动的 <li>，既无 href 也无 onclick，
+   * 用 DOM `el.click()` 点它**不会换主区域 iframe**（实测 10 个 tab 点完仍是课表）。
+   * 只有 CDP 的 Input.dispatchMouseEvent 才会被当成真实输入。
+   */
+  async clickAt(x, y, { clickCount = 1 } = {}) {
+    const base = { x: Math.round(x), y: Math.round(y), button: "left", clickCount };
+    await this.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: base.x, y: base.y });
+    await this.send("Input.dispatchMouseEvent", { type: "mousePressed", ...base });
+    await sleep(40);
+    await this.send("Input.dispatchMouseEvent", { type: "mouseReleased", ...base });
+    return base;
+  }
+
+  /** 按选择器找到元素中心，再用 clickAt 点它。找不到返回 null（不猜坐标）。 */
+  async clickSelector(selector, { waitMs = 300 } = {}) {
+    const raw = await this.evaluateJson(
+      `JSON.stringify((function(){
+        var el = document.querySelector(${JSON.stringify(selector)});
+        if (!el) return { ok: false };
+        var r = el.getBoundingClientRect();
+        if (r.width <= 0 || r.height <= 0) return { ok: false, reason: "zero-size" };
+        return { ok: true, x: r.left + r.width / 2, y: r.top + r.height / 2 };
+      })())`,
+    );
+    const d = typeof raw === "string" ? JSON.parse(raw) : raw;
+    if (!d || !d.ok) return null;
+    await this.clickAt(d.x, d.y);
+    if (waitMs) await sleep(waitMs);
+    return { x: d.x, y: d.y };
+  }
+
   /** 导航并等待（等固定时长比等 load 事件更可靠，SPA 页面 load 早于内容） */
   async goto(url, waitMs = 7000) {
     await this.send('Page.navigate', { url });

@@ -33,13 +33,31 @@
 3. 点一下的效果是**换主区域 iframe 的 src**，页面 URL 不变
    （错点命中过一次 `groupyd2.chaoxing.com/pc/activity/activityList`）。
 
-**卡点（写清楚免得重复踩）**：用 DOM `.click()` 点这些 `<a>`/`<li>` **不会**触发换 iframe，
-十个 tab 点完主 iframe 仍然是 `kb.chaoxing.com/res/pc/curriculum/schedule.html`。
-所以要么补 **CDP 真实鼠标事件**（`Input.dispatchMouseEvent` 按元素中心坐标按下+抬起），
-要么抓它们的 XHR 看数据接口。
+**已解决**：DOM `.click()` 对这套导航无效（十个 tab 点完全同），
+但 `src/browser/cdp.mjs` 加了 `clickAt(x, y)`（`Input.dispatchMouseEvent` 按下 + 抬起）之后**点得动了**。
 
-`src/browser/cdp.mjs` 目前**没有**鼠标事件封装（只有 evaluate / goto / screenshot）。
-下一步就是给它加一个 `clickAt(x, y)`，再回来把「tab → iframe」映射表跑出来。
+### tab 与 iframe 映射表（真实鼠标点击，2026-12-01）
+
+脚本：`node scripts/probe-space-tabs2.mjs`（只读）。跑 10 项，拿到 **7 个不同地址**：
+
+| tab | 点击后的主 iframe |
+|---|---|
+| 我的课表 | `kb.chaoxing.com/res/pc/curriculum/schedule.html` |
+| 课程 | `mooc2-ans.chaoxing.com/visit/interaction` |
+| 评价问卷 | `i.chaoxing.com/wfw/space/redirectUrl` |
+| 笔记 | `groupyd2.chaoxing.com/pc/activity/activityList` |
+| 云盘 | `pan-yz.cldisk.com/pcuserpan/index` |
+| 消息 | `fe.chaoxing.com/front/webim/index.html` |
+| 小组 / 常用 / 通讯录 / 收件箱 | `groupweb.chaoxing.com/pc/circle/circleIndex`（**同一个**） |
+
+**还没定案的两处**：
+
+- 「小组/常用/通讯录/收件箱」四项落到同一个 `circleIndex`，说明**后四次点击没生效**
+  （连续点击后可能弹了遮罩，或坐标被固定头部遮住）——不是四个功能共用一个页面。
+- 「笔记」落到 `activityList`（小组活动列表）也不合理，疑似**点位串了**。
+
+**下一步**：每次点击之间重新 `goto` 回 `/base` 再定位，避免上一次状态干扰；
+拿到「笔记」真实 iframe 后再写 `src/api/note.mjs`。判据：10 行里至少 9 个不同地址。
 
 
 ## 三、成本不做（能做，但代价远高于收益）

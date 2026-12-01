@@ -68,7 +68,70 @@ if (fs.existsSync(relDir)) {
 }
 
 if (!apply) {
-  console.log('\n（这是预览。要真删：加 --apply）');
+  console.log('\n（这是预览。要真删：加 --apply；要归档到别的盘：加 --archive <目录>）');
+  process.exit(0);
+}
+
+// --archive <目录>：不删，**跨卷归档**（copy → 校验大小 → 删源）。
+// 为什么需要这条：旧版本的包**无法精确重建**（要 checkout 旧 commit），所以它们有档案价值；
+// 但 D 盘被 2.5GB 旧包占着也是浪费。归档比删除安全，比留着省地方。
+const archIdx = process.argv.indexOf('--archive');
+if (archIdx > 0) {
+  const dest = process.argv[archIdx + 1];
+  if (!dest) {
+    console.error('✖ --archive 后面要给目录');
+    process.exit(1);
+  }
+  if (path.resolve(dest).toUpperCase().startsWith(DIST.toUpperCase())) {
+    console.error('✖ 归档目标不能在 dist 里面（那不是归档，是搬家）');
+    process.exit(1);
+  }
+  fs.mkdirSync(dest, { recursive: true });
+  let moved = 0;
+  let movedBytes = 0;
+  const bad = [];
+  for (const [v, x] of drop) {
+    const vDir = path.join(dest, v);
+    fs.mkdirSync(vDir, { recursive: true });
+    for (const f of x.files) {
+      const to = path.join(vDir, path.basename(f));
+      try {
+        const sizeBefore = fs.statSync(f).size;
+        fs.copyFileSync(f, to);
+        const sizeAfter = fs.statSync(to).size;
+        if (sizeAfter !== sizeBefore) {
+          bad.push(`${path.basename(f)}（大小不符 ${sizeBefore}→${sizeAfter}）`);
+          continue;
+        }
+        fs.rmSync(f, { force: true });
+        moved += 1;
+        movedBytes += sizeAfter;
+      } catch (e) {
+        bad.push(`${path.basename(f)}：${e.message}`);
+      }
+    }
+  }
+  // release/ 下的旧目录按版本一并搬（保留内部结构）
+  if (fs.existsSync(relDir)) {
+    for (const d of fs.readdirSync(relDir)) {
+      if (keepSet.has(d)) continue;
+      const from = path.join(relDir, d);
+      const to = path.join(dest, `${d}-release`);
+      try {
+        fs.cpSync(from, to, { recursive: true });
+        fs.rmSync(from, { recursive: true, force: true });
+        moved += 1;
+      } catch (e) {
+        bad.push(`release/${d}：${e.message}`);
+      }
+    }
+  }
+  console.log(`\n✓ 已归档 ${moved} 项到 ${dest}（约 ${(movedBytes / 1024 / 1024).toFixed(0)} MB）`);
+  if (bad.length) {
+    console.log(`⚠ 有 ${bad.length} 项没搬成功（源文件保留，不丢）：`);
+    for (const b of bad.slice(0, 5)) console.log(`   ${b}`);
+  }
+  console.log('（校验方式：比对了复制前后的大小；不一致的不删源文件）');
   process.exit(0);
 }
 

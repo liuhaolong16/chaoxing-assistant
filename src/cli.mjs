@@ -119,6 +119,16 @@ function log(...parts) {
   console.log(...parts);
 }
 function fail(message, code = 1) {
+  // 失败原因必须落进 usage.jsonl：以前 fail() 直接 process.exit，尾部那次 recordUsage
+  // 根本没跑到，于是所有「参数错/接口错」在日志里都是 ok:false + reason 空 —— 事后分不清
+  // 是「我敲错参数」还是「功能坏了」（2026-12-01 用 command-coverage.mjs 量出来：
+  // 6 条失败记录 reason 全是空字符串）。这里先记一次再退出，并用 __usageRecorded 防重复。
+  try {
+    if (!__usageRecorded && typeof recordUsage === 'function') {
+      __usageRecorded = true;
+      recordUsage(__usageCmd || '', code, Date.now() - __usageT0, String(message || ''));
+    }
+  } catch { /* 记录失败不影响主流程 */ }
   console.error('✖ ' + message);
   process.exit(code);
 }
@@ -3630,6 +3640,9 @@ async function cmdQuiz() {
   // ===== 模式 B：--url（独立作业作答页）=====
   const url = arg('url');
   if (!url) {
+    // 先用一行 ✖ 说明「缺什么」：既方便人一眼看到，也让 usage.jsonl 能记下原因
+    // （没有这行时，`cxa quiz` 只打用法不说明缺参，日志里就是 ok:false + reason 空）
+    log('✖ 需要 --url <作业入口URL>（或先 --cid/--clz 走模式 A）');
     log(`作业/测验的取题与提交。
 
 用法：
@@ -4697,11 +4710,34 @@ function recordUsage(cmd, code, ms, errorMessage) {
       reason: errorMessage || '',
     });
     // 帮助/版本这种不算一次"使用"，跳过（cmd 为空时 makeRecord 会给出空名）
-    if (!rec.cmd) return;
+    if (!rec.cmd) { __usageRecorded = true; return; }
     appendRecord(homeDir(), rec);
+    __usageRecorded = true;
   } catch {
     /* 静默 —— 记录失败不能让主命令失败 */
   }
+}
+
+let __usageRecorded = false;
+
+// 失败原因兜底采集：很多命令是 `log(错误); return 1;` 而不是 fail()，那条路径不会带 message。
+// 但它们都会往 stderr 打一行 `✖ <原因>`。这里把它记下来，作为 usage 的 reason ——
+// 否则日志里全是 ok:false + reason 空，事后分不清「参数敲错」还是「功能坏了」。
+let __lastErrLine = '';
+{
+  const __origError = console.error.bind(console);
+  const __origLog = console.log.bind(console);
+  const capture = (args) => {
+    try {
+      const s = args.map((x) => (x && x.message) ? x.message : String(x)).join(' ');
+      const m = s.match(/✖\s*(.+)$/);
+      if (m) __lastErrLine = m[1].trim();
+    } catch { /* 忽略 */ }
+  };
+  // 注意：本项目的 `log()` 走 stdout，且失败文案是「✖ ...」——只挂 console.error 会漏
+  // （2026-12-01 实证：`cxa info --help` 打印了 ✖ 却仍记成 reason 空，因为它走 log）。
+  console.error = (...args) => { capture(args); __origError(...args); };
+  console.log = (...args) => { capture(args); __origLog(...args); };
 }
 
 const __usageT0 = Date.now();
@@ -4709,7 +4745,7 @@ const __usageCmd = argv[0] || '';
 
 main()
   .then((code) => {
-    recordUsage(__usageCmd, code, Date.now() - __usageT0);
+    recordUsage(__usageCmd, code, Date.now() - __usageT0, code ? __lastErrLine : '');
     if (typeof code === 'number') process.exit(code);
   })
   .catch((error) => {

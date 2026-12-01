@@ -292,6 +292,95 @@ export function validateDownload(buf) {
 }
 
 /**
+ * 课件文件名规范化（纯函数）。
+ *
+ * 解决三个真问题（都实测踩过）：
+ *  ① 资料区标题常常**没有扩展名**（「第五章 原子吸收法」），存下来打不开 → 按 Content-Type 补；
+ *  ② Windows 非法字符 / 保留名（CON、NUL…）/ 结尾的点与空格 → 一律清洗；
+ *  ③ 同名覆盖 → 由 uniqueFilePath 加「 (2)」。
+ *
+ * 长度按 **UTF-8 字节**算（Windows 单段上限 255 **字节**，中文名 85 字就爆），保留扩展名截断。
+ */
+const RESERVED = new Set([
+  'CON', 'PRN', 'AUX', 'NUL',
+  ...Array.from({ length: 9 }, (_, i) => `COM${i + 1}`),
+  ...Array.from({ length: 9 }, (_, i) => `LPT${i + 1}`),
+]);
+
+const EXT_BY_TYPE = {
+  'application/pdf': '.pdf',
+  'application/vnd.openxmlformats-officedocument.presentationml.presentation': '.pptx',
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document': '.docx',
+  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet': '.xlsx',
+  'application/vnd.ms-powerpoint': '.ppt',
+  'application/msword': '.doc',
+  'application/vnd.ms-excel': '.xls',
+  'application/zip': '.zip',
+  'application/x-zip-compressed': '.zip',
+  'video/mp4': '.mp4',
+  'image/jpeg': '.jpg',
+  'image/png': '.png',
+  'text/plain': '.txt',
+};
+
+/** 魔数判出来的类型 → 扩展名（Content-Type 缺失或撒谎时兜底）。 */
+const EXT_BY_KIND = {
+  pdf: '.pdf',
+  zip: '.zip', // pptx/docx/xlsx 都是 zip 壳，区分不了；到这里说明拿不到更准的
+  png: '.png',
+  jpg: '.jpg',
+  mp4: '.mp4',
+  text: '.txt',
+};
+
+/** 纯函数：决定用什么扩展名。标题自带 > Content-Type > URL > 魔数，都没有就返回 ''。 */
+export function pickExtension({ contentType = '', kind = '', url = '', name = '' } = {}) {
+  const named = String(name || '').match(/\.([A-Za-z0-9]{1,8})$/);
+  if (named) return '.' + named[1].toLowerCase();
+  const ct = String(contentType || '').split(';')[0].trim().toLowerCase();
+  if (EXT_BY_TYPE[ct]) return EXT_BY_TYPE[ct];
+  const byUrl = String(url || '').match(/\.([A-Za-z0-9]{1,8})(?:\?|$)/);
+  if (byUrl && /^(pdf|pptx|ppt|docx|doc|xlsx|xls|zip|mp4|rar|7z|txt)$/i.test(byUrl[1])) {
+    return '.' + byUrl[1].toLowerCase();
+  }
+  if (EXT_BY_KIND[kind]) return EXT_BY_KIND[kind];
+  return '';
+}
+
+/** 纯函数：清洗成 Windows 能落盘的名字，并按 UTF-8 字节截断（保住扩展名）。 */
+export function sanitizeFileName(name, ext = '', maxBytes = 200) {
+  let base = String(name || '').replace(/[\\/:*?"<>|\u0000-\u001f]/g, '_');
+  base = base.replace(/\s+/g, ' ').trim().replace(/[.\s]+$/g, '');
+  if (!base) base = '未命名';
+  const wantExt = ext || '';
+  const hasExt = wantExt && base.toLowerCase().endsWith(wantExt.toLowerCase());
+  if (wantExt && !hasExt) base += wantExt;
+  // 保留名判断要看**去掉扩展名**的主干（nul.pdf 同样是保留名，建不出来）
+  const extNow = wantExt ? (hasExt ? base.slice(-wantExt.length) : wantExt) : path.extname(base);
+  const stemNow = extNow ? base.slice(0, base.length - extNow.length) : base;
+  let stem = RESERVED.has(stemNow.toUpperCase()) ? '_' + stemNow : stemNow;
+  const tail = extNow;
+  // 超长：从尾部砍字，但保住扩展名（大小写按原样保留）
+  while (Buffer.byteLength(stem + tail, 'utf8') > maxBytes && stem.length > 1) {
+    stem = stem.slice(0, -1);
+  }
+  return stem + tail;
+}
+
+/** 同名不覆盖：dos 风格的「 (2)」「 (3)」。 */
+export function uniqueFilePath(dir, name) {
+  const p = path.join(dir, name);
+  if (!fs.existsSync(p)) return p;
+  const ext = path.extname(name);
+  const stem = name.slice(0, name.length - ext.length);
+  for (let i = 2; i < 1000; i += 1) {
+    const candidate = path.join(dir, `${stem} (${i})${ext}`);
+    if (!fs.existsSync(candidate)) return candidate;
+  }
+  return path.join(dir, `${stem} (${Date.now()})${ext}`);
+}
+
+/**
  * 下载一个文件到本地目录。返回 {ok, path, bytes}
  *
  * 为什么不用上面的 `request()`：那个客户端用 `response.text()` 收体，
@@ -347,8 +436,12 @@ export async function downloadMaterial(course, item, saveDir) {
   }
 
   fs.mkdirSync(saveDir, { recursive: true });
-  const safeName = String(item.name || `file-${item.dataId}`).replace(/[\\/:*?"<>|]/g, '_');
-  const dest = path.join(saveDir, safeName);
+  // 名字：标题常常没有扩展名（「第五章 原子吸收法」存下来打不开），按 Content-Type / 魔数 / URL 补齐；
+  // 非法字符清洗；同名不覆盖（加「 (2)」）。
+  const contentType = res.headers.get('content-type') || '';
+  const ext = pickExtension({ contentType, kind: verdict.kind, url, name: item.name });
+  const safeName = sanitizeFileName(item.name || `file-${item.dataId}`, ext);
+  const dest = uniqueFilePath(saveDir, safeName);
   fs.writeFileSync(dest, buf);
 
   return {
@@ -357,6 +450,7 @@ export async function downloadMaterial(course, item, saveDir) {
     bytes: buf.length,
     kind: verdict.kind,
     url,
-    contentType: res.headers.get('content-type') || '',
+    contentType,
+    renamed: path.basename(dest) !== String(item.name || ''), // 便于调用方知道名字被补过
   };
 }

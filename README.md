@@ -65,7 +65,7 @@ node src/cli.mjs play --cid <id> --clz <id> --rate 2  # 默认后台 headless（
 | 到点提醒上课 | 导进手机日历，提前 20 分钟响，**离线也响** | `cxa schedule --ics <目录>` |
 | 安排复习时间 | 未来 N 天的课 + 考试 + 各段空闲 | `cxa plan` |
 | 备考一门课 | 课件按章归组 + 作业/课件证据分级 + 考试倒计时 + 老师通知，合成一份档案 | `cxa exam --course <名>` |
-| 找课件 | 递归搜、批量下载 | `cxa materials --find <词>` |
+| 找课件 | 递归搜、批量下载；**存下来用资料区原名**（标题没扩展名时按 Content-Type 补 `.pdf/.pptx…`，同名不覆盖，加「 (2)」） | `cxa materials --find <词> [--download <目录>]` |
 | 看考试安排 | 未结束的考试、倒计时 | `cxa exams` |
 | 看作业 | 通知里的作业入口，每条都带可直接打开的链接 | `cxa notices --work` |
 | 看老师通知 | 未读、按课程分 | `cxa notices` |
@@ -94,7 +94,7 @@ node src/cli.mjs play --cid <id> --clz <id> --rate 2  # 默认后台 headless（
 
 > **表里是常用场景，不是全部命令**：另有 9 个没列——`setup`（环境+登录向导）、`remind`（提醒）、`inbox`（站内信）、`digest`（课件→复习手册）、`quiz`（取题/提交）、`library`（学校数据源）、`audit`（文档一致性）、`heal`（自愈预演）、`feedback`（标记用得对/错）。无参运行 `cxa` 或看 `dsh/skills/cxstudy/SKILL.md` 有完整说明。
 
-**40 个命令，25 个 MCP 工具，721 条单测，22 项自检。**
+**40 个命令，25 个 MCP 工具，727 条单测，22 项自检。**
 
 > **拉不下 GitHub？**（没有加速工具 / 公司网络 / 只想要个 zip）
 > 看 [`docs/INSTALL-WITHOUT-GH.md`](docs/INSTALL-WITHOUT-GH.md) —— 三条路：离线包 / 镜像站 / jsDelivr 单文件。

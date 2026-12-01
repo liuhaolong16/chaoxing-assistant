@@ -1900,7 +1900,11 @@ async function cmdPan() {
     return 0;
   }
 
-  log(`云盘根目录：${r.total} 项\n`);
+  // 不假装读全：total 是一共几项，items 只是这一页。两者不等时必须说清，
+  // 否则用户会以为「云盘里就这么多东西」。
+  const shown = r.items.length;
+  const paged = r.total != null && shown < r.total;
+  log(`云盘根目录：共 ${r.total} 项${paged ? `，本页显示 ${shown} 项（翻页与进子目录暂未实现：列表接口的 enc 要每次重取）` : ""}\n`);
   const p = (n) => String(n).padStart(2, '0');
   for (const it of r.items) {
     const when = it.modifyDate instanceof Date

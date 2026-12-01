@@ -509,6 +509,28 @@ const manifestCli = [
     },
   });
 
+  // 8.9 客户端覆盖：manifest 的每个能力都要在客户端点得到（下拉框/主窗口/功能中心）
+  // 判据是**可失败的**：新增能力忘了加按钮，这条就红。
+  {
+    const cov = spawnSync(process.execPath, [path.join(ROOT, 'scripts', 'gui-coverage.mjs')], {
+      encoding: 'utf8',
+      timeout: 30000,
+    });
+    const out = (cov.stdout || '') + (cov.stderr || '');
+    const m = out.match(/客户端覆盖\s+(\d+)\s*[|｜]\s*未覆盖\s+(\d+)/);
+    const coveredN = m ? Number(m[1]) : null;
+    const missingN = m ? Number(m[2]) : null;
+    // 空输出/解析不出 = 失败（不允许「没 FAIL 就算过」）
+    const ok = cov.status === 0 && coveredN !== null && missingN === 0;
+    record(
+      'gui-coverage',
+      Boolean(ok),
+      coveredN === null
+        ? '客户端覆盖：读不到结果（' + out.slice(0, 120).replace(/\s+/g, ' ') + '）'
+        : `客户端覆盖：${coveredN} 个 / 未覆盖 ${missingN} 个`,
+    );
+  }
+
   const failedItems = a.groups.flatMap((g) => g.results).filter((r) => r.verdict === 'fail');
   record(
     '交付面审计',

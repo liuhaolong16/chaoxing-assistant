@@ -620,12 +620,16 @@ export async function playKnowledge(session, opts) {
     }
 
     if (testSeconds > 0 && current >= testSeconds) {
+      // 状态不能写 'played'：试跑只播了 N 秒，任务点**没完成**。
+      // 早先这里返回 'played'，上游按「播完」计进 handled，于是
+      // `--test-seconds 20` 会报「完成 1 个」—— 而那个点其实没做完。
+      // 这是状态撒谎：数字有了但语义错了，用户会以为任务点过了。
       return ev({
-        status: 'played',
+        status: 'partial',
         kind: 'video',
         duration: sample.duration,
         seconds: Math.round((Date.now() - startedAt) / 1000),
-        memo: `试跑到 ${current}s`,
+        memo: `试跑到 ${current}s（未播完，不算任务点完成）`,
       });
     }
     if (sample.ended || (sample.duration && current >= sample.duration - 1)) {

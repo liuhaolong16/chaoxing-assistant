@@ -2406,6 +2406,8 @@ async function cmdPlay() {
       }
     }
 
+    // 试跑计数：这些点播了 N 秒但**没完成**，汇总里要和「完成」分开报，否则看着像失败
+    let partialCount = 0;
     const state = loadState(courseId);
     // 2026-11-30 实测纠正：`doneSet` 原来从 `played-<cid>.json` **预加载**，
     // 于是「本地记着播过、平台却没记账」的点会被**永久跳过**：
@@ -2637,7 +2639,8 @@ async function cmdPlay() {
           // 之后 `cxa check` 就能说「进度涨了但这儿没有对应播放记录」。
           //
           // 写失败**不影响播放**（证据是附加物，不该因为它坏了就中断刷课）。
-          if (result.status === 'played' && result.evidence) {
+          // 试跑（partial）也有采样，证据照记——证据是「本机真的播过」的凭据，与有没有播完无关。
+          if ((result.status === 'played' || result.status === 'partial') && result.evidence) {
             const evr = recordPlayEvidence({
               jobid: item.jobid || (job && job.jobid) || '',
               knowledgeId: item.knowledgeId,
@@ -2675,7 +2678,13 @@ async function cmdPlay() {
                 `已断点续播，共尝试 ${result.attempts} 次`,
             );
           }
-          if (result.status === 'played') {
+          if (result.status === 'partial') {
+            // 试跑：播了 N 秒但不是任务点完成——**不能计进 handled**，否则报表说「完成 1 个」而实际没做完。
+            // 也不进 doneSet：这个点下次还得真播。
+            partialCount += 1;
+            log(`  ◐ 试跑 ${result.seconds ?? "?"}s（未播完，不算完成；去掉 --test-seconds 才是真刷）`);
+          }
+          else if (result.status === 'played') {
             handled += 1;
             touchedThisKid = true;
             // 播完就把这个 jobid 记进内存 doneSet：同一知识点里若有**同一个 jobid 的重复条目**
@@ -2761,6 +2770,9 @@ async function cmdPlay() {
 
     log('\n================ 结果 ================');
     log(`提交成功: ${handled}`);
+    if (partialCount) {
+      log(`试跑（未完成）: ${partialCount} 个 —— 这是 --test-seconds 的结果，不算任务点完成`);
+    }
     log(`跳过: ${skippedNow}`);
     log(`失败: ${failed}`);
 

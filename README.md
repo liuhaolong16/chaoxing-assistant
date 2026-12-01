@@ -80,6 +80,7 @@ node src/cli.mjs play --cid <id> --clz <id> --rate 2  # 默认后台 headless（
 | 看某门课进度 | 已完成任务点（如 2/117）+ 每章完成状态 | `cxa chapters --cid <id> --clz <id>` |
 | 全部课进度一屏 | 每门课「已完成任务点 x/y」，**剩余多的排前面**；读不到的课单列原因（默认扫 20 门，约 2-4 秒/门） | `cxa dash [--limit 20] [--all]` |
 | 错题本（复习用） | 记下做错的题 → `due` 说今天该看哪几道（1/3/7/15/30 天）；`review` 记结果 | `cxa wrongs add\|due\|list\|review\|stats` |
+| 课件里抽题 → Excel | 从 `_text` 目录抽题成复习骨架；`--csv <文件>` 导成 Excel/WPS 能直接打开的表（带 BOM 不乱码，选项合并成一列） | `cxa digest --dir <_text> [--csv 题库.csv]` |
 | 看进度统计 | 排名、讨论数、学习天数、学习次数 | `cxa stats --cid <id> --clz <id>` |
 | 看作业（含分数） | 状态（待做/待批阅/已完成/已过期）+ 分数 + 截止 | `cxa work --cid <id> --clz <id>` |
 | 跨课看作业 | 一次列出所有课的待处理作业 | `cxa work --all` |
@@ -94,7 +95,7 @@ node src/cli.mjs play --cid <id> --clz <id> --rate 2  # 默认后台 headless（
 
 > **表里是常用场景，不是全部命令**：另有 9 个没列——`setup`（环境+登录向导）、`remind`（提醒）、`inbox`（站内信）、`digest`（课件→复习手册）、`quiz`（取题/提交）、`library`（学校数据源）、`audit`（文档一致性）、`heal`（自愈预演）、`feedback`（标记用得对/错）。无参运行 `cxa` 或看 `dsh/skills/cxstudy/SKILL.md` 有完整说明。
 
-**40 个命令，25 个 MCP 工具，727 条单测，22 项自检。**
+**40 个命令，25 个 MCP 工具，734 条单测，22 项自检。**
 
 > **拉不下 GitHub？**（没有加速工具 / 公司网络 / 只想要个 zip）
 > 看 [`docs/INSTALL-WITHOUT-GH.md`](docs/INSTALL-WITHOUT-GH.md) —— 三条路：离线包 / 镜像站 / jsDelivr 单文件。

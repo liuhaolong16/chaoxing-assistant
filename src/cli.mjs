@@ -727,6 +727,19 @@ async function cmdDigest() {
   );
   for (const g of d.gaps) log(`  ⚠ ${g.file}：${g.why}`);
 
+  // ---- --csv：把抽出来的题导成 Excel 能直接打开的 CSV（BOM + RFC4180 转义）----
+  const csvOut = arg('csv');
+  if (csvOut) {
+    const { toCSVWithBOM, questionsToRows, QUESTION_HEADERS } = await import('./export/csv.mjs');
+    const rows = questionsToRows(d.questions);
+    if (!rows.length) {
+      log('✖ 一份题都没抽到，不写空 CSV（先看上面的 gaps 说明）');
+      return 2;
+    }
+    fs.writeFileSync(csvOut, toCSVWithBOM(rows, QUESTION_HEADERS), 'utf8');
+    log(`✓ 题库 CSV：${csvOut}（${rows.length} 行 · 带 UTF-8 BOM，Excel/WPS 双击不乱码）`);
+  }
+
   // ---- --extra：外部题库（网上抓的）先跟老师题库去重，再谈"补充" ----
   const extraPath = arg('extra');
   if (extraPath) {

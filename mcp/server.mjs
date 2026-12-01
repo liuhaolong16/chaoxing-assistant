@@ -1012,6 +1012,12 @@ const tools = {
         knowledgeId: { type: 'number', description: '只播单个知识点时传' },
         limit: { type: 'number', description: '最多处理几个知识点（0 或省略=全部）' },
         rate: { type: 'number', description: '播放倍率，默认 1.0' },
+        testSeconds: {
+          type: 'number',
+          description:
+            '试播：每个视频只播 N 秒就停（等价 CLI 的 --test-seconds）。' +
+            '用于「先确认能不能播」，**不会完成任务点**——结果会单独放在 partial 里，不计入 played。',
+        },
         dryRun: { type: 'boolean', description: '只列出将播什么，不实际播放' },
       },
       required: ['courseId', 'classId'],
@@ -1047,6 +1053,7 @@ const tools = {
         }
 
         const played = [];
+        const partial = [];
         const skipped = [];
         const failed = [];
         const rate = Number(args.rate) || 1.0;
@@ -1058,9 +1065,11 @@ const tools = {
             personId,
             knowledgeId: Number(item.knowledgeId),
             rate,
+            testSeconds: Number(args.testSeconds) || 0,
           });
           const record = { knowledgeId: item.knowledgeId, title: item.title, ...result };
           if (result.status === 'played') played.push(record);
+          else if (result.status === 'partial') partial.push(record);
           else if (result.status === 'skipped') skipped.push(record);
           else failed.push(record);
         }
@@ -1068,8 +1077,10 @@ const tools = {
         return {
           progressBefore: data.progress,
           played,
+          partial,
           skipped,
           failed,
+          tested: Number(args.testSeconds) || 0,
           note: '播放完成不代表平台会记入进度；请自行在 App 里核对。',
         };
       } finally {

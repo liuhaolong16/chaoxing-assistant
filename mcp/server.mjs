@@ -34,6 +34,7 @@ import { fetchExamList } from '../src/api/examlist.mjs';
 import { fetchScoreSummary } from '../src/api/score.mjs';
 import { fetchInbox } from '../src/api/inbox.mjs';
 import { fetchPbl } from '../src/api/pbl.mjs';
+import { fetchNotesFeed } from '../src/api/note.mjs';
 import { runGates, summarize } from '../src/gates/index.mjs';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -894,6 +895,36 @@ const tools = {
     },
   },
 
+  cx_notes: {
+    description:
+      '读「笔记」动态页（只读）：标题 / 摘要 / 作者 / 所在笔记本 / 创建时间 / 原文链接。' +
+      '走浏览器（个人空间左侧点「笔记」，只认真实鼠标事件），约 15 秒。' +
+      '**不用于写笔记**——本项目只读；**也不用于代写作业**。',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        limit: { type: 'number', description: '最多返回几条，默认 20' },
+      },
+      additionalProperties: false,
+    },
+    async run(args) {
+      const session = await ChromeSession.launch({ headless: true, cookies: loadCookies() });
+      try {
+        const r = await fetchNotesFeed(session);
+        if (!r.ok) return { ok: false, reason: r.reason, notes: [] };
+        const limit = args.limit || 20;
+        return {
+          ok: true,
+          total: r.total,
+          sourceUrl: r.sourceUrl,
+          notes: r.notes.slice(0, limit),
+          note: r.total > limit ? `还有 ${r.total - limit} 条未返回，加大 limit` : undefined,
+        };
+      } finally {
+        await session.close().catch(() => {});
+      }
+    },
+  },
   cx_inbox: {
     description:
       '收件箱 / 站内信（只读）：标题 / 时间 / 发件人 / 群发已读统计。需要浏览器，约 10 秒。' +

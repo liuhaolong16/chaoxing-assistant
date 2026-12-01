@@ -207,8 +207,13 @@ try {
 if (info.pkgVersion !== VER) problems.push(`BUILD-INFO.pkgVersion=${info.pkgVersion} 与文件名版本 ${VER} 不一致`);
 
 // exe 里的中文：csc 若按 ANSI 解码源码，这里会找不到
-const exeText = fs.readFileSync(launcherExe).toString('utf16le');
-if (!exeText.includes('超星小助手')) problems.push('Launcher.exe 里找不到「超星小助手」—— 窗口标题的中文没进 exe（检查源码编码 / /codepage:65001）');
+// **必须按两种对齐各扫一遍**：PE 里 .NET 的 UTF-16 串不一定落在偶数文件偏移上，
+// 只解 offset 0 会漏掉奇数偏移的串（实测 0.17.4：「probe-overflow」只出现在奇数偏移，
+// 「本轮完成」只出现在偶数偏移 —— 单靠一种对齐得出的结论是运气）。
+const exeBytes = fs.readFileSync(launcherExe);
+const exeUtf16 = [exeBytes.toString('utf16le'), exeBytes.slice(1).toString('utf16le')];
+const exeHas = (s) => exeUtf16.some((t) => t.includes(s));
+if (!exeHas('超星小助手')) problems.push('Launcher.exe 里找不到「超星小助手」—— 窗口标题的中文没进 exe（检查源码编码 / /codepage:65001）');
 
 if (problems.length) {
   fs.rmSync(launcherZip, { force: true });

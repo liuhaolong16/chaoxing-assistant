@@ -74,6 +74,62 @@ export function stableId(s) {
   return h.toString(16).padStart(8, '0');
 }
 
+/** 只认「学生还要动手」的状态。`待批阅`是已交等批、`已完成`/`已过期`都不用动。 */
+export const WORK_TODO_RE = /待做|未交|进行中/;
+
+/**
+ * 把通知里的作业标题与作业页标题归一化到可比较的形式。
+ *
+ * 实测两边的写法不一样（2026-12-01，四处差别，少处理一处就一条都匹配不上）：
+ *   通知：`作业:《现代仪器分析》第五章 原子吸收法（2）`
+ *   作业页：`第五章 原子吸收法（2)`            ← 全角/半角括号混用
+ *   通知：`作业:《高分子化学》新建作业20261110093304`
+ *   作业页：`新建作业2026111009 ...`            ← 页面把长标题**截断并加省略号**
+ *   通知：`作业:《高分子化学》第二章 课后题`
+ *   作业页：`重新编辑 第二章 课后题`            ← 重发过的作业带「重新编辑」前缀
+ * 不归一化就一条都匹配不上，然后全被判「状态未核实」——那等于没修。
+ */
+export function normWorkTitle(s) {
+  return String(s || '')
+    .replace(/^作业\s*[:：]\s*/, '')
+    .replace(/《[^》]*》/g, '')
+    .replace(/[.．]{2,}\s*$/, '') // 去掉页面截断的尾巴「...」
+    .replace(/…+\s*$/, '')
+    .replace(/^重新编辑\s*/, '')
+    .replace(/[（(]/g, '(')
+    .replace(/[）)]/g, ')')
+    .replace(/\s+/g, '')
+    .trim();
+}
+
+/**
+ * 在作业页数据里找这条通知对应哪条作业，返回它的状态。
+ *
+ * 三态，**不许猜**：
+ *   命中 → `{ status: '待做' | '待批阅' | ..., how: 'exact' | 'contains' }`
+ *   没命中 → `{ status: null, how: 'no-match' }`（调用方要标「状态未核实」，不能当未交、也不能丢）
+ *
+ * 包含匹配限制长度差 ≤6：否则「第五章」会匹配到「第五章 原子吸收法（1）」，
+ * 把另一条作业的状态张冠李戴。
+ */
+export function matchWorkStatus(title, works = []) {
+  const key = normWorkTitle(title);
+  if (!key) return { status: null, how: 'empty-title' };
+  for (const w of works) {
+    if (w && normWorkTitle(w.title) === key) return { status: w.status || null, how: 'exact', hit: w };
+  }
+  for (const w of works) {
+    const k = normWorkTitle(w && w.title);
+    if (!k) continue;
+    const shorter = k.length <= key.length ? k : key;
+    const longer = k.length <= key.length ? key : k;
+    if (longer.includes(shorter) && longer.length - shorter.length <= 6) {
+      return { status: w.status || null, how: 'contains', hit: w };
+    }
+  }
+  return { status: null, how: 'no-match' };
+}
+
 /**
  * 把三条数据源合成事件列表。
  *
@@ -86,12 +142,14 @@ export function stableId(s) {
  * @returns {{events:Array, undated:Array, stats:object}}
  *   undated：读到了、但没有可用时间的条目——**要报出来，不能静默丢**。
  */
-export function buildEvents({ occurrences = [], exams = [], notices = [], now = Date.now(), days = 7 } = {}) {
+export function buildEvents({ occurrences = [], exams = [], notices = [], works = [], now = Date.now(), days = 7 } = {}) {
   const from = now;
   const to = now + days * 86400000;
   const inWindow = (ms) => Number.isFinite(ms) && ms >= from && ms <= to;
   const events = [];
   const undated = [];
+  // 状态不是「待做」而被提醒侧滤掉的作业：留着让人核对「过滤了什么」，不静默吞
+  const skippedWork = [];
 
   // ---- 1. 上课 ----
   for (const o of occurrences) {
@@ -125,6 +183,26 @@ export function buildEvents({ occurrences = [], exams = [], notices = [], now = 
     const url = (n.attachments || []).find((a) => a && a.url)?.url || '';
     const due = t.end;
 
+    // 状态过滤（2026-12-01 修）：通知只带「入口 + 截止时间」，不带提交状态。
+    // 不接状态就会把「待批阅」（已交、等老师批）当成「未交」推给学生
+    // —— 实测高分子化学《新建作业20261110093304》与《第五章 原子吸收法（2）》两条都被误报。
+    // 判据：**只有「待做/未交/进行中」进提醒**；其余状态不进，但记进 skippedWork 供核对
+    // （证明只是提醒侧过滤，不是采集丢数据）。
+    const st = matchWorkStatus(n.title, works);
+    if (st.status && !WORK_TODO_RE.test(st.status)) {
+      skippedWork.push({
+        title: n.title,
+        course: n.courseName || '',
+        status: st.status,
+        how: st.how,
+        why: '状态不是「待做」（已交 / 已完成 / 已过期），不该提醒',
+      });
+      continue;
+    }
+    // 没查到状态（标题对不上、或那门课没取到）→ **不猜**：仍然提醒，但标「状态未核实」。
+    // 反过来（默认当未交）就是这次要修的 bug；而当已完成吞掉就更糟（真待办会漏）。
+    const stateNote = st.status ? '' : '状态未核实';
+
     // 三态。平台确实会只给「开始时间」或两个都不给（实测 2026-11-29：20 条通知里
     // 「新建作业20261126131843」只有开始时间，「第五章 原子吸收法（1）」有一条两个都没有）。
     // 只有开始时间的，仍然要提醒——学生对"老师布置了新作业"的需求与截止同样真实。
@@ -142,7 +220,7 @@ export function buildEvents({ occurrences = [], exams = [], notices = [], now = 
           who: n.sender || '',
           url,
           alarmMin: 0,
-          note: '未标注截止时间',
+          note: ['未标注截止时间', stateNote].filter(Boolean).join(' · '),
         });
       } else {
         undated.push({ source: 'notice', id: n.id, title: n.title, course: n.courseName, why: '正文里既没有开始也没有结束时间' });
@@ -161,7 +239,7 @@ export function buildEvents({ occurrences = [], exams = [], notices = [], now = 
       who: n.sender || '',
       url,
       alarmMin: 180, // 3 小时前
-      note: t.start ? `布置于 ${fmt(t.start)}` : '',
+      note: [t.start ? `布置于 ${fmt(t.start)}` : '', stateNote].filter(Boolean).join(' · '),
     });
   }
 
@@ -221,7 +299,9 @@ export function buildEvents({ occurrences = [], exams = [], notices = [], now = 
   return {
     events,
     undated,
+    skippedWork,
     stats: {
+    workFiltered: skippedWork.length,
       class: events.filter((x) => x.kind === 'class').length,
       work: events.filter((x) => x.kind === 'work').length,
       exam: events.filter((x) => x.kind === 'exam').length,

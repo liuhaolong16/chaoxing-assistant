@@ -253,9 +253,11 @@ cxa wrongs [add|due|list|review|stats]  错题本：今天该看哪几道（Leit
   cxa heal [--apply --yes] [--commit]     自愈：按配方自动改代码（默认预演，不碰文件）
       --with-tests                        连文档数字一起修（跑单测 + 自检，约 60 秒）
   cxa feedback ok|bad [理由]              标记这次用得对不对（Skill 健康统计用）
-  cxa remind [--days 7] [--sync] [--ics <目录>] [--no-schedule] [--no-exams] [--no-notices]
+  cxa remind [--days 7] [--sync] [--ics <目录>] [--no-schedule] [--no-exams] [--no-notices] [--no-work-status]
                                           四源合成清单；三类可用 --no-* 关掉（哪类慢/出错就关它）；
-                                          --howto 只打印怎么接入（不查数据）
+                                          --howto 只打印怎么接入（不查数据）；
+                                          作业会按作业页状态过滤「待批阅/已完成」（默认查，约 40 秒/几门课，10 分钟缓存）；
+                                          --no-work-status 关掉这一步（快，但可能把「待批阅」当成未交推给你）
 cxa remind --tick [--window 30]      一次性、幂等：只推「窗口内要开始的事」（给计划任务用）
 cxa remind --delivery                 两条送达路（电脑推 / 手机日历）并排对比，自己选
 cxa remind --schedule windows        只打印计划任务命令，**不替你装**（持久副作用得你拍板）
@@ -885,6 +887,88 @@ async function cmdHandout() {
   return 0;
 }
 
+/**
+ * 给提醒链路取「作业状态」：只查**要提醒的那几门课**，不逐条开浏览器。
+ *
+ * 为什么要它：通知中心只带「作业入口 + 截止时间」，不带提交状态。
+ * 于是「待批阅」（已交、等老师批）会被当成「未交」推给学生——实测误报两条。
+ *
+ * 代价与节流：
+ *   - 每门课开一次浏览器取作业页（约 10-20 秒），所以**只查事件里出现过的课**；
+ *   - 结果按 courseId 缓存到本地，10 分钟内复用（定时巡检不会每次都重开浏览器）；
+ *   - `--no-work-status` 可整段关掉（快路径，但提醒可能含「待批阅」误报）。
+ */
+async function fetchWorkStatusForCourses(courseNames, { headed = false } = {}) {
+  const cacheFile = path.join(homeDir(), 'work-status-cache.json');
+  const TTL = 10 * 60 * 1000;
+  let cache = {};
+  try {
+    cache = JSON.parse(fs.readFileSync(cacheFile, 'utf8')) || {};
+  } catch {
+    cache = {};
+  }
+
+  const { courses } = await listCourses({ cookies: loadCookies() });
+  // 通知里的 courseName 与课程列表的 name 常一字不差，但也见过尾部带空格/括号的
+  const norm = (s) => String(s || '').replace(/\s+/g, '').trim();
+  const targets = [];
+  for (const want of courseNames) {
+    const c = courses.find((x) => norm(x.name) === norm(want)) || courses.find((x) => norm(x.name).includes(norm(want)) || norm(want).includes(norm(x.name)));
+    if (!c) continue;
+    const key = String(c.courseId);
+    const hit = cache[key];
+    if (hit && Date.now() - hit.at < TTL && Array.isArray(hit.works)) {
+      targets.push({ course: c, works: hit.works, cached: true });
+      continue;
+    }
+    targets.push({ course: c, works: null, cached: false });
+  }
+
+  const needFetch = targets.filter((t) => !t.cached);
+  if (needFetch.length) {
+    const session = await ChromeSession.launch({ headless: !headed, cookies: loadCookies() });
+    try {
+      for (const t of needFetch) {
+        try {
+          const r = await fetchWorkList(session, {
+            courseId: t.course.courseId,
+            classId: t.course.clazzId || t.course.classId,
+            personId: t.course.personId || t.course.cpi,
+          });
+          if (r.ok) {
+            t.works = (r.works || []).map((w) => ({ title: w.title, status: w.status, endAt: w.endAt || null }));
+            cache[String(t.course.courseId)] = { at: Date.now(), works: t.works };
+          } else {
+            t.error = r.reason;
+          }
+        } catch (e) {
+          t.error = e.message;
+        }
+      }
+    } finally {
+      await session.close();
+    }
+    try {
+      fs.mkdirSync(path.dirname(cacheFile), { recursive: true });
+      fs.writeFileSync(cacheFile, JSON.stringify(cache), 'utf8');
+    } catch {
+      /* 缓存写不了不影响正确性，只是下次要重查 */
+    }
+  }
+
+  const out = [];
+  const missing = [];
+  for (const t of targets) {
+    if (!t.works) {
+      missing.push({ course: t.course.name, reason: t.error || '没取到' });
+      continue;
+    }
+    // 带上课程名，便于与通知里的 courseName 对齐（不同课可能同名作业）
+    for (const w of t.works) out.push({ ...w, course: t.course.name });
+  }
+  return { works: out, missing, fetched: needFetch.length, cached: targets.length - needFetch.length };
+}
+
 async function cmdRemind() {
   const days = num('days', 7);
   const now = Date.now();
@@ -909,7 +993,30 @@ async function cmdRemind() {
     else problems.push(`通知：${r.reason}`);
   }
 
-  const { events, undated, stats } = buildEvents({ occurrences, exams, notices, now, days });
+  // 作业状态（2026-12-01 修）：通知只带截止时间，不带「交没交」，
+  // 不接状态就会把「待批阅」（已交等批）当成「未交」推给学生——实测误报两条。
+  // 只查事件里出现过的课（按课程批量 + 10 分钟缓存），不逐条开浏览器。
+  let works = [];
+  let workStatusGathered = '';
+  if (!has('no-work-status') && notices.length) {
+    try {
+      const pre = buildEvents({ occurrences, exams, notices, now, days });
+      const names = [...new Set(pre.events.filter((e) => e.kind === 'work' && e.course).map((e) => e.course))];
+      if (names.length) {
+        const t0 = Date.now();
+        const r = await fetchWorkStatusForCourses(names, { headed: has('headed') });
+        works = r.works;
+        workStatusGathered =
+          `作业状态：查了 ${names.length} 门课（新查 ${r.fetched} / 缓存 ${r.cached}），` +
+          `拿到 ${works.length} 条 · ${((Date.now() - t0) / 1000).toFixed(0)}s` +
+          (r.missing.length ? `；没取到：${r.missing.map((m) => m.course).join('、')}` : '');
+      }
+    } catch (e) {
+      problems.push('作业状态：' + e.message);
+    }
+  }
+
+  const { events, undated, stats, skippedWork = [] } = buildEvents({ occurrences, exams, notices, works, now, days });
 
   // ---- --delivery：两条送达路并排摆出来，让人自己选 ----
   if (has('delivery') || has('howto')) {
@@ -966,11 +1073,22 @@ async function cmdRemind() {
 
 
   if (has('json')) {
-    log(JSON.stringify({ ok: true, days, stats, events, undated, problems }, null, 2));
+    log(JSON.stringify({ ok: true, days, stats, events, undated, skippedWork, problems, workStatus: workStatusGathered || null }, null, 2));
     return 0;
   }
 
   log(renderEvents(events, { now, days }));
+
+  // 状态过滤的结果要看得见：否则「某条作业没进清单」会被当成丢了
+  if (workStatusGathered) log(`\n· ${workStatusGathered}`);
+  if (skippedWork.length) {
+    log(`· ${skippedWork.length} 条作业因状态不是「待做」未进清单（已交/已完成/已过期，不是漏了）：`);
+    for (const w of skippedWork.slice(0, 6)) {
+      log(`    - [${w.course || '?'}] ${w.title} → ${w.status}（匹配方式 ${w.how}）`);
+    }
+  } else if (!has('no-work-status') && notices.length) {
+    log('\n· 作业状态：本次没有需要过滤的（没有「待批阅/已完成」的作业要提醒）');
+  }
 
   if (problems.length) {
     log('');

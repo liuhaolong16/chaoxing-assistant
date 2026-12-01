@@ -7,7 +7,7 @@
 
 读 `AGENT-CONTRACT.md`。那是契约：能力边界、决策树、五个必踩的坑、演进规则。
 
-- 操作手册（38 条命令怎么用）→ `dsh/skills/cxstudy/SKILL.md`
+- 操作手册（39 条命令怎么用）→ `dsh/skills/cxstudy/SKILL.md`
 - 机器可读的能力清单 → `manifest.json`
 - 索引式说明（想做什么 → 读哪份）→ `llms.txt`
 

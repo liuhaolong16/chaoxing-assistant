@@ -14,7 +14,7 @@
  */
 import { loadCookies } from '../src/auth/cookies.mjs';
 import { listCourses } from '../src/api/courses.mjs';
-import { listChapters } from '../src/api/chapters.mjs';
+import { listChapters, rankDash } from '../src/api/chapters.mjs';
 import { request } from '../src/api/client.mjs';
 import { listExams, pendingExams } from '../src/api/exams.mjs';
 import { listMaterials, findMaterials, downloadMaterial } from '../src/api/materials.mjs';
@@ -619,6 +619,67 @@ const tools = {
     },
     async run(args) {
       return fetchToday({ courseId: args.courseId, classId: args.classId, personId: args.personId });
+    },
+  },
+
+  cx_dash: {
+    description:
+      '跨课进度一屏：每门课「已完成任务点 x/y」，按「剩余多的排前面」，读不到的课单列原因（不等于已完成）。' +
+      '每门课要开一次章节页（约 2-4 秒），所以默认只扫前 limit 门。**不用于**逐章明细（那用 cx_chapters）。',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        limit: { type: 'number', description: '扫前几门课，默认 20；要全部传 all=true' },
+        all: { type: 'boolean', description: 'true = 扫全部课程（54 门约 2 分钟）' },
+        waitMs: { type: 'number', description: '每门课等待毫秒，默认 2000' },
+      },
+      additionalProperties: false,
+    },
+    async run(args) {
+      const { courses } = await listCourses({ cookies: loadCookies() });
+      const limit = Math.max(1, Number(args.limit || 20));
+      const targets = args.all ? courses : courses.slice(0, limit);
+      const waitMs = Math.max(1000, Number(args.waitMs || 2000));
+      const session = await ChromeSession.launch({ headless: true, cookies: loadCookies() });
+      const rows = [];
+      try {
+        for (const c of targets) {
+          try {
+            const r = await listChapters(session, {
+              courseId: c.courseId,
+              classId: c.clazzId || c.classId,
+              personId: c.personId || c.cpi,
+              waitMs,
+            });
+            rows.push({
+              courseId: c.courseId,
+              name: c.name,
+              done: r.progress ? r.progress.done : null,
+              total: r.progress ? r.progress.total : null,
+              error: r.progress ? null : r.reason || '页面上没有「已完成任务点」字样',
+            });
+          } catch (e) {
+            rows.push({ courseId: c.courseId, name: c.name, done: null, total: null, error: e.message });
+          }
+        }
+      } finally {
+        await session.close();
+      }
+      const { rows: sorted, summary } = rankDash(rows);
+      return {
+        ok: true,
+        scanned: targets.length,
+        totalCourses: courses.length,
+        summary,
+        courses: sorted.map((r) => ({
+          courseId: r.courseId,
+          name: r.name,
+          done: r.done,
+          total: r.total,
+          remaining: r.remaining,
+          error: r.error || null,
+        })),
+      };
     },
   },
 

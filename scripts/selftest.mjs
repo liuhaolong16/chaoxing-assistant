@@ -154,7 +154,8 @@ for (const line of mcpOut) {
 // 不改成动态长度：期望值写死才能抓到「工具被误删」—— 动态取的话少一个也看不出来。
 //   2026-11-29 从 20 加到 21（加的 cx_handout）
 //   2026-11-30 从 21 加到 22（加的 cx_install —— 这是**标准变化**：真多了一个工具）
-const EXPECTED_TOOLS = 23;
+//   2026-12-01 从 22 加到 24（加的 cx_dash；22→23 那次漏改了，本轮一并补上）
+const EXPECTED_TOOLS = 24;
 record(
   'MCP 工具',
   toolNames.length === EXPECTED_TOOLS,

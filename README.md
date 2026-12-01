@@ -70,7 +70,7 @@ node src/cli.mjs play --cid <id> --clz <id> --rate 2  # 默认后台 headless（
 | 看作业 | 通知里的作业入口，每条都带可直接打开的链接 | `cxa notices --work` |
 | 看老师通知 | 未读、按课程分 | `cxa notices` |
 | 后台播放过任务点 | 真实播放视频任务点（不是刷课） | `cxa play` |
-| 让 AI 帮你干 | 23 个 MCP 工具，或把简报粘给手机 AI | `cxa mcp` / `cxa brief` |
+| 让 AI 帮你干 | 24 个 MCP 工具，或把简报粘给手机 AI | `cxa mcp` / `cxa brief` |
 | 推到手机 | 企业微信 / 飞书 / 钉钉 / Server酱 / PushPlus | `cxa notify brief` |
 | 查升学资讯 | 四六级 / 计算机等级 / 考研 / 考公 的官方入口与一般规律 | `cxa info cet` |
 | 加自己学校的源 | 给模板 + 提示词，让**你的 AI** 去拆解并复刻 | `cxa info sources` |
@@ -78,6 +78,7 @@ node src/cli.mjs play --cid <id> --clz <id> --rate 2  # 默认后台 headless（
 | 看今天要做什么 | 今天课表 + 最近考试 + 待办/作业（给 id 还能查签到）；`--urgent` 额外算**还剩几小时**（只列「待做」，逾期与 24h 内会标出来） | `cxa today [--urgent]` |
 | 看全部课程 | 每门课的 id / 名称 / 老师 | `cxa courses` |
 | 看某门课进度 | 已完成任务点（如 2/117）+ 每章完成状态 | `cxa chapters --cid <id> --clz <id>` |
+| 全部课进度一屏 | 每门课「已完成任务点 x/y」，**剩余多的排前面**；读不到的课单列原因（默认扫 20 门，约 2-4 秒/门） | `cxa dash [--limit 20] [--all]` |
 | 看进度统计 | 排名、讨论数、学习天数、学习次数 | `cxa stats --cid <id> --clz <id>` |
 | 看作业（含分数） | 状态（待做/待批阅/已完成/已过期）+ 分数 + 截止 | `cxa work --cid <id> --clz <id>` |
 | 跨课看作业 | 一次列出所有课的待处理作业 | `cxa work --all` |
@@ -92,7 +93,7 @@ node src/cli.mjs play --cid <id> --clz <id> --rate 2  # 默认后台 headless（
 
 > **表里是常用场景，不是全部命令**：另有 9 个没列——`setup`（环境+登录向导）、`remind`（提醒）、`inbox`（站内信）、`digest`（课件→复习手册）、`quiz`（取题/提交）、`library`（学校数据源）、`audit`（文档一致性）、`heal`（自愈预演）、`feedback`（标记用得对/错）。无参运行 `cxa` 或看 `dsh/skills/cxstudy/SKILL.md` 有完整说明。
 
-**38 个命令，23 个 MCP 工具，700 条单测，22 项自检。**
+**39 个命令，24 个 MCP 工具，706 条单测，22 项自检。**
 
 > **拉不下 GitHub？**（没有加速工具 / 公司网络 / 只想要个 zip）
 > 看 [`docs/INSTALL-WITHOUT-GH.md`](docs/INSTALL-WITHOUT-GH.md) —— 三条路：离线包 / 镜像站 / jsDelivr 单文件。
@@ -469,7 +470,7 @@ node scripts/selftest.mjs    # 全量自检（语法/单测/密钥/命令/MCP/�
 | [`QUICKSTART.md`](QUICKSTART.md) | **人 + 任何 AI** | **入口**：70 行内跑通装→登录→验证→后台播放→（可选）提醒 |
 | [`AGENT-CONTRACT.md`](AGENT-CONTRACT.md) | **所有 AI** | **契约**：能力边界、决策树、五个必踩的坑、演进规则 |
 | [`manifest.json`](manifest.json) | **机器** | 能力清单（JSON）：命令、MCP 工具、参数、`kind`、弃用、边界 |
-| [`dsh/skills/cxstudy/SKILL.md`](dsh/skills/cxstudy/SKILL.md) | **DSH** | 技能：38 条命令什么时候用、坏了怎么查 |
+| [`dsh/skills/cxstudy/SKILL.md`](dsh/skills/cxstudy/SKILL.md) | **DSH** | 技能：39 条命令什么时候用、坏了怎么查 |
 | [`llms.txt`](llms.txt) | **任何 AI** | 索引：想做什么 → 读哪份（不再复述操作细节） |
 
 `CLAUDE.md` / `.cursorrules` / `GEMINI.md` 是三个客户端的导流文件（各一行，指向契约）。
@@ -517,7 +518,7 @@ src/
   notify/     推送通道（5 个）+ 配置
   study/      备考档案（聚合 + 章节识别 + 证据分级）
   paths.mjs   配置目录解析（CXA_HOME）
-  cli.mjs     CLI 入口（38 个子命令）
+  cli.mjs     CLI 入口（39 个子命令）
 mcp/server.mjs  MCP server（stdio，  23 个工具）
 scripts/        独立脚本（自检 / 开箱向导 setup / 装提醒 install-remind / 夹具生成 / 播放器 / 探测）
 test/           单测 + fixtures（真实响应裁剪，不是手写理想 HTML）

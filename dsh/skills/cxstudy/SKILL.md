@@ -27,7 +27,7 @@ description: 超星学习通小助手。读课程/章节进度、后台静默播
 
 ## 一、先做这一步（永远）
 
-**W0 登录工作流（只在本机）**：允许 `cxa auth login`（本机可见窗口）/ `auth save`（DPAPI 存密码）/ `auth keepalive`；禁止「云端虚拟桌面起浏览器」「用宿主自带浏览器登录」「让用户贴 cookie 当证据」。判定为云/沙箱时直接拒绝启动并提示切回本机（`CXA_ALLOW_CLOUD=1` 放行）。
+**W0 登录**：允许 `cxa auth login`（本机可见窗口）/ `auth save`（DPAPI 存密码）/ `auth keepalive`；禁止「云端虚拟桌面起浏览器」「用宿主自带浏览器登录」「让用户贴 cookie 当证据」。判定为云/沙箱时直接拒绝启动并提示切回本机（`CXA_ALLOW_CLOUD=1` 放行）。
 
 ```bash
 cxa setup                 # 环境→登录→验证→（可选）提醒/推送；七步，每步说清要用户做什么
@@ -59,7 +59,8 @@ cxa courses               # 拿 courseId / clazzId / cpi，后面几乎每个命
 |---|---|
 | 我有哪几门课 | `cxa courses` |
 | 这门课还差多少 / 有哪些章 | `cxa chapters --cid --clz` |
-| 我的排名 / 完成数 / 学习天数 | `cxa stats --cid --clz`（进度统计，非分数） |
+| 全部课进度一屏（剩余多的在前） | `cxa dash [--limit N] [--all]` / MCP `cx_dash` |
+| 我的排名 / 完成数 / 学习天数 | `cxa stats --cid --clz` |
 | 这门课有没有讨论 | `cxa discuss --cid --clz`（只读） |
 | 今天有没有签到 | `cxa signin --cid --clz`（只读，不代签）；`--watch --push` 持续轮询并推手机 |
 | 今天要做什么 | `cxa today [--cid --clz]`（课表 + 最近考试 + 待办 + 可选签到） |
@@ -140,7 +141,7 @@ cxa library rediscover                # 失效时：带上次记录对比，先�
 **馆藏页的三种非常规写法**（`guide` 有详述）：`TP—TV 类` → 展开成 6 个号（**TU 在 TP 之后，别漏**）；`T 类除外` → 加 `exclude`；`A、B、D…类` → 直接数组。
 **`set` 会拒绝真重叠**（同号落两区）——一份错数据比没有数据更危险。
 
-**诚实边界**：OPAC 常在校内网 → 明说「需要连校园网」，**不假装查过**；楼层图是图片 → 说「需人工看那张图」，不猜；过刊/特藏常在另一室（如「311室-过刊2001」= 2001 年前），写进 `zone.note`。
+**诚实边界**：OPAC 常在校内网 → 明说「要连校园网」，**不假装查过**；楼层图是图片 → 说「需人工看那张图」，不猜；过刊/特藏常在另一室（如「311室-过刊2001」= 2001 年前），写进 `zone.note`。
 
 ---
 
@@ -193,7 +194,7 @@ cxa quiz ... --answers .cxstudy-questions/quiz-<kid>/ANSWERS.json --save-only
 ## 六、三条必须主动告诉用户的诚实边界
 
 **1. 备考档案给的是「分级证据」，不是「复习重点」**
-区分度依赖三样：**作业章节**（最准）+ **教案/大纲/习题** + **视频时长**。三者都没有的课（只有课件 PDF）→ 档案会退化成「课件清单」，**排不出优先级**，这时必须明说，并给替代路径（精读教案 / 把习题全做一遍 / 联网查本校考纲）。
+区分度依赖三样：**作业章节**（最准）+ **教案/大纲/习题** + **视频时长**。三者都没有的课（只有课件 PDF）→ 退化成「课件清单」、**排不出优先级**，必须明说并给替代路径（精读教案 / 把习题做一遍 / 联网查本校考纲）。
 **别把课件份数当重要性**：`教案PDF/`、`课件PDF/` 等并列目录会重复计数，份数多≠这章重要。
 
 **2. 播放要记账，三个条件同时成立**：①页面是 `studentstudy?...&enc=...`（enc 只能由服务端 `visit/stucoursemiddle` 302 现生成，自算 md5 无效）②本机真实 Chrome profile + cookies ③关掉后台节流。
@@ -230,7 +231,7 @@ cxa quiz ... --answers .cxstudy-questions/quiz-<kid>/ANSWERS.json --save-only
 | `cxa handout --dir <_text>` | 课件 → **给 AI 的材料包**（指令+正文+题目）。**不配 key、不内置 AI**，让用户粘给自己的客户端 |
 | `cxa remind [--days N]` | 未来 N 天：上课 / 作业截止 / 考试 / 老师消息。`--sync` 记台账、`--ics` 导日历。**非常驻进程，不自推微信**；作业三态都处理 |
 | `cxa exam --course <名>` | 备考档案（资料分级 + 章节证据 + 倒计时 + 给 AI 的提示词）。`--no-video` 省约 10 秒 |
-| `cxa notify guide <通道>` / `setup --channel X --key K` | 分步指南 / 保存 + **当场真发一条**。**成功码陷阱**：三家成功码各不相同，抄错就把「失败」显示成 ✓ |
+| `cxa notify guide <通道>` / `setup --channel X --key K` | 分步指南 / 保存 + **当场真发一条**。**成功码陷阱**：三家码不同，抄错就把「失败」显示成 ✓ |
 
 ---
 
@@ -240,8 +241,8 @@ cxa quiz ... --answers .cxstudy-questions/quiz-<kid>/ANSWERS.json --save-only
 
 ## 十、给其他 AI 客户端
 
-- **支持 MCP** → `node mcp/server.mjs`，23 个工具：`cx_status` `cx_ext` `cx_courses` `cx_chapters` `cx_exams` `cx_notices` `cx_materials` `cx_schedule` `cx_play` `cx_quiz` `cx_library` `cx_gates` `cx_stats` `cx_signin` `cx_doctor` `cx_today` `cx_work` `cx_examlist` `cx_score` `cx_inbox` `cx_pbl` `cx_handout` `cx_install`（装/修：CLI·扩展·技能；需解压包）
-- **有 shell** → `cxa <子命令> --json`（38 个命令，`--json` 出机器可读）
+- **支持 MCP** → `node mcp/server.mjs`，24 个工具：`cx_status` `cx_ext` `cx_courses` `cx_chapters` `cx_exams` `cx_notices` `cx_materials` `cx_schedule` `cx_play` `cx_quiz` `cx_library` `cx_gates` `cx_stats` `cx_signin` `cx_doctor` `cx_today` `cx_work` `cx_examlist` `cx_score` `cx_inbox` `cx_pbl` `cx_handout` `cx_install`（装/修：CLI·扩展·技能；需解压包）
+- **有 shell** → `cxa <子命令> --json`（39 个命令，`--json` 出机器可读）
 - **只能读写文件** → `.captcha-tmp/`、`.cxstudy-questions/` 里的 JSON
 - **只能读文档** → `llms.txt`（一份自包含的完整说明）
 

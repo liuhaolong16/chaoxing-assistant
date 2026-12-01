@@ -48,6 +48,44 @@ export async function listChapters(session, { courseId, classId, personId, waitM
   };
 }
 
+/**
+ * 纯函数：跨课进度行 → 排序后的视图 + 汇总。
+ *
+ * 排序口径（按人的关注点，不是字母序）：**剩余任务点多的排前面** —— 那才是「最该去补的课」。
+ * 读不到进度的课排在最后并单列；`total=0`（这门课没有任务点）与「读不到」是两件事，不能混。
+ */
+export function rankDash(rows) {
+  const norm = (rows || []).map((r) => {
+    const done = Number.isFinite(r.done) ? r.done : null;
+    const total = Number.isFinite(r.total) ? r.total : null;
+    const remaining = done === null || total === null ? null : Math.max(0, total - done);
+    return { ...r, done, total, remaining };
+  });
+
+  const known = norm.filter((r) => r.remaining !== null);
+  const unknown = norm.filter((r) => r.remaining === null);
+
+  known.sort((a, b) => {
+    if (b.remaining !== a.remaining) return b.remaining - a.remaining;
+    if (b.total !== a.total) return b.total - a.total; // 剩余相同：总量大的在前
+    return String(a.name || '').localeCompare(String(b.name || '')); // 再按名字，保证稳定
+  });
+
+  const summary = {
+    courses: norm.length,
+    scannedWithProgress: known.length,
+    unknown: unknown.length,
+    done: known.reduce((s, r) => s + r.done, 0),
+    total: known.reduce((s, r) => s + r.total, 0),
+    remaining: known.reduce((s, r) => s + r.remaining, 0),
+    finished: known.filter((r) => r.total > 0 && r.remaining === 0).length,
+    empty: known.filter((r) => r.total === 0).length,
+  };
+  summary.pct = summary.total ? Math.round((summary.done / summary.total) * 1000) / 10 : null;
+
+  return { rows: [...known, ...unknown], summary };
+}
+
 /** 构造知识点内容页 URL（注意：这里**不需要** enc，enc 只在外层 studentstudy 链路里用） */
 export function cardsUrl({ courseId, classId, personId, knowledgeId }) {
   return (

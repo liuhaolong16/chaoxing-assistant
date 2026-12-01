@@ -2,7 +2,7 @@
   "$comment": "本文件是「机器可读层」：任何 AI 客户端可以不读 Markdown，直接解析这里拿到能力清单。改命令时**必须同步这里**，否则 scripts/selftest.mjs 的一致性门会红。",
   "schemaVersion": "1",
   "contractVersion": "1.5.0",
-  "pkgVersion": "0.20.0",
+  "pkgVersion": "0.21.0",
   "entrypoints": {
     "cli": "cxa",
     "cliAlias": "cxstudy",
@@ -213,6 +213,30 @@
       "returns": {
         "ok": "{ok, date, weekday, lessons:[...], exams:[...], work:[...], signin}",
         "caveat": "签到需给 --cid/--clz；否则 signin=null。"
+      }
+    },
+    {
+      "id": "dash",
+      "cli": "cxa dash",
+      "mcp": "cx_dash",
+      "kind": "read",
+      "since": "0.21.0",
+      "stability": "beta",
+      "summary": "跨课进度一屏：每门课「已完成任务点 x/y」，按「剩余多的排前面」；读不到的课单列原因，不当成已完成。",
+      "inputs": {
+        "required": [],
+        "optional": [
+          "--limit",
+          "--all",
+          "--wait",
+          "--json",
+          "--headed"
+        ],
+        "onMissing": "无必填；默认扫前 20 门课（每门约 2-4 秒），--all 扫全部"
+      },
+      "returns": {
+        "ok": "{scanned, totalCourses, summary:{courses,done,total,remaining,finished,empty,unknown,pct}, courses:[{courseId,name,done,total,remaining,error}]}",
+        "caveat": "每门课要开一次章节页取「已完成任务点」；读不到时 done/total=null 且带 error，不等于 0。"
       }
     },
     {

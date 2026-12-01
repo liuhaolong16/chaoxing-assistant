@@ -24,7 +24,7 @@ import { buildScoreCsv } from './study/score-csv.mjs';
 import { loginInteractive } from './auth/login.mjs';
 import { runKeepalive } from './auth/keepalive.mjs';
 import { listCourses, matchCourse } from './api/courses.mjs';
-import { listChapters } from './api/chapters.mjs';
+import { listChapters, rankDash } from './api/chapters.mjs';
 import { shouldHintHeaded, hintLines } from './play/hint.mjs';
 import { request, ENDPOINTS } from './api/client.mjs';
 import { fetchDiscuss, fetchPostForm, buildPostPayload, maskPayload, submitPost } from './api/discuss.mjs';
@@ -213,6 +213,8 @@ cxa watch stop                          停守护
       --kind workid                       只看某一类（workid=章节测验/作业）
   cxa today [--cid --clz] [--json]      今日聚合：今天课表 + 最近考试 + 待办/作业 +（可选）签到状态
   cxa today --inbox                      今日聚合 + 最近站内信（多开一次浏览器，约 10 秒）
+cxa today --urgent                     今日聚合 + 快到期作业（按截止时间算还剩几小时，只列「待做」）
+cxa dash [--limit N] [--all]           全部课进度一屏（已完成任务点 x/y，剩余多的排前面）
   cxa work --cid <id> --clz <id> [--ics <目录>]  作业列表（只读）：状态/分数/截止；--ics 导出手机日历提醒
   cxa work --all [--limit N] [--ics <目录>]  跨课汇总待处理作业（默认 5 门，优先有作业通知的课）
   cxa examlist --cid <id> --clz <id> [--ics <目录>]  课程考试列表（只读）：状态/时间/分数；--ics 导出手机日历
@@ -4019,6 +4021,81 @@ async function collectUrgent(today, { headed = false, personId } = {}) {
   return out;
 }
 
+/**
+ * 跨课进度一屏：每门课取「已完成任务点 x/y」，汇总成一张表。
+ * 慢：每门课要开一次课程章节页（实测 waitMs=2000 够用，约 2-4 秒/门），
+ * 所以默认只扫前 --limit 门（默认 20），要全量用 --all。
+ */
+async function cmdDash() {
+  const all = has('all');
+  const limit = Math.max(1, Number(arg('limit') || 20));
+  const waitMs = Math.max(1000, Number(arg('wait') || 2000));
+  const { courses } = await listCourses({ cookies: loadCookies() });
+  if (!courses.length) fail('课程列表是空的：先 cxa auth status 看登录态');
+  const targets = all ? courses : courses.slice(0, limit);
+
+  const session = await ChromeSession.launch({ headless: !has('headed'), cookies: loadCookies() });
+  const rows = [];
+  try {
+    let i = 0;
+    for (const c of targets) {
+      i += 1;
+      if (!has('json')) log(`  扫描 ${i}/${targets.length}：${c.name} …`);
+      try {
+        const r = await listChapters(session, {
+          courseId: c.courseId,
+          classId: c.clazzId || c.classId,
+          personId: c.personId || c.cpi || num('cpi'),
+          waitMs,
+        });
+        rows.push({
+          courseId: c.courseId,
+          name: c.name,
+          done: r.progress ? r.progress.done : null,
+          total: r.progress ? r.progress.total : null,
+          // 读不到要带原因，不能变成 0/0 冒充「已完成」
+          error: r.progress ? null : r.reason || '页面上没有「已完成任务点」字样',
+        });
+      } catch (e) {
+        rows.push({ courseId: c.courseId, name: c.name, done: null, total: null, error: e.message });
+      }
+    }
+  } finally {
+    await session.close();
+  }
+
+  const { rows: sorted, summary } = rankDash(rows);
+
+  if (has('json')) {
+    log(JSON.stringify({ scanned: targets.length, totalCourses: courses.length, summary, courses: sorted }));
+    return 0;
+  }
+
+  log('');
+  log(`课程完成度（扫了 ${targets.length} / 共 ${courses.length} 门${all ? '，全量' : `，--all 扫全部`}）`);
+  for (const r of sorted) {
+    if (r.remaining === null) {
+      log(`  ?        ${String(r.name).padEnd(20)} 读不到：${r.error}`);
+      continue;
+    }
+    if (r.total === 0) {
+      log(`  —        ${String(r.name).padEnd(20)} 没有任务点（0/0）`);
+      continue;
+    }
+    const pct = r.total ? Math.round((r.done / r.total) * 100) : null;
+    const mark = r.total > 0 && r.remaining === 0 ? ' ✓' : '';
+    const bar = `${r.done}/${r.total}`.padEnd(10) + `${String(pct).padStart(3)}%`;
+    log(`  剩余 ${String(r.remaining).padStart(4)}  ${String(r.name).padEnd(20)} ${bar}${mark}`);
+  }
+  log('');
+  log(
+    `合计：已过 ${summary.done} / ${summary.total} 任务点（${summary.pct ?? '—'}%）` +
+      ` · ${summary.finished} 门全部完成 · ${summary.empty} 门没有任务点 · ${summary.unknown} 门读不到`,
+  );
+  if (summary.unknown) log('  （读不到不等于完成：见上面标的「读不到」及原因）');
+  return 0;
+}
+
 /** 作业列表（只读）：状态/分数/开始截止时间。不代做作业。 */
 async function cmdWork() {
   // --all：跨课汇总（优先挑「通知里带作业」的课，省得遍历 54 门）
@@ -4714,6 +4791,8 @@ async function main() {
       return cmdWatch({ log, has, arg, num, sub: argv[1] || 'status' });
     case 'today':
       return cmdToday();
+    case 'dash':
+      return cmdDash();
     case 'work':
       return cmdWork();
     case 'examlist':

@@ -43,14 +43,23 @@ export function formatDue(endAt, now = Date.now()) {
 }
 
 /**
- * 纯函数：是否「24 小时内到期且没过期」。
+ * 纯函数：是否「窗口内到期且没过期」。
+ *
+ * @param {string} endAt 截止时间
+ * @param {number} now 当前毫秒
+ * @param {number} windowHours 窗口（小时，默认 24）
+ *
  * 没有截止时间的返回 **false**（算不出来就说不是，不硬判「快到了」）。
+ *
+ * ⚠️ 窗口必须走参数，不要在调用侧「把 now 往前推」来假装放宽窗口——
+ * 早先 `cxa work --due --hours 100` 就是这么写的，结果 now 被推早 76 小时，
+ * 反而**更难**命中，`--hours` 完全失效（实测 100 小时也报「0 条」才发现）。
  */
-export function isDueSoon(endAt, now = Date.now()) {
+export function isDueSoon(endAt, now = Date.now(), windowHours = 24) {
   const due = parseDeadline(endAt);
   if (due === null) return false;
   const ms = due - now;
-  return ms >= 0 && ms <= 24 * 3600000;
+  return ms >= 0 && ms <= Number(windowHours) * 3600000;
 }
 
 /**

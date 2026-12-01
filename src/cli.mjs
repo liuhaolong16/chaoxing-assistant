@@ -84,7 +84,7 @@ import {
 import { autoRelogin, loginReasonText } from './auth/password-login.mjs';
 import { fetchCourseStats } from './api/stats.mjs';
 import { fetchSignin } from './api/signin.mjs';
-import { fetchWorkList, workToICS, rankUrgent, formatDue } from './api/work.mjs';
+import { fetchWorkList, workToICS, rankUrgent, formatDue, isDueSoon } from './api/work.mjs';
 import { fetchExamList, examToICS } from './api/examlist.mjs';
 import { fetchScoreSummary } from './api/score.mjs';
 import { fetchToday } from './api/today.mjs';
@@ -229,6 +229,7 @@ cxa push [status|set <url>|off|test]       回传通道（AI 可自己配）：�
 cxa wrongs [add|due|list|review|stats]  错题本：今天该看哪几道（Leitner 1/3/7/15/30 天，本地存）
   cxa work --cid <id> --clz <id> [--ics <目录>]  作业列表（只读）：状态/分数/截止；--ics 导出手机日历提醒
   cxa work --all [--limit N] [--ics <目录>]  跨课汇总待处理作业（默认 5 门，优先有作业通知的课）
+  cxa work --due [--hours N]  只列「N 小时内到期且没过期」的作业（默认 24 小时），按剩余时间升序
   cxa examlist --cid <id> --clz <id> [--ics <目录>]  课程考试列表（只读）：状态/时间/分数；--ics 导出手机日历
   cxa examlist --all [--limit N] [--ics <目录>]  跨课汇总待处理考试（默认 5 门，优先有考试通知的课）
   cxa score --cid <id> --clz <id>         成绩汇总（只读）：作业分 + 考试分（均值/最值；不编绩点）
@@ -4557,11 +4558,19 @@ async function cmdWork() {
         continue;
       }
       const todo = s.works.filter((w) => w.status === '待做' || w.status === '待批阅');
+      // --due：只留「N 小时内到期且没过期」。用纯函数 isDueSoon 判，不在这里自己算时间。
+      const dueHours = Number(arg('hours') || 24);
+      const dueFilter = (w) => isDueSoon(w.endAt, Date.now(), dueHours);
+      const shown = has('due') ? todo.filter(dueFilter) : todo;
+      if (has('due') && !shown.length) {
+        log(`\n【${s.course}】${dueHours} 小时内没有到期的作业`);
+        continue;
+      }
       // 「待批阅」是已提交、老师待批改——学生不用动，不能和「待做」混成一个数
       const doCount = s.works.filter((w) => w.status === '待做').length;
       const reviewCount = s.works.filter((w) => w.status === '待批阅').length;
       log(`\n【${s.course}】共 ${s.works.length} 条 · 待做 ${doCount} · 待批阅 ${reviewCount}`);
-      for (const w of todo) log(`  [${w.status}] ${w.title} · 截止 ${w.endAt}${dueSuffix(w.endAt)}`);
+      for (const w of shown) log(`  [${w.status}] ${w.title} · 截止 ${w.endAt}${dueSuffix(w.endAt)}`);
     }
     return 0;
   }
@@ -4591,8 +4600,29 @@ async function cmdWork() {
       log('（手机日历导入后，每条截止前 24 小时提醒）');
       return 0;
     }
-    log(`课程: ${rc.course.name || courseId} · 作业 ${r.works.length} 条`);
-    for (const w of r.works) {
+    // --due：只留「N 小时内到期且没过期」。判据用纯函数 isDueSoon，不在这里自己算时间。
+    const dueHours = Number(arg('hours') || 24);
+    const dueFilter = (w) => isDueSoon(w.endAt, Date.now(), dueHours);
+    const shown = has('due') ? r.works.filter(dueFilter) : r.works;
+    if (has('due')) {
+      log(
+        `课程: ${rc.course.name || courseId} · ${dueHours} 小时内到期的作业 ${shown.length} 条` +
+          `（全部 ${r.works.length} 条）`,
+      );
+      if (!shown.length) {
+        log(`${dueHours} 小时内没有到期的作业——但别只看这一条，下面这条命令能看全部：`);
+        log('  cxa work --cid … --clz …   （不带 --due 就是全量）');
+      }
+    } else {
+      log(`课程: ${rc.course.name || courseId} · 作业 ${r.works.length} 条`);
+    }
+    // 快到期排序：剩余时间升序（算不出的排最后，不参与比较）
+    const ordered = [...shown].sort((a, b) => {
+      const ta = a.endAt ? new Date(a.endAt.replace(/-/g, '/')).getTime() : Infinity;
+      const tb = b.endAt ? new Date(b.endAt.replace(/-/g, '/')).getTime() : Infinity;
+      return ta - tb;
+    });
+    for (const w of ordered) {
       const score = w.score != null ? ` ${w.score}分` : '';
       log(`  [${w.status}${score}] ${w.title}`);
       log(`      截止 ${w.endAt}${dueSuffix(w.endAt)}`);

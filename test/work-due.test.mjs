@@ -33,3 +33,14 @@ test('isDueSoon：24 小时内为 true，超过为 false，无截止时间为 fa
   assert.equal(isDueSoon('', NOW), false);
   assert.equal(isDueSoon('2026-11-30 12:00', NOW), false);
 });
+
+// 回归：`--hours N` 曾完全失效——调用侧靠「把 now 往前推」来假装放宽窗口，
+// 结果窗口越小（推得越早）反而越难命中。现在窗口是独立参数，必须能真放宽。
+test('isDueSoon：windowHours 参数能真正放宽窗口（--hours 的回归）', () => {
+  const due = '2026-12-02 13:00'; // 距 NOW 25 小时
+  assert.equal(isDueSoon(due, NOW), false, '默认 24 小时窗口不该命中 25 小时外的');
+  assert.equal(isDueSoon(due, NOW, 26), true, '26 小时窗口应当命中');
+  assert.equal(isDueSoon(due, NOW, 100), true, '100 小时窗口更该命中');
+  // 窗口不能反过来把「已过期」算进来
+  assert.equal(isDueSoon('2026-11-30 12:00', NOW, 10000), false, '已过期永远不算 due');
+});

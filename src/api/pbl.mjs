@@ -4,7 +4,7 @@
  * 真实结构（2026-11-29 探针）：
  *   课程首页「分组任务(PBL)」→
  *   //mobilelearn.chaoxing.com/page/renwuNew/stuRenwuList?courseid=&clazzid=&fid=&cpi=
- *   页面 bodyText 形如：「氢能与燃料电池(专业课)-理论002 打开旧版 暂无任务」
+ *   页面 bodyText 形如：「课程甲(专业课)-理论002 打开旧版 暂无任务」
  *
  * 边界：当前两门课都是「暂无任务」，**任务条目的行结构未验证**。
  * 所以 hasTasks=true 时只返回页面原文（text），不做假解析——等有任务数据再写解析。

@@ -134,7 +134,7 @@ MCP 冒烟（本轮用的探针，可复用）：`D:\DeepSeek\_probe\mcp-push-pr
 
    ```json
    {"schema":1,"source":"cxstudy-launcher","ts":"2026-12-01 16:57:15",
-    "version":"0.22.26","machine":"LAPTOP-NQ70RSVC","action":"idle",
+    "version":"0.22.26","machine":"HOST-EXAMPLE","action":"idle",
     "watchStatus":"test","done":"0","total":"0","courseId":"267033648","pushEnabled":true}
    ```
 

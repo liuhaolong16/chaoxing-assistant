@@ -25,7 +25,7 @@
 | `cxa ext status` | 16（6 失败） | 直接跑 | ✓ 1 个 profile 可用，扩展 v0.3.1 启用中 |
 | `cxa digest --dir <_text>` | 12 | 拿真实 `_text` 目录跑 | ✓ 15 份课件 → 122 页 / **77 道题**（选择 47 / 判断 19 / 计算 8 / 问答 3） |
 | `cxa handout --dir <_text>` | 1 | 同上 | ✓ 生成「材料包 + 给 AI 的指令」 |
-| `cxa exam --course 氢能与燃料电池` | 5（3 失败） | 直接跑 | ✓ 走通（课件 0 份是因为没先 `--download`） |
+| `cxa exam --course 课程甲` | 5（3 失败） | 直接跑 | ✓ 走通（课件 0 份是因为没先 `--download`） |
 | `cxa discuss --cid --clz --cpi` | 2 | 直接跑 | ✓ 讨论页加载正常，**0 条**（与 54/54 全空的结论一致） |
 | `cxa mcp` | 0 | 按 selftest 的方式 spawn + `tools/list` | ✓ 返回 **23 个工具** |
 

@@ -15,7 +15,7 @@
 | `cxa examlist` | ✓ | 19.6s | ok | {"ok":true,"exams":[{"title":"新建试卷20261102215416","startAt":"2026-11-03 18:00","endAt":"2026-11-10 18:00","sta |
 | `cxa score` | ✓ | 28.8s | ok | {"ok":true,"work":{"total":10,"scored":7,"scores":[80,92,100,90,94.4,85.8,89.9],"avg":90.29999999999998,"max": |
 | `cxa score` | ✓ | 56.5s | ok | {"ok":true,"file":".probe-tmp\\score-2026-11-29.csv","courses":2} |
-| `cxa pbl` | ✓ | 19.7s | ok | {"ok":true,"hasTasks":false,"text":"氢能与燃料电池(专业课)-理论002 打开旧版 暂无任务","title":"分组任务"} |
+| `cxa pbl` | ✓ | 19.7s | ok | {"ok":true,"hasTasks":false,"text":"课程甲(专业课)-理论002 打开旧版 暂无任务","title":"分组任务"} |
 | `cxa inbox` | ✓ | 19.7s | ok | {"ok":true,"messages":[{"title":"作业:《现代仪器分析》第五章 原子吸收法（2）","time":"11-28(星期六) 21:24","from":"学习通知","readCount": |
 | `cxa exams` | ✓ | 0.7s | ok | { |
 | `cxa notices` | ✓ | 0.4s | ok | { |

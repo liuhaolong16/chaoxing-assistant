@@ -19,7 +19,7 @@
 | `brief` / `plan` / `info cet` / `info sources` | ✓ exit 0 |
 | `library where --class TP242` / `library zones` | ✓ exit 0（3 楼东·工业技术借阅Ⅱ区） |
 | `setup --dry-run --json` / `heal` 预演 | ✓ exit 0 |
-| `materials --course 氢能与燃料电池` | ✓ 资料区根目录 0 项（待确认，见问题 3） |
+| `materials --course 课程甲` | ✓ 资料区根目录 0 项（待确认，见问题 3） |
 | `chapters --cid 267033648 --clz 154532263` | ✓ 8.8s，0/117，165 个知识点 |
 | `pan` | ✓ 9.8s，云盘根目录 2 项 |
 

@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { parseStatsText } from '../src/api/stats.mjs';
 
 /**
- * 夹具取自 2026-11-29 真实探针（氢能与燃料电池，statistics-std 页正文片段）。
+ * 夹具取自 2026-11-29 真实探针（课程甲，statistics-std 页正文片段）。
  * 只保留解析需要的片段，不复制整页。
  */
 const REAL =

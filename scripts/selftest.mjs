@@ -102,6 +102,17 @@ console.log('\n[3/8] 密钥扫描');
 const s = run(process.execPath, ['scripts/scan-secrets.mjs']);
 record('密钥扫描', s.status === 0, s.status === 0 ? '未发现凭据' : (s.stderr || s.stdout || '').split('\n')[0]);
 
+  // 3.5 个人信息扫描：密钥扫描不认课程名/学号，这条专抓「别人的机器上会不会看到我的数据」
+  {
+    const p1 = spawnSync(process.execPath, [path.join(ROOT, 'scripts', 'scan-personal.mjs')], {
+      encoding: 'utf8',
+      timeout: 60000,
+    });
+    const o1 = (p1.stdout || '') + (p1.stderr || '');
+    const hits = (o1.match(/^\u2717 /gm) || []).length;
+    record('personal-data', p1.status === 0, hits ? `个人信息命中 ${hits} 处` : '源码/文档无个人信息');
+  }
+
 /* ---------------------------------------------------------------- 4. 命令表 */
 console.log('\n[4/8] CLI 命令');
 const usage = run(process.execPath, ['src/cli.mjs']);

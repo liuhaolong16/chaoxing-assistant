@@ -52,7 +52,12 @@ try {
   // 脱敏：把页面里出现的真实姓名换成占位（夹具要证明脱干净）
   let out = raw;
   const nameHits = [];
-  for (const n of ['刘昊龙', '宋艳艳']) {
+  // 要脱敏的人名由调用方给（--names a,b），不在脚本里写死任何真名
+  const NAMES = (process.env.CXA_REDACT_NAMES || process.argv[3] || '')
+    .split(',')
+    .map((x) => x.trim())
+    .filter(Boolean);
+  for (const n of NAMES) {
     if (out.includes(n)) {
       nameHits.push(n);
       out = out.split(n).join('某同学');
@@ -65,7 +70,7 @@ try {
   fs.writeFileSync(file, out, 'utf8');
 
   // 脱敏断言：替换过的名字一个都不许再出现
-  const leaked = ['刘昊龙', '宋艳艳'].filter((n) => fs.readFileSync(file, 'utf8').includes(n));
+  const leaked = NAMES.filter((n) => fs.readFileSync(file, 'utf8').includes(n));
   console.log(`已写 ${file}（${(out.length / 1024).toFixed(1)} KB）`);
   console.log(`脱敏替换：${nameHits.join(' / ') || '（页面里没有已知姓名）'}`);
   console.log(leaked.length ? `✗ 仍有未脱敏姓名：${leaked.join(',')}` : '✓ 脱敏断言通过：已知姓名 0 处');

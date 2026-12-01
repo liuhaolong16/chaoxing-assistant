@@ -45,7 +45,7 @@ test('flattenTaskPoints: 一个知识点多个任务点摊成多行，gui workId
           type: 'workid',
           jobid: 'work-7bcb66fa241d49faa5f22c5f6d07d08f',
           workId: '7bcb66fa241d49faa5f22c5f6d07d08f',
-          title: '第一章氢能概述',
+          title: '第一章课程甲概述',
           worktype: 'workA',
         },
       ],
@@ -57,7 +57,7 @@ test('flattenTaskPoints: 一个知识点多个任务点摊成多行，gui workId
   assert.equal(rows[1].kind, 'workid');
   assert.equal(rows[1].state, 'needs-answer');
   assert.equal(rows[1].workId, '7bcb66fa241d49faa5f22c5f6d07d08f');
-  assert.equal(rows[1].name, '第一章氢能概述');
+  assert.equal(rows[1].name, '第一章课程甲概述');
   assert.equal(rows[1].title, '1.7 氢的循环利用 3', '行上的 title 是知识点标题，name 才是任务点标题');
 });
 

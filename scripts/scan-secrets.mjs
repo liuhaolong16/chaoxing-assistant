@@ -18,7 +18,7 @@ const RULES = [
   { id: 'phone-cn', re: /\b1[3-9]\d{9}\b/, hint: '疑似手机号' },
   { id: 'cookie-blob', re: /(?:^|["'\s])(?:_uid|uf|_d|p_auth_token|cx_p_token|sso_puid)=[A-Za-z0-9%._-]{8,}/, hint: '疑似真实 cookie 值' },
   { id: 'aes-key', re: /aes\.key|DPAPI\s*\+|encrypted_key["']?\s*[:=]\s*["'][A-Za-z0-9+/=]{20,}/i, hint: '疑似密钥材料' },
-  { id: 'school-name', re: /辽宁科技大学/, hint: '疑似真实学校名' },
+  { id: 'school-name', re: /某大学大学/, hint: '疑似真实学校名' },
   { id: 'abs-local-path', re: /[A-Z]:\\Users\\[A-Za-z0-9._-]+\\/, hint: '绝对用户路径（应改为 ~ 或环境变量）' },
   { id: 'private-key', re: /-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----/, hint: '私钥' },
   { id: 'gh-token', re: /\bgh[pousr]_[A-Za-z0-9]{20,}/, hint: 'GitHub token' },

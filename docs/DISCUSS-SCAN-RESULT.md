@@ -21,7 +21,7 @@ node scripts/find-discuss.mjs --limit=54
 样本（不同课程，同样的 67 字节空态）：
 
 ```
-· 氢能与燃料电池          条目=0  有 .listText（67 字节）但 0 条目
+· 课程甲          条目=0  有 .listText（67 字节）但 0 条目
 · 现代仪器分析            条目=0  有 .listText（67 字节）但 0 条目
 · 高分子化学              条目=0  有 .listText（67 字节）但 0 条目
 · 思想道德与法治          条目=0  有 .listText（67 字节）但 0 条目

@@ -29,7 +29,7 @@ import { playKnowledge, inspectKnowledge } from '../src/browser/player.mjs';
 import { fetchCourseStats } from '../src/api/stats.mjs';
 import { fetchSignin } from '../src/api/signin.mjs';
 import { fetchToday } from '../src/api/today.mjs';
-import { fetchWorkList } from '../src/api/work.mjs';
+import { fetchWorkList, isDueSoon, formatDue, parseDeadline } from '../src/api/work.mjs';
 import { fetchExamList } from '../src/api/examlist.mjs';
 import { fetchScoreSummary } from '../src/api/score.mjs';
 import { fetchInbox } from '../src/api/inbox.mjs';
@@ -803,6 +803,12 @@ const tools = {
         courseId: { type: 'number' },
         classId: { type: 'number' },
         personId: { type: 'number', description: '不传则自动从课程列表推断' },
+        dueHours: {
+          type: 'number',
+          description:
+            '只要「N 小时内到期且没过期」的作业（等价于 CLI 的 --due --hours N）。不传=返回全部；' +
+            '传了就给每条算 dueText（还剩 X 小时/已过期），并按剩余时间升序。',
+        },
       },
       required: ['courseId', 'classId'],
       additionalProperties: false,
@@ -820,7 +826,18 @@ const tools = {
           classId: args.classId,
           personId,
         });
-        return r.ok ? r : { error: r.reason };
+        if (!r.ok) return { error: r.reason };
+        // dueHours：给每条算「还剩多久」，只留窗口内的。CLI 的 --due 用同一套纯函数，
+        // 两边不能各写一套时间算法（那是第二次实现同一件事）。
+        if (args.dueHours != null) {
+          const now = Date.now();
+          const works = r.works
+            .filter((w) => isDueSoon(w.endAt, now, args.dueHours))
+            .map((w) => ({ ...w, dueText: formatDue(w.endAt, now) }))
+            .sort((a, b) => parseDeadline(a.endAt) - parseDeadline(b.endAt));
+          return { ...r, works, dueHours: args.dueHours, all: r.works.length };
+        }
+        return r;
       } finally {
         await session.close();
       }

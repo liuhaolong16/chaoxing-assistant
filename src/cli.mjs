@@ -30,7 +30,7 @@ import { request, ENDPOINTS } from './api/client.mjs';
 import { fetchDiscuss, fetchPostForm, buildPostPayload, maskPayload, submitPost } from './api/discuss.mjs';
 import { listExams, pendingExams } from './api/exams.mjs';
 import { listMaterials, findMaterials, downloadMaterial, flattenMaterials } from './api/materials.mjs';
-import { fetchSchedule, expandOccurrences, toICS, formatWeek, weekOfDate, lessonsOnDate, freeSlotsOnDate } from './api/schedule.mjs';
+import { fetchSchedule, expandOccurrences, toICS, formatWeek, weekOfDate, lessonsOnDate, freeSlotsOnDate, signinWindows, windowState } from './api/schedule.mjs';
 import { CHANNELS, notify } from './notify/channels.mjs';
 import { resolveConfig, saveConfig, describeConfig, CONFIG_PATH } from './notify/config.mjs';
 import { fetchNoticesPage, fetchAllNotices, pickWorkItems } from './api/notices.mjs';
@@ -177,6 +177,8 @@ const USAGE = `
   cxa discuss --cid <id> --clz <id>         课程讨论区（只读）：判空 / 取条目区原文（不解析字段）
   cxa discuss ... --post <标题> --content <正文>   发帖：**默认只预演**，加 --yes 才真发（不可撤回）
   cxa signin --cid <id> --clz <id> [--watch [--push]]  签到/活动状态（只读）；--watch 轮询，--push 有新活动推手机
+cxa signin --next [--before 15] [--after 15]         按课表算「今天哪些时段值得查签到」（不开浏览器）
+cxa signin --watch --windowed [--wait]               只在上述时段里轮询（时段外不开浏览器）
   cxa exams [--all] [--json]               未结束的考试安排（--all 看全部历史）
   cxa schedule [--week n] [--ics <目录>]   课表；--ics 导出全学期 .ics 给日历导入（带提前提醒）
       --today / --tomorrow                今天/明天上什么课 + 空闲时段
@@ -2101,10 +2103,80 @@ async function cmdDiscuss() {
 
 /** 签到/课堂活动状态（只读）：进行中活动 + 已结束历史。不代签。 */
 async function cmdSignin() {
+  // --next：只看「今天哪些时段值得查签到」，不开浏览器（课表是纯 HTTP）
+  if (has('next')) {
+    const t = await fetchToday({});
+    // 注意：fetchToday 成功时**没有** ok 字段（返回 {date,weekday,lessons,...}），
+    // 只有失败才返回 {ok:false, reason}。用 `if (!t.ok)` 判断会把成功当失败（本轮踩到，报 ✖ undefined）。
+    if (t && t.ok === false) fail(t.reason || '课表读取失败');
+    const before = Number(arg('before') || 15);
+    const after = Number(arg('after') || 15);
+    const wins = signinWindows(t.lessons, { before, after });
+    const now = new Date();
+    const nowMin = now.getHours() * 60 + now.getMinutes();
+    const st = windowState(wins, nowMin);
+    const hhmm = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+    if (has('json')) {
+      log(JSON.stringify({ now: hhmm, windows: wins, ...st }));
+      return 0;
+    }
+    if (!wins.length) {
+      log('今天没有课，也就没有可推断的签到窗口（老师临时发的那种不在推断内）。');
+      return 0;
+    }
+    log(`今天 ${wins.length} 个「值得查签到」的时段（每节课前后各 ${before}/${after} 分钟，重叠已合并）：`);
+    for (const w of wins) {
+      const who = w.names.filter(Boolean).slice(0, 2).join(' / ');
+      log(`  ${w.start}-${w.end}  ${who}`);
+    }
+    log('');
+    if (st.inWindow) {
+      log(`▶ 现在就在窗口里（到 ${st.current.end}）。查一次：cxa signin --cid <id> --clz <id>`);
+    } else if (st.next) {
+      log(`· 不在窗口里，下一个 ${st.next.start} 开始（还有 ${st.minutesUntilNext} 分钟）。`);
+    } else {
+      log('· 今天的窗口都过完了。');
+    }
+    log('想实时（只在这个时段里查）：cxa signin --watch --windowed --cid <id> --clz <id>');
+    return 0;
+  }
+
   const rc = await resolveCourseArg();
   if (!rc.ok) fail(rc.reason);
   const courseId = rc.course.courseId;
   const classId = rc.course.clazzId;
+
+  // --watch --windowed：先按课表判断「现在值不值得开浏览器」。
+  // 开一次浏览器要几秒且会占一个 Chrome，所以不在窗口内就别开（这是这个参数的全部意义）。
+  let wins = null;
+  if (has('watch') && has('windowed')) {
+    try {
+      const t = await fetchToday({});
+      if (t && t.ok === false) log(`⚠ 课表读不到（${t.reason || '未知'}），退化为全天轮询`);
+      else wins = signinWindows(t.lessons, { before: Number(arg('before') || 15), after: Number(arg('after') || 15) });
+    } catch (e) {
+      log(`⚠ 课表异常（${e.message}），退化为全天轮询`);
+    }
+    if (wins && wins.length) {
+      const now = new Date();
+      const st = windowState(wins, now.getHours() * 60 + now.getMinutes());
+      if (!st.inWindow) {
+        const when = st.next ? `下一个窗口 ${st.next.start}-${st.next.end}（${st.minutesUntilNext} 分钟后）` : '今天已经没有窗口了';
+        log(`· ${when} —— 现在不开浏览器。`);
+        if (!has('wait')) {
+          log('  想让它等到那个时段再开始：加 --wait（会一直挂着，Ctrl+C 退出）');
+          return 0;
+        }
+        const sleepMs = Math.max(1000, (st.minutesUntilNext || 0) * 60000);
+        if (sleepMs > 6 * 3600 * 1000) {
+          log('  离得太远（>6 小时），不挂着了。到点再跑。');
+          return 0;
+        }
+        log(`  等到 ${st.next.start} 再开始（最多等 ${Math.round(sleepMs / 60000)} 分钟）…`);
+        await new Promise((r) => setTimeout(r, sleepMs));
+      }
+    }
+  }
 
   const session = await ChromeSession.launch({ headless: !has('headed'), cookies: loadCookies() });
   try {

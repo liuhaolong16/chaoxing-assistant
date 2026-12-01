@@ -301,6 +301,78 @@ function simpleHash(s) {
  *   alarmMinutes 默认 20（大学课间换楼常常要走 10 分钟）；传 0 或 noAlarm 则不加提醒
  * @returns {string}
  */
+/** 分钟数 → "HH:MM"（超 24h 折回，只用于「比时间」）。 */
+export function minutesToHHMM(min) {
+  const m = ((Math.round(Number(min) || 0) % 1440) + 1440) % 1440;
+  return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+}
+
+/** "HH:MM" / "H:MM" → 分钟；解析不出返回 null（不猜）。 */
+export function hhmmToMinutes(text) {
+  const m = String(text || '').match(/(\d{1,2}):(\d{2})/);
+  if (!m) return null;
+  const h = Number(m[1]);
+  const mm = Number(m[2]);
+  if (h > 24 || mm > 59) return null;
+  return h * 60 + mm;
+}
+
+/**
+ * 纯函数：按课表推断「可能有人发起签到」的时间窗。
+ *
+ * 依据只有一条：老师几乎都在上课时段前后发签到。所以窗口 = 每节课
+ * [开始 − before, 结束 + after]，重叠的合并（连堂课 08:00-09:50 不该出两个窗）。
+ *
+ * **不推断「签到一定发生」**：窗口只是「值得查一次的时段」，查不到就是没有。
+ * `--windowed` 只是省掉无谓轮询，不改变判定逻辑。
+ */
+export function signinWindows(lessons, { before = 15, after = 15 } = {}) {
+  const spans = [];
+  for (const l of lessons || []) {
+    const s = hhmmToMinutes(l.start);
+    const e = hhmmToMinutes(l.end);
+    if (s === null || e === null || e <= s) continue;
+    spans.push({ from: Math.max(0, s - before), to: Math.min(1440, e + after), name: l.name || '' });
+  }
+  spans.sort((a, b) => a.from - b.from || a.to - b.to);
+  const merged = [];
+  for (const sp of spans) {
+    const last = merged[merged.length - 1];
+    if (last && sp.from <= last.to) {
+      last.to = Math.max(last.to, sp.to);
+      if (sp.name) last.names.push(sp.name);
+    } else {
+      merged.push({ from: sp.from, to: sp.to, names: sp.name ? [sp.name] : [] });
+    }
+  }
+  return merged.map((w) => ({
+    startMin: w.from,
+    endMin: w.to,
+    start: minutesToHHMM(w.from),
+    end: minutesToHHMM(w.to),
+    names: w.names,
+  }));
+}
+
+/**
+ * 纯函数：现在落在哪个窗里 / 下一个窗什么时候。
+ * @param {Array} windows signinWindows 的结果
+ * @param {number} nowMin 当前分钟数（0-1439）
+ */
+export function windowState(windows, nowMin) {
+  const ws = windows || [];
+  const current = ws.find((w) => nowMin >= w.startMin && nowMin < w.endMin) || null;
+  if (current) return { inWindow: true, current, next: null, minutesUntilNext: 0 };
+  const upcoming = ws.filter((w) => w.startMin > nowMin).sort((a, b) => a.startMin - b.startMin);
+  const next = upcoming[0] || null;
+  return {
+    inWindow: false,
+    current: null,
+    next,
+    minutesUntilNext: next ? next.startMin - nowMin : null,
+  };
+}
+
 export function toICS(occurrences, opts = {}) {
   const now = new Date();
   const p = (n) => String(n).padStart(2, '0');

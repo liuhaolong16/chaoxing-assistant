@@ -2,7 +2,7 @@
   "$comment": "本文件是「机器可读层」：任何 AI 客户端可以不读 Markdown，直接解析这里拿到能力清单。改命令时**必须同步这里**，否则 scripts/selftest.mjs 的一致性门会红。",
   "schemaVersion": "1",
   "contractVersion": "1.5.0",
-  "pkgVersion": "0.22.0",
+  "pkgVersion": "0.22.2",
   "entrypoints": {
     "cli": "cxa",
     "cliAlias": "cxstudy",
@@ -176,7 +176,7 @@
       "kind": "read",
       "since": "0.12.0",
       "stability": "beta",
-      "summary": "签到/课堂活动状态（只读）：进行中活动 + 已结束历史（类型/子类型/结束时间）。不代签。",
+      "summary": "签到/课堂活动（只读）：进行中 + 已结束；--watch 轮询、--push 推手机；--next 按课表算「今天哪些时段值得查签到」（不开浏览器）；--watch --windowed 只在这些时段里轮询。",
       "inputs": {
         "required": [
           "--cid",
@@ -184,13 +184,18 @@
         ],
         "optional": [
           "--json",
-          "--cpi"
+          "--cpi",
+          "--next",
+          "--windowed",
+          "--wait",
+          "--before",
+          "--after"
         ],
         "onMissing": "报错退出"
       },
       "returns": {
-        "ok": "{ok, ongoing:[{id,type,sub,endAt,icon}], finished:[...]}",
-        "caveat": "只读状态，不代替用户签到；签到需本人按老师要求完成。"
+        "ok": "{ok, ongoing:[...], finished:[...]}；--next 时返回 {now, windows:[{start,end,names}], inWindow, current, next, minutesUntilNext}",
+        "caveat": "窗口只是「值得查一次的时段」（每节课前后各 15 分钟，重叠合并），不表示一定有签到；--windowed 时段外不开浏览器。"
       }
     },
     {

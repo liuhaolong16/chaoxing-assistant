@@ -83,6 +83,7 @@ namespace CxStudySetup
         {
             ParseArgs();
             Text = "超星小助手 · 安装";
+            try { Icon = System.Drawing.Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch { }
             Width = 520; Height = 200;
             StartPosition = FormStartPosition.CenterScreen;
             FormBorderStyle = FormBorderStyle.FixedDialog;
@@ -177,12 +178,12 @@ namespace CxStudySetup
 
                 SetStatus("创建快捷方式…", 85);
                 string launcher = Path.Combine(dst, "Launcher.exe");
-                Process.Start("powershell", "-NoProfile -ExecutionPolicy Bypass -Command \"$d='" + dst.Replace("'", "''") + "'; $w=New-Object -ComObject WScript.Shell; foreach($dir in @([Environment]::GetFolderPath('Desktop'),[Environment]::GetFolderPath('Programs'))){ $s=$w.CreateShortcut((Join-Path $dir 'cxstudy.lnk')); $s.TargetPath=(Join-Path $d 'Launcher.exe'); $s.WorkingDirectory=$d; $s.Save() }\"").WaitForExit();
+                Process.Start("powershell", "-NoProfile -ExecutionPolicy Bypass -Command \"$d='" + dst.Replace("'", "''") + "'; $w=New-Object -ComObject WScript.Shell; foreach($dir in @([Environment]::GetFolderPath('Desktop'),[Environment]::GetFolderPath('Programs'))){ $s=$w.CreateShortcut((Join-Path $dir '超星小助手.lnk')); $s.TargetPath=(Join-Path $d 'Launcher.exe'); $s.WorkingDirectory=$d; $s.IconLocation=(Join-Path $d 'Launcher.exe') + ',0'; $s.Description='超星小助手 - 学习通课程助手'; $s.Save(); $old=Join-Path $dir 'cxstudy.lnk'; if(Test-Path $old){Remove-Item $old -Force} }\"").WaitForExit();
 
                 SetStatus("完成，正在启动…", 100);
                 Process.Start(launcher);
                 if (silent) { Console.WriteLine("installed: " + dst); Environment.Exit(0); }
-                BeginInvoke(new Action(delegate { MessageBox.Show(this, "装好了。桌面/开始菜单有 cxstudy 快捷方式。", "完成", MessageBoxButtons.OK, MessageBoxIcon.Information); Close(); }));
+                BeginInvoke(new Action(delegate { MessageBox.Show(this, "装好了。桌面和开始菜单里有“超星小助手”快捷方式。", "完成", MessageBoxButtons.OK, MessageBoxIcon.Information); Close(); }));
             }
             catch (Exception ex)
             {

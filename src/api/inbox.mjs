@@ -43,7 +43,7 @@ export function parseInbox(text) {
  * 打开个人空间拿收件箱入口（href 带 s 签名），再打开读正文。
  * @returns {Promise<{ok:boolean, reason?:string, messages?:Array, title?:string}>}
  */
-export async function fetchInbox(session, { waitMs = 9000 } = {}) {
+export async function fetchInbox(session, { waitMs = 9000, pages = 1 } = {}) {
   await session.goto(ENDPOINTS.space || 'https://i.mooc.chaoxing.com/', waitMs);
 
   // 收件箱入口的 href 是 `javascript:switchM('...','https://notice.chaoxing.com/...')`，
@@ -61,17 +61,63 @@ export async function fetchInbox(session, { waitMs = 9000 } = {}) {
   }
 
   await session.goto(href, waitMs);
-  const data = await session.evaluateJson(`JSON.stringify({
-    title: document.title,
-    text: document.body ? document.body.innerText.replace(/\\s+/g, ' ') : ''
-  })`);
+
+  const grab = () =>
+    session.evaluateJson(`JSON.stringify({
+      title: document.title,
+      text: document.body ? document.body.innerText.replace(/\\s+/g, ' ') : ''
+    })`);
+
+  let data = await grab();
   if (!data || typeof data.text !== 'string') {
     return { ok: false, reason: '收件箱页没有读到正文（可能被登录墙拦截）' };
   }
 
-  const messages = parseInbox(data.text);
-  if (!messages.length && !/收件箱|发件人/.test(data.text)) {
-    return { ok: false, reason: '收件箱页结构可能变了（既没有消息也没有「收件箱」字样）', text: data.text.slice(0, 300) };
+  // 合并 + 去重：消息没有稳定 id，用「标题 + 时间」当键（同一封信这两个值不会变）
+  const seen = new Set();
+  const merged = [];
+  const add = (msgs) => {
+    for (const m of msgs) {
+      const k = `${m.title}|${m.time}`;
+      if (seen.has(k)) continue;
+      seen.add(k);
+      merged.push(m);
+    }
+  };
+  add(parseInbox(data.text));
+
+  // 翻页：收件箱是「点击加载更多」式的追加加载，不是页码。
+  // 有界重试——最多 pages-1 次；**点了以后消息数没涨就停**，不无限点。
+  let pagesRead = 1;
+  let hasMore = /点击加载更多/.test(data.text);
+  const want = Math.max(1, Number(pages) || 1);
+  while (hasMore && pagesRead < want) {
+    const before = merged.length;
+    const clicked = await session.evaluate(`(function () {
+      var els = document.querySelectorAll('a, span, div, button');
+      for (var i = 0; i < els.length; i++) {
+        var t = (els[i].innerText || '').trim();
+        if (t === '点击加载更多' || t === '加载更多') { els[i].click(); return 'clicked'; }
+      }
+      return 'notfound';
+    })()`);
+    if (clicked !== 'clicked') break;
+    await new Promise((r) => setTimeout(r, 1600));
+    const next = await grab();
+    if (!next || typeof next.text !== 'string') break;
+    add(parseInbox(next.text));
+    pagesRead += 1;
+    hasMore = /点击加载更多/.test(next.text);
+    // 点了但没新消息 → 说明到底了或按钮是假的，停（不拿「点了几次」冒充「读了几页」）
+    if (merged.length === before) break;
   }
-  return { ok: true, messages, title: data.title, hasMore: /点击加载更多/.test(data.text) };
+
+  if (!merged.length && !/收件箱|发件人/.test(data.text)) {
+    return {
+      ok: false,
+      reason: '收件箱页结构可能变了（既没有消息也没有「收件箱」字样）',
+      text: data.text.slice(0, 300),
+    };
+  }
+  return { ok: true, messages: merged, title: data.title, hasMore, pagesRead };
 }

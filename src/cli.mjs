@@ -241,7 +241,7 @@ cxa wrongs [add|due|list|review|stats]  错题本：今天该看哪几道（Leit
                                           跨课成绩总览（默认 5 门，优先有作业/考试通知的课）；
                                           --csv 另存一份表格（含 BOM，Excel/WPS 直接打开）
   cxa pbl --cid <id> --clz <id>           分组任务(PBL)列表（只读；有任务时输出页面原文，不假解析）
-  cxa inbox [--json]                      收件箱/站内信（只读）：标题/时间/发件人/已读统计
+  cxa inbox [--pages N] [--json]          收件箱/站内信（只读）：标题/时间/发件人/已读统计；--pages 翻更多页
   cxa doctor [--cid --clz]                能力自检：登录/课程/章节/统计/签到各跑一次真实请求
   cxa doctor --full                       再加跑 pbl / inbox / today（约多 60 秒）
   cxa check [--cid --clz] [--before a --after b --total n] [--evidence-dir <目录>]
@@ -4910,7 +4910,7 @@ async function cmdPbl() {
 async function cmdInbox() {
   const session = await ChromeSession.launch({ headless: !has('headed'), cookies: loadCookies() });
   try {
-    const r = await fetchInbox(session);
+    const r = await fetchInbox(session, { pages: num('pages', 1) });
     if (!r.ok) {
       log('✖ ' + r.reason);
       if (r.text) log('页面开头: ' + String(r.text).slice(0, 200));
@@ -4920,7 +4920,11 @@ async function cmdInbox() {
       log(JSON.stringify(r));
       return 0;
     }
-    log(`收件箱 ${r.messages.length} 条${r.hasMore ? '（页面还有更多，需点「加载更多」）' : ''}`);
+    const pageNote = r.pagesRead > 1 ? `（翻了 ${r.pagesRead} 页）` : '';
+    log(
+      `收件箱 ${r.messages.length} 条${pageNote}` +
+        (r.hasMore ? ' · **还有更多**：加 --pages N 继续翻（例如 `cxa inbox --pages 5`）' : ''),
+    );
     for (const m of r.messages) {
       const rc = m.readCount != null ? `  已读 ${m.readCount}/${m.totalCount}` : '';
       log(`  ${m.time}  [${m.from}] ${m.title}${rc}`);

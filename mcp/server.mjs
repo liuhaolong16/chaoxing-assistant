@@ -945,17 +945,23 @@ const tools = {
   cx_inbox: {
     description:
       '收件箱 / 站内信（只读）：标题 / 时间 / 发件人 / 群发已读统计。需要浏览器，约 10 秒。' +
-      '**不代发、不标已读、不删信**；只含首屏 20 条，hasMore 显形。',
+      '**不代发、不标已读、不删信**。默认只读首屏；传 pages>1 会点「加载更多」继续翻' +
+      '（有界：点了没新消息就停，不会无限点）。pagesRead=实际翻了几页，hasMore=还有没有。',
     inputSchema: {
       type: 'object',
-      properties: {},
+      properties: {
+        pages: {
+          type: 'number',
+          description: '翻几页（默认 1 = 只读首屏）。实测 --pages 3 能从 20 条读到 59 条。',
+        },
+      },
       additionalProperties: false,
     },
-    async run() {
+    async run(args) {
       const cookies = loadCookies();
       const session = await ChromeSession.launch({ headless: true, cookies });
       try {
-        const r = await fetchInbox(session);
+        const r = await fetchInbox(session, { pages: Number(args && args.pages) || 1 });
         return r.ok ? r : { error: r.reason };
       } finally {
         await session.close();

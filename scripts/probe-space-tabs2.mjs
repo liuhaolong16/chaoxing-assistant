@@ -31,12 +31,15 @@ async function mainIframe() {
 async function locateTab(label) {
   const raw = await session.evaluateJson(`JSON.stringify((function () {
     var want = ${JSON.stringify(label)};
-    var nodes = document.querySelectorAll('.menu-list-ul li, .menu-list-ul a, li, a');
-    for (var i = 0; i < nodes.length; i++) {
-      if ((nodes[i].innerText || '').trim() !== want) continue;
-      var r = nodes[i].getBoundingClientRect();
+    // 只认左侧菜单里**可见**的 li：页面里还有隐藏的同名节点，
+    // 之前「笔记」就匹配到了小组的活动列表，导致整条映射串位。
+    var menus = document.querySelectorAll('.menu-list-ul > li, .menu-list-ul > a');
+    for (var i = 0; i < menus.length; i++) {
+      if ((menus[i].innerText || '').trim() !== want) continue;
+      var r = menus[i].getBoundingClientRect();
       if (r.width <= 0 || r.height <= 0) continue;
-      return { ok: true, x: r.left + r.width / 2, y: r.top + r.height / 2, tag: nodes[i].tagName };
+      if (menus[i].offsetParent === null) continue;
+      return { ok: true, x: r.left + r.width / 2, y: r.top + r.height / 2, tag: menus[i].tagName };
     }
     return { ok: false };
   })())`);
@@ -47,6 +50,9 @@ try {
   await session.goto('https://i.chaoxing.com/base', 14000);
   const rows = [];
   for (const label of TABS) {
+    // 每次点击前回到 /base 重新定位：连续点击后页面可能弹遮罩/焦点被抢，
+    // 上一版就是因此让后 4 个 tab 全落到同一个 iframe。
+    await session.goto('https://i.chaoxing.com/base', 9000);
     const pos = await locateTab(label);
     if (!pos.ok) {
       rows.push({ label, ok: false });

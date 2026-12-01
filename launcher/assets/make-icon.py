@@ -1,6 +1,7 @@
 from PIL import Image, ImageDraw
 
-SRC = r"D:\DeepSeek\cxstudy-host-kit\launcher\assets\icon-raw.png"
+import sys
+SRC = sys.argv[1] if len(sys.argv) > 1 else r"D:\DeepSeek\cxstudy-host-kit\launcher\assets\icon-raw.png"
 OUT_PNG = r"D:\DeepSeek\cxstudy-host-kit\launcher\assets\icon.png"
 OUT_ICO = r"D:\DeepSeek\cxstudy-host-kit\launcher\assets\app.ico"
 

@@ -80,6 +80,7 @@ namespace CxStudyLauncher
         protected override void OnPaint(PaintEventArgs e)
         {
             e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
+            e.Graphics.TextRenderingHint = System.Drawing.Text.TextRenderingHint.AntiAliasGridFit;
             var r = new Rectangle(0, 0, Width - 1, Height - 1);
             Color fill, text, border;
             if (Primary)

@@ -92,10 +92,11 @@ node src/cli.mjs play --cid <id> --clz <id> --rate 2  # 默认后台 headless（
 | 作业截止进手机日历 | 每条截止前 24h 提醒（单课或跨课） | `cxa work --ics <目录>` |
 | 考试时间进手机日历 | 每场开始前 1h 提醒（单课或跨课） | `cxa examlist --ics <目录>` |
 | 自检 | 登录/课程/章节/统计/签到 各跑一次真实请求 | `cxa doctor` |
+| 交卷留底（防崩） | 提交前自动把「答案 + 入口」存本地 → 崩了用 `--answers <留底>` 重放，不用重想 | `cxa quiz --submit ... --yes`（留底自动） |
 
 > **表里是常用场景，不是全部命令**：另有 9 个没列——`setup`（环境+登录向导）、`remind`（提醒）、`inbox`（站内信）、`digest`（课件→复习手册）、`quiz`（取题/提交）、`library`（学校数据源）、`audit`（文档一致性）、`heal`（自愈预演）、`feedback`（标记用得对/错）。无参运行 `cxa` 或看 `dsh/skills/cxstudy/SKILL.md` 有完整说明。
 
-**40 个命令，25 个 MCP 工具，734 条单测，22 项自检。**
+**40 个命令，25 个 MCP 工具，745 条单测，22 项自检。**
 
 > **拉不下 GitHub？**（没有加速工具 / 公司网络 / 只想要个 zip）
 > 看 [`docs/INSTALL-WITHOUT-GH.md`](docs/INSTALL-WITHOUT-GH.md) —— 三条路：离线包 / 镜像站 / jsDelivr 单文件。
@@ -123,18 +124,23 @@ install.cmd
 
 ---
 
-## 桌面客户端：不想开命令行就双击
+## 桌面客户端：「超星小助手」
 
 两种形态，**同一个引擎**（界面点「开始挂课」调的就是 `watch start`，和 AI 调用的是同一份 CLI、同一个守护）：
 
 | 文件 | 怎么用 |
 |---|---|
-| `cxstudy-setup-<ver>.exe` | 双击 → 点「开始安装」→ 建桌面/开始菜单快捷方式并拉起启动器 |
+| `cxstudy-setup-<ver>.exe` | 双击 → 点「开始安装」→ 桌面/开始菜单出现「超星小助手」 |
 | `cxstudy-launcher-<ver>.zip` | 便携版，解压双击 `Launcher.exe` |
+
+- 图标/名称：窗口、任务栏、桌面快捷方式统一叫「超星小助手」，自带书本+播放键图标（`launcher/assets/app.ico`）。
+- 登录二选一：扫码（拉起浏览器用学习通 App 扫）或保存账号密码（密码只走 stdin，引擎用 DPAPI 加密存本机）。
+- 静音默认开：后台挂课不出声，取消勾选才给引擎传 `--sound`。
+- 给 AI 的回传：`%LOCALAPPDATA%\cxstudy\launcher-report.json`，另开只读接口 `http://127.0.0.1:8799/status` 与 `/log`。
 
 ```bash
 # 静默安装（AI 可驱动）；默认装 D:\DeepSeek\cxstudy-app
-cxstudy-setup-0.17.1.exe --silent --dest D:\某个目录
+cxstudy-setup-<ver>.exe --silent --dest D:\某个目录
 ```
 
 界面里填课程 ID / 班级 ID / 人名 ID、倍速、达标比例 → 点「开始挂课」；每 3 秒读 `state.json` 显示状态、PID、当前章节、完成/跳过/失败数。

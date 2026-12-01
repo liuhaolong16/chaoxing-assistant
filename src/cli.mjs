@@ -55,6 +55,7 @@ import {
   submitPrecheck,
 } from './api/quiz.mjs';
 import { locateWorkFrame, quizByKid, quizByKidSubmit, resolveWorkEntry, workUrlFromFrame } from './api/quiz-flow.mjs';
+import { makeBackup as makeQuizBackup, writeBackup as writeQuizBackup, readBackup, answersFromDoc } from './api/quiz-backup.mjs';
 import { recordPlayEvidence } from './evidence/play.mjs';
 import { cmdLibrary } from './commands/library.mjs';
 import { cmdWatch } from './commands/watch.mjs';
@@ -3495,6 +3496,21 @@ async function cmdJobs() {
   }
 }
 
+/**
+ * 交卷前把「答案 + 入口」写成本地留底，返回文件路径。
+ * 目录固定在 CXA_HOME/quiz-backups（跟 cookies 同层，方便一起备份）。
+ */
+function saveQuizBackup({ url = '', kid = null, answers = {} } = {}) {
+  try {
+    const dir = path.join(homeDir(), 'quiz-backups');
+    const payload = makeQuizBackup({ url, kid, answers, now: Date.now() });
+    return writeQuizBackup(dir, payload, Date.now());
+  } catch (e) {
+    // 留底失败不能挡住交卷本身，但必须显形
+    return `（留底失败：${e.message}）`;
+  }
+}
+
 async function cmdQuiz() {
   // ===== 模式 A：--kid（走 cards 里的作业 iframe）=====
   const kidNum = num('kid', 0);
@@ -3532,28 +3548,21 @@ async function cmdQuiz() {
           } catch (e) {
             fail('读不了 --answers 文件：' + p + '\n  ' + e.message);
           }
-          // 协议格式：{ by, answers: [{ no, letters: [] }] }
-          // 也接受更简单的 { "1": "B" } —— 有人会手写这个，不该让他返工
-          if (Array.isArray(doc && doc.answers)) {
-            for (const a of doc.answers) {
-              const no = Number(a && a.no);
-              const letters = a && (a.letters || a.answer);
-              if (!Number.isFinite(no) || no <= 0) continue;
-              if (!letters) continue;
-              answers[no] = Array.isArray(letters) ? letters.join('') : String(letters);
-            }
-            if (doc.by) log('答案来源: ' + doc.by);
-          } else if (doc && typeof doc === 'object') {
-            for (const [k, v] of Object.entries(doc)) {
-              if (/^by$|^createdAt$|^answersSchema$|^note$/.test(k)) continue;
-              const no = Number(k);
-              if (!Number.isFinite(no) || no <= 0) continue;
-              if (!v) continue;
-              answers[no] = Array.isArray(v) ? v.join('') : String(v);
-            }
-          }
+          // 认三种答案文件（统一交给纯函数 answersFromDoc，可单测）：
+          //   ① 本工具留底 {schema:'cxstudy.quiz-backup.v1', answers:{"1":"A"}}
+          //   ② 协议 {by, answers:[{no,letters:[]}]}
+          //   ③ 手写扁平 {"1":"B"}
+          // 留底这条**必须**认：报错提示里就写着「用 --answers <留底> 重放」，认不了等于骗人。
+          const parsedAns = answersFromDoc(doc);
+          for (const [k, v] of Object.entries(parsedAns.answers)) answers[Number(k)] = v;
+          if (parsedAns.source === 'backup') log(`答案来自留底（保存于 ${parsedAns.savedAt || '未知时间'}）`);
+          else if (parsedAns.source === 'protocol' && parsedAns.by) log('答案来源: ' + parsedAns.by);
           if (!Object.keys(answers).length) {
-            fail('--answers 文件里没解析出任何答案：' + p + '\n  期望 { by, answers:[{no,letters:[]}] } 或 { "1":"B" }');
+            fail(
+              '--answers 文件里没解析出任何答案：' +
+                p +
+                '\n  期望 {schema:"cxstudy.quiz-backup.v1", answers:{"1":"A"}} 或 { by, answers:[{no,letters:[]}] } 或 { "1":"B" }',
+            );
           }
           log(`从 ${p} 读到 ${Object.keys(answers).length} 题答案`);
         }
@@ -3842,6 +3851,12 @@ async function cmdQuiz() {
     }
     const entries = Object.entries(answers);
     if (!entries.length) fail('--submit 传了空对象');
+
+    // 交卷前先本地留底：平台不会替你保答案，崩了就全没了（2026-10-26 #学习通崩了# 有实证）。
+    const backupPath = saveQuizBackup({ url: arg('url'), answers });
+    log(`· 答案已留底：${backupPath}`);
+    log('  （万一提交失败/页面崩了，用同一条命令加 --answers "' + backupPath + '" 重放，不用重想）');
+
 
     if (!has('yes')) {
       log('');

@@ -13,6 +13,37 @@
 import { ENDPOINTS } from './client.mjs';
 import { icsEsc, icsLocal, simpleHash, icsStamp, icsHeader } from './ics.mjs';
 
+/** 纯函数：把「2026-12-02 22:23」解析成本机时间戳；解析不出来返回 null（不猜）。 */
+export function parseDeadline(s) {
+  const m = String(s || '').match(/(\d{4})-(\d{2})-(\d{2})\s+(\d{2}):(\d{2})/);
+  if (!m) return null;
+  return new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]), Number(m[4]), Number(m[5])).getTime();
+}
+
+/**
+ * 纯函数：作业列表 → 「快到期」清单（按剩余小时升序）。
+ *
+ * 只收 **待做 / 未交 / 进行中**：`待批阅` 是「已交、等老师批」，算进逾期提醒就是误报；
+ * `已完成` / `已过期` 同理排除。没有截止时间的条目直接丢弃（算不出剩余时间，不猜）。
+ */
+export function rankUrgent(works, now = Date.now(), courseName = '') {
+  const out = [];
+  for (const w of works || []) {
+    if (!/待做|未交|进行中/.test(String(w.status || ''))) continue;
+    const due = parseDeadline(w.endAt);
+    if (due === null) continue;
+    out.push({
+      course: courseName,
+      title: w.title,
+      endAt: w.endAt,
+      status: w.status,
+      hoursLeft: (due - now) / 3600000,
+    });
+  }
+  out.sort((a, b) => a.hoursLeft - b.hoursLeft);
+  return out;
+}
+
 /** 纯函数：作业页正文 → 条目数组。 */
 export function parseWorkList(text) {
   const s = String(text || '');

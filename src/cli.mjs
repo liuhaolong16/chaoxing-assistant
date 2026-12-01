@@ -78,7 +78,7 @@ import {
 import { autoRelogin, loginReasonText } from './auth/password-login.mjs';
 import { fetchCourseStats } from './api/stats.mjs';
 import { fetchSignin } from './api/signin.mjs';
-import { fetchWorkList, workToICS } from './api/work.mjs';
+import { fetchWorkList, workToICS, rankUrgent } from './api/work.mjs';
 import { fetchExamList, examToICS } from './api/examlist.mjs';
 import { fetchScoreSummary } from './api/score.mjs';
 import { fetchToday } from './api/today.mjs';
@@ -3899,6 +3899,18 @@ async function cmdToday() {
     for (const w of out.warnings || []) log('  · ' + w);
     return 1;
   }
+  // --urgent：把「只剩几小时」算出来（怕漏交才是学生真痛点，光列作业名不够）。
+  // 截止时间只有作业页有（通知里没有），所以要按课程开一次浏览器去取；
+  // 只对**今天待办里出现过的课**取，避免为 54 门课各开一次。
+  if (has('urgent')) {
+    try {
+      out.urgent = await collectUrgent(out, { headed: has('headed'), personId: num('cpi') });
+    } catch (e) {
+      out.warnings.push('快到期计算失败：' + e.message);
+      out.urgent = [];
+    }
+  }
+
   if (has('json')) {
     log(JSON.stringify(out));
     return 0;
@@ -3931,6 +3943,26 @@ async function cmdToday() {
     }
     log('');
   }
+  if (out.urgent) {
+    log('');
+    if (!out.urgent.length) {
+      log('⏰ 快到期：没有「待做」且有截止时间的作业');
+    } else {
+      log('⏰ 快到期（只列「待做」，按截止时间排序）');
+      for (const u of out.urgent) {
+        const tag =
+          u.hoursLeft < 0
+            ? `✗ 已逾期 ${Math.abs(u.hoursLeft).toFixed(1)} 小时`
+            : u.hoursLeft <= 24
+              ? `⚠ 还剩 ${u.hoursLeft.toFixed(1)} 小时`
+              : `还剩 ${(u.hoursLeft / 24).toFixed(1)} 天`;
+        log(`  ${tag}  ${u.course} · ${u.title}  截止 ${u.endAt}`);
+      }
+      const soon = out.urgent.filter((u) => u.hoursLeft >= 0 && u.hoursLeft <= 24).length;
+      const over = out.urgent.filter((u) => u.hoursLeft < 0).length;
+      log(`  合计 ${out.urgent.length} 条：${soon} 条 24 小时内 · ${over} 条已逾期`);
+    }
+  }
   if (out.signin) {
     log(
       out.signin.ongoing
@@ -3948,6 +3980,43 @@ async function cmdToday() {
     for (const w of out.warnings) log(`⚠ ${w}`);
   }
   return 0;
+}
+
+/**
+ * 算「还剩几小时」：只对今天待办里出现过的课去取作业页（截止时间只有作业页有）。
+ * 只收「待做/未交/进行中」——「待批阅」表示已交、等老师批，不该算进逾期提醒。
+ */
+async function collectUrgent(today, { headed = false, personId } = {}) {
+  const ids = [...new Set((today.work || []).map((w) => w.courseId).filter(Boolean))];
+  if (!ids.length) return [];
+  const { courses } = await listCourses({ cookies: loadCookies() });
+  const byId = new Map((courses || []).map((c) => [String(c.courseId), c]));
+  const session = await ChromeSession.launch({ headless: !headed, cookies: loadCookies() });
+  const out = [];
+  try {
+    for (const id of ids) {
+      const c = byId.get(String(id));
+      if (!c) continue;
+      const r = await fetchWorkList(session, {
+        courseId: c.courseId,
+        // listCourses 给的键是 classId，没有 clazzId；写错过一次 → URL 里 clazzid=undefined，
+        // 课程首页打不开作业入口，4 门课全部报「data 不含 getAllWork」（本次实测踩到）
+        classId: c.clazzId || c.classId,
+        personId: personId || c.personId || c.cpi,
+      });
+      if (!r.ok) {
+        // 读失败要显形，不能静默当成「没有待做」
+        today.warnings.push(`${c.name} 作业读取失败：${r.reason || '未知原因'}`);
+        continue;
+      }
+      // 过滤/排序用纯函数（可单测），cli 只负责取数据
+      out.push(...rankUrgent(r.works, Date.now(), c.name));
+    }
+  } finally {
+    await session.close();
+  }
+  out.sort((a, b) => a.hoursLeft - b.hoursLeft);
+  return out;
 }
 
 /** 作业列表（只读）：状态/分数/开始截止时间。不代做作业。 */

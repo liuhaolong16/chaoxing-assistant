@@ -14,6 +14,7 @@
  * 只支持 store/deflate 与单盘、无加密、无 zip64（本项目产物远小于 4GB）。
  */
 import fs from 'node:fs';
+import path from 'node:path';
 import zlib from 'node:zlib';
 
 /* ---------------------------------------------------------------- CRC32 */
@@ -167,9 +168,51 @@ export function readZipEntries(zipPath) {
     const nameLen = buf.readUInt16LE(p + 28);
     const extraLen = buf.readUInt16LE(p + 30);
     const commentLen = buf.readUInt16LE(p + 32);
+    const localOffset = buf.readUInt32LE(p + 42);
     const name = buf.subarray(p + 46, p + 46 + nameLen).toString('utf8');
-    out.push({ name, size, method });
+    out.push({ name, size, method, localOffset });
     p += 46 + nameLen + extraLen + commentLen;
   }
   return out;
+}
+
+/**
+ * 解压到目录（只用 node:zlib）。
+ *
+ * 为什么需要：`cx_install` 得能解自己的包；而「用系统的 unzip」正是之前让离线包坏掉
+ * 却没被发现的原因（Windows 上 Compress-Archive 写反斜杠，本地解压照样"成功"）。
+ *
+ * 安全：条目名必须是相对路径且不含 `..`，解开后也不允许落到 destDir 之外。
+ * @returns {{files: number, bytes: number}}
+ */
+export function extractZip(zipPath, destDir) {
+  const buf = fs.readFileSync(zipPath);
+  const root = path.resolve(destDir);
+  fs.mkdirSync(root, { recursive: true });
+
+  let files = 0;
+  let bytes = 0;
+  for (const e of readZipEntries(zipPath)) {
+    const name = normalizeEntryName(e.name);
+    const target = path.resolve(root, name);
+    if (target !== root && !target.startsWith(root + path.sep)) {
+      throw new Error(`条目试图写到目标目录之外：${name}`);
+    }
+    if (name.endsWith('/')) {
+      fs.mkdirSync(target, { recursive: true });
+      continue;
+    }
+    const p = e.localOffset;
+    if (buf.readUInt32LE(p) !== 0x04034b50) throw new Error(`本地头签名不对：${name}`);
+    const nameLen = buf.readUInt16LE(p + 26);
+    const extraLen = buf.readUInt16LE(p + 28);
+    const start = p + 30 + nameLen + extraLen;
+    const raw = buf.subarray(start, start + (e.size === 0 ? 0 : buf.readUInt32LE(p + 18)));
+    const data = e.method === 8 ? zlib.inflateRawSync(raw) : Buffer.from(raw);
+    fs.mkdirSync(path.dirname(target), { recursive: true });
+    fs.writeFileSync(target, data);
+    files++;
+    bytes += data.length;
+  }
+  return { files, bytes };
 }

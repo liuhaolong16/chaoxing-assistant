@@ -16,7 +16,7 @@ import path from 'node:path';
 import zlib from 'node:zlib';
 import { fileURLToPath } from 'node:url';
 
-import { writeZip, readZipEntries, crc32 } from '../scripts/lib/zip-write.mjs';
+import { writeZip, readZipEntries, crc32, extractZip } from '../scripts/lib/zip-write.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const TMP = process.env.CXA_TEST_TMP || path.join(ROOT, '.cxstudy-tmp', 'zip-test');
@@ -122,4 +122,23 @@ test('负控：跳出根目录 / 绝对路径 / 重名都报错', () => {
     ]),
     /重复/,
   );
+});
+
+test('extractZip：写进去的能原样解出来（含中文路径与二进制）', () => {
+  const out = tmpFile('extract-me.zip');
+  const dest = tmpFile('extract-dest');
+  fs.rmSync(dest, { recursive: true, force: true });
+  const text = Buffer.from('# 中文标题\n正文\n', 'utf8');
+  const bin = Buffer.from([7, 0, 255, 128]);
+  writeZip(out, [
+    { name: 'pkg/README.md', data: text },
+    { name: 'pkg/docs/说明.md', data: text },
+    { name: 'pkg/bin/x.bin', data: bin },
+  ]);
+
+  const r = extractZip(out, dest);
+  assert.equal(r.files, 3);
+  assert.equal(fs.readFileSync(path.join(dest, 'pkg/README.md'), 'utf8'), text.toString('utf8'));
+  assert.equal(fs.readFileSync(path.join(dest, 'pkg/docs/说明.md'), 'utf8'), text.toString('utf8'));
+  assert.deepEqual([...fs.readFileSync(path.join(dest, 'pkg/bin/x.bin'))], [...bin]);
 });

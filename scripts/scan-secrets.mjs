@@ -24,7 +24,19 @@ const RULES = [
   { id: 'gh-token', re: /\bgh[pousr]_[A-Za-z0-9]{20,}/, hint: 'GitHub token' },
 ];
 
-const SKIP_DIRS = new Set(['node_modules', '.git', 'dist', 'coverage', '.tmp', '.probe']); // .probe = 探针产物（含真实页面文本，不进仓库）
+const SKIP_DIRS = new Set([
+  'node_modules',
+  '.git',
+  'dist',
+  'coverage',
+  '.tmp',
+  '.probe',
+  // 跑测/探针产物：里面有「解压出来的整包副本」，扫它等于把源码扫两遍，
+  // 而且会命中 .gitignore 里的 `aes.key.b64` 这类**文件名**（不是密钥）。
+  '.cxstudy-tmp',
+  '.cxstudy-questions',
+  '.quiz-shot-verify',
+]);
 
 /**
  * 明确跳过的文件（不是漏检，是这两类文件天然含"看起来像凭据"的字面量）：

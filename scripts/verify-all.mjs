@@ -27,6 +27,9 @@ const STEPS = [
   { name: 'secrets', title: '凭据与个人信息扫描', args: ['scripts/scan-secrets.mjs'] },
   { name: 'repo-url', title: '仓库地址一致', args: ['scripts/check-repo-url.mjs'] },
   { name: 'pack', title: 'npm 打包预检（体积/白名单/必需文件）', args: ['scripts/pack-check.mjs'] },
+  // 真当一次陌生人：npm pack → npm i -g --prefix → 跑装好的 CLI；离线包解压 → 跑。
+  // 这条是「拿到就能用」唯一的机器证明（本机永远不会暴露 npm 停旧版这类问题）。
+  { name: 'fresh-install', title: '陌生人安装：npm 与离线包两条路各跑一次', args: ['scripts/fresh-install-test.mjs'] },
   { name: 'offline-zip', title: '离线包构建并复验（分隔符/敏感文件/必需条目）', args: ['scripts/make-offline-zip.mjs', '--check'] },
 ];
 

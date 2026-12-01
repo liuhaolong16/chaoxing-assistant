@@ -16,11 +16,37 @@ namespace CxStudySetup
         bool allowCDrive;
         bool silent;
 
-        // 默认落 D 盘：本机硬规则是「字节只落 D/E」，不再默认写 %LOCALAPPDATA%（C 盘）。
-        // 要装 C 盘必须显式 --allow-c-drive，装完在 .install-path 里留痕。
-        const string DefaultDest = @"D:\DeepSeek\cxstudy-app";
+        // 默认落点：优先非 C 盘（本机规则「字节只落 D/E」），**但必须能在没有 D 盘的机器上装**。
+        // 0.17.0~0.19.2 把默认写死成 D:\DeepSeek\cxstudy-app —— 别人的机器很可能没有 D 盘，
+        // 那样双击安装会直接抛「找不到路径」。所以改成探测：D → E → 最后才回退到用户目录（C 盘，
+        // 并在界面上明说这是回退，不再静默）。
+        string DefaultDest()
+        {
+            foreach (string letter in new string[] { "D", "E" })
+            {
+                string root = letter + ":\\";
+                try
+                {
+                    if (!Directory.Exists(root)) continue;
+                    // 真写一次才叫「可用」：只判存在会把「盘在但只读/无权限」当成能用
+                    string probe = Path.Combine(root, "DeepSeek");
+                    Directory.CreateDirectory(probe);
+                    return Path.Combine(probe, "cxstudy-app");
+                }
+                catch { }
+            }
+            // 回退：Windows 惯例位置。这里会落在 C 盘，属于「软件装不上别的地方」的例外，
+            // 界面上会显式提示，且装完 .install-path 里留有记录。
+            return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "cxstudy", "app");
+        }
 
-        /// <summary>解析 --dest / --allow-c-drive；不认识的参数直接忽略（WPF/ClickOnce 也会塞参数）。</summary>
+        /// <summary>默认落点是否因为找不到 D/E 盘而回退到了用户目录（C 盘）。</summary>
+        bool fellBackToUserProfile;
+
+        /// <summary>--print-dest 用：返回算好的安装目录（不启动界面）。</summary>
+        public string DestForPrint { get { return dst; } }
+
+        /// <summary>解析 --dest / --allow-c-drive / --print-dest；不认识的参数直接忽略（WPF/ClickOnce 也会塞参数）。</summary>
         void ParseArgs()
         {
             string[] argv = Environment.GetCommandLineArgs();
@@ -31,7 +57,14 @@ namespace CxStudySetup
                 else if (a.StartsWith("--dest=")) dst = a.Substring("--dest=".Length);
                 else if (a == "--allow-c-drive") allowCDrive = true;
             }
-            if (string.IsNullOrEmpty(dst)) dst = DefaultDest;
+            if (string.IsNullOrEmpty(dst))
+            {
+                string d = DefaultDest();
+                fellBackToUserProfile = !(d.Length >= 2 && (d[0] == 'D' || d[0] == 'd' || d[0] == 'E' || d[0] == 'e'));
+                dst = d;
+                // 回退到 C 盘时自动放行（这是「没得选」的回退，不是用户主动选 C 盘）
+                if (fellBackToUserProfile) allowCDrive = true;
+            }
             dst = Path.GetFullPath(dst);
         }
 
@@ -73,9 +106,10 @@ namespace CxStudySetup
             Controls.Add(bar);
 
             var tip = new Label();
-            tip.Text = "安装目录: " + dst + "（学习数据在服务端，不在这里）";
-            tip.SetBounds(20, 108, 470, 18);
-            tip.ForeColor = System.Drawing.Color.DimGray;
+            tip.Text = "安装目录: " + dst + "（学习数据在服务端，不在这里）"
+                     + (fellBackToUserProfile ? "\n注意：没找到 D/E 盘，已回退到用户目录（C 盘）。想换位置用 --dest <目录>。" : "");
+            tip.SetBounds(20, 104, 560, 34);
+            tip.ForeColor = fellBackToUserProfile ? System.Drawing.Color.DarkOrange : System.Drawing.Color.DimGray;
             Controls.Add(tip);
 
             var btn = new Button();
@@ -163,6 +197,18 @@ namespace CxStudySetup
         [STAThread]
         static void Main()
         {
+            // --print-dest：只算默认落点就退出，供出包门/AI 核对「别人的机器会装到哪」。
+            // 判据是可判红的：把 D/E 判成不可用，输出必须变成用户目录。
+            foreach (string a in Environment.GetCommandLineArgs())
+            {
+                if (a == "--print-dest")
+                {
+                    var f = new SetupForm();
+                    Console.WriteLine("dest=" + f.DestForPrint);
+                    Console.WriteLine("fellBackToUserProfile=" + (f.DestForPrint.IndexOf("\\AppData\\", StringComparison.OrdinalIgnoreCase) >= 0));
+                    Environment.Exit(0);
+                }
+            }
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
             Application.Run(new SetupForm());

@@ -287,7 +287,7 @@ namespace CxStudyLauncher
             cCourse.Controls.Add(cmbCourse);
 
             var btnReload = Btn("刷新课程", 472, 43, 84, 28, false);
-            btnReload.Click += delegate { LoadCoursesAsync(true); };
+            btnReload.Click += delegate { LoadCoursesAsync(true); LoadTodayAsync(); };
             cCourse.Controls.Add(btnReload);
 
             chkAdv = new CheckBox(); chkAdv.Text = "手填 ID";
@@ -384,6 +384,7 @@ namespace CxStudyLauncher
             ToggleAdvanced(); // 让「手填 ID」三个小标签也按开关初始隐藏，不留空标签
             cmbCourse.SelectedIndexChanged += delegate { ApplyCourseSelection(); };
             LoadCoursesAsync(false);
+            LoadTodayAsync(); // 首屏就是今天的课与到期待办
             SyncLoginMode();
             RefreshState();
             StartHttp();
@@ -468,6 +469,41 @@ namespace CxStudyLauncher
             }
             catch { }
             return "";
+        }
+
+        /// <summary>
+        /// 读一次 `cxa today`，把「今天几节课 / 到期待办」写进日志框。
+        /// 为什么不用新控件：布局只有一行空间（见 --uicheck 的 overflow=0），
+        /// 而日志框本来就在首屏可见——先让人一打开就看到今天要干什么。
+        /// </summary>
+        void LoadTodayAsync()
+        {
+            var t = new System.Threading.Thread(delegate ()
+            {
+                string err;
+                string outp = RunCliOut("today", 180000, out err);
+                try
+                {
+                    BeginInvoke((Action)delegate
+                    {
+                        if (!string.IsNullOrEmpty(outp) && outp.Trim().Length > 0)
+                        {
+                            SetLog("=== 今日一屏（启动时读一次；点「刷新课程」会一并刷新）===");
+                            foreach (string ln in outp.Replace("\r", "").Split('\n'))
+                            {
+                                if (ln.Trim().Length > 0) SetLog(ln);
+                            }
+                        }
+                        else
+                        {
+                            SetLog("今日一屏：没读到（" + (err ?? "").Trim() + "）。先点「登录」授权一次。");
+                        }
+                    });
+                }
+                catch { }
+            });
+            t.IsBackground = true;
+            t.Start();
         }
 
         void SetLog(string s)

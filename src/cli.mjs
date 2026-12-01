@@ -4196,6 +4196,7 @@ async function cmdAgent() {
     const age = info.ageMs == null ? '?' : Math.round(info.ageMs / 1000) + ' 秒前';
     log(`  最近刷新：${info.updatedAt}（${age}）${info.stale ? ' ⚠ 超 2 分钟没刷新，可能已退出' : ''}`);
   }
+  if (info.probedPort) log(`  接口端口：${info.probedPort}（8799 被占时会顺延，已自动探测）`);
   if (info.loginMode) log(`  登录方式：${info.loginMode === 'pwd' ? '账号密码' : '扫码'}`);
   if (info.config) {
     const c = info.config;

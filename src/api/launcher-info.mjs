@@ -15,6 +15,12 @@ import path from 'node:path';
 
 export const DEFAULT_PORT = 8799;
 
+/**
+ * 端口不是写死的：启动器在 8799 被占时会顺延（实测同时跑两个实例时，后起的落在 8800）。
+ * 顺序固定，方便出问题时一眼看出试过哪些。
+ */
+export const CANDIDATE_PORTS = [8799, 8800, 8801, 8802];
+
 /** 纯函数：把客户端的两份状态合并成「给 AI 的一份」。缺的字段保持 null，不编。 */
 export function mergeLauncherState({ http = null, file = null, now = Date.now() } = {}) {
   const base = http || file || {};
@@ -38,6 +44,7 @@ export function mergeLauncherState({ http = null, file = null, now = Date.now() 
     watch: base.watch || null,
     ageMs: null,
     stale: null,
+    probedPort: null,
   };
   // 时间戳只用于「多久以前」，判不出来就 null（不假装新鲜）
   const t = out.updatedAt ? Date.parse(String(out.updatedAt).replace(' ', 'T')) : NaN;
@@ -65,6 +72,18 @@ export async function readHttpStatus({ port = DEFAULT_PORT, timeoutMs = 1500 } =
   }
 }
 
+/**
+ * 依次试 CANDIDATE_PORTS，返回第一个有响应的 { info, port }；都没响应返回 null。
+ * **不按"第一个端口不通就当客户端没开"处理** —— 那会把「端口被别的实例占了」误报成「没在跑」。
+ */
+export async function readHttpStatusAny({ ports = CANDIDATE_PORTS, timeoutMs = 1200 } = {}) {
+  for (const port of ports) {
+    const info = await readHttpStatus({ port, timeoutMs });
+    if (info) return { info, port };
+  }
+  return null;
+}
+
 /** 读本机写盘的那份；坏了就当没有（返回 null，不抛）。 */
 export function readFileStatus(dir) {
   try {
@@ -90,8 +109,12 @@ export async function readHttpLog({ port = DEFAULT_PORT, timeoutMs = 1500 } = {}
   }
 }
 
-export async function launcherInfo({ dir, port = DEFAULT_PORT, now = Date.now() } = {}) {
-  const http = await readHttpStatus({ port });
+export async function launcherInfo({ dir, port = null, now = Date.now() } = {}) {
+  // port 显式给了就只试它（调用方知道自己在试什么）；没给就按候选表逐个探
+  const hit = port ? { info: await readHttpStatus({ port }), port } : await readHttpStatusAny();
+  const http = hit ? hit.info : null;
   const file = dir ? readFileStatus(dir) : null;
-  return mergeLauncherState({ http, file, now });
+  const merged = mergeLauncherState({ http, file, now });
+  if (http && hit) merged.probedPort = hit.port;
+  return merged;
 }

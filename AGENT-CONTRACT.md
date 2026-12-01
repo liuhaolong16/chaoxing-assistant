@@ -6,7 +6,7 @@
 **版本三元组**（AI 需要比对时用它，不用读全文）：
 
 ```
-pkgVersion      0.22.20    ← 项目版本（与 package.json / manifest.json 同步）
+pkgVersion      0.22.25    ← 项目版本（与 package.json / manifest.json 同步）
 contractVersion 1.5.0     ← 本契约版本。它变了 = 约定变了，要重读
 schemaVersion   1         ← manifest.json 的结构版本
 ```

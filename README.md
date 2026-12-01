@@ -137,13 +137,17 @@ install.cmd
 - 登录二选一：扫码（拉起浏览器用学习通 App 扫）或保存账号密码（密码只走 stdin，引擎用 DPAPI 加密存本机）。
 - 静音默认开：后台挂课不出声，取消勾选才给引擎传 `--sound`。
 - 给 AI 的回传：`%LOCALAPPDATA%\cxstudy\launcher-report.json`，另开只读接口 `http://127.0.0.1:8799/status` 与 `/log`。
+- 回传通道（分发版默认可用）：
+  - `launcher-events.jsonl`：动作/状态一变就追加一行，AI 直接 tail 即可，不依赖定时任务、不依赖某台机器的会话。
+  - Webhook：功能中心「回传」页填地址才开启；每条事件 POST 一次 JSON，5 秒超时、不重试、不阻塞 UI；地址只存本机 `launcher.json`，不内置、不进报告。
+- 固定入口：`cxa agent --json` 看现状（版本/pid/已选课/播放进度/cli/node/事件路径），MCP 工具 `cx_launcher` 同源。
 
 ```bash
 # 静默安装（AI 可驱动）；默认装 D:\DeepSeek\cxstudy-app
 cxstudy-setup-<ver>.exe --silent --dest D:\某个目录
 ```
 
-界面里填课程 ID / 班级 ID / 人名 ID、倍速、达标比例 → 点「开始挂课」；每 3 秒读 `state.json` 显示状态、PID、当前章节、完成/跳过/失败数。
+界面里用「课程」下拉点名选课（自动带 cid/clz/cpi），倍速、达标比例 → 点「开始挂课」；每 3 秒读 `state.json` 显示状态、PID、当前章节、完成/跳过/失败数。
 
 **自己出包**：
 

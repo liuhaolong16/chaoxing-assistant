@@ -38,6 +38,8 @@ export function mergeLauncherState({ http = null, file = null, now = Date.now() 
     node: base.node || null,
     cli: base.cli || null,
     dataDir: base.dataDir || null,
+    eventsPath: base.eventsPath || null,
+    pushEnabled: base.pushEnabled ?? null,
     loginMode: base.loginMode || null,
     lastAction: base.lastAction || null,
     config: base.config || null,

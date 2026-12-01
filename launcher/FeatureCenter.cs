@@ -222,6 +222,7 @@ new Item("四六级 / 考研 / 考公资讯", "报名、时间、政策（只读
                 new Item("已保存账号", "只显示掩码，不打印密码", "auth credential"),
             });
 
+            BuildPushPage();
             BuildMcpPage();
         }
 
@@ -298,6 +299,100 @@ new Item("四六级 / 考研 / 考公资讯", "报名、时间、政策（只读
             d.Text = desc; d.ForeColor = Muted; d.Font = new Font("Microsoft YaHei UI", 8f);
             d.SetBounds(20, top + 48, 428, 18);
             panel.Controls.Add(d);
+        }
+
+        void BuildPushPage()
+        {
+            var page = new TabPage("回传");
+            page.BackColor = Color.White;
+            tabs.TabPages.Add(page);
+
+            var p = new Panel(); p.Dock = DockStyle.Fill; page.Controls.Add(p);
+
+            var l1 = new Label();
+            l1.Text = "AI 回传：本地事件队列 + 可选 webhook 推送";
+            l1.Font = new Font("Microsoft YaHei UI", 10.5f, FontStyle.Bold);
+            l1.ForeColor = Ink;
+            l1.SetBounds(18, 14, 700, 24);
+            p.Controls.Add(l1);
+
+            var l2 = new Label();
+            l2.Text = "分发版默认只写本地 launcher-events.jsonl（任何 AI 客户端都能读）；填了地址才额外 POST 一条 JSON。\n地址由每个用户自己填，不内置、不共享，换机器也不会串。";
+            l2.ForeColor = Muted;
+            l2.SetBounds(18, 44, 900, 40);
+            p.Controls.Add(l2);
+
+            var tl = new Label();
+            tl.Text = "Webhook 地址（留空 = 只写本地事件）";
+            tl.ForeColor = Muted;
+            tl.SetBounds(18, 96, 400, 18);
+            p.Controls.Add(tl);
+
+            var tb = new TextBox();
+            tb.Text = host.PushUrl;
+            tb.Font = new Font("Consolas", 9f);
+            tb.SetBounds(18, 118, 620, 26);
+            p.Controls.Add(tb);
+
+            var bSave = new RoundButton(); bSave.Text = "保存并开启";
+            bSave.SetBounds(652, 116, 130, 30);
+            bSave.Click += delegate
+            {
+                host.SetPushUrl(tb.Text.Trim());
+                tb.Text = host.PushUrl;
+                SetStatus(host.PushUrl == "" ? "已保存：只写本地事件。" : "已保存：事件会 POST 到该地址。");
+            };
+            p.Controls.Add(bSave);
+
+            var bOff = new RoundButton(); bOff.Text = "关闭推送";
+            bOff.SetBounds(794, 116, 130, 30);
+            bOff.Click += delegate { tb.Text = ""; host.SetPushUrl(""); SetStatus("已关闭推送，本地事件照常记录。"); };
+            p.Controls.Add(bOff);
+
+            var bTest = new RoundButton(); bTest.Text = "发一条测试事件";
+            bTest.SetBounds(18, 158, 180, 34);
+            bTest.Click += delegate { host.EmitTestEvent(); SetStatus("已触发测试事件，看主界面日志里的结果。"); };
+            p.Controls.Add(bTest);
+
+            var ev = new Label();
+            ev.Text = "本地事件文件：" + host.EventsPath;
+            ev.ForeColor = Muted;
+            ev.SetBounds(18, 206, 900, 18);
+            p.Controls.Add(ev);
+
+            var bOpen = new RoundButton(); bOpen.Text = "打开事件文件";
+            bOpen.SetBounds(18, 232, 150, 32);
+            bOpen.Click += delegate { if (File.Exists(host.EventsPath)) Process.Start("notepad.exe", host.EventsPath); else SetStatus("还没有事件文件（触发一次动作后生成）。"); };
+            p.Controls.Add(bOpen);
+
+            var bTail = new RoundButton(); bTail.Text = "看最近 10 条";
+            bTail.SetBounds(184, 232, 150, 32);
+            bTail.Click += delegate
+            {
+                try
+                {
+                    if (!File.Exists(host.EventsPath)) { SetStatus("还没有事件文件。"); return; }
+                    var lines = File.ReadAllText(host.EventsPath, Encoding.UTF8).Trim().Split('\n');
+                    int take = Math.Min(10, lines.Length);
+                    var sb = new StringBuilder("最近 " + take + " 条事件：\n");
+                    for (int i = lines.Length - take; i < lines.Length; i++) if (i >= 0) sb.AppendLine(lines[i].Trim());
+                    Append(sb.ToString() + Environment.NewLine);
+                    SetStatus("已读取事件尾部。");
+                }
+                catch (Exception ex) { SetStatus("读事件失败: " + ex.Message); }
+            };
+            p.Controls.Add(bTail);
+
+            var bCopy = new RoundButton(); bCopy.Text = "复制事件路径";
+            bCopy.SetBounds(350, 232, 150, 32);
+            bCopy.Click += delegate { Clipboard.SetText(host.EventsPath); SetStatus("事件文件路径已复制。"); };
+            p.Controls.Add(bCopy);
+
+            var l3 = new Label();
+            l3.Text = "给 AI 的固定入口：cxa agent --json 看现状；launcher-events.jsonl 看变化；MCP 工具 cx_launcher。\n不收凭据：URL 可能带 token，只在本机 launcher.json 里，不进报告与事件。";
+            l3.ForeColor = Muted;
+            l3.SetBounds(18, 282, 920, 44);
+            p.Controls.Add(l3);
         }
 
         void BuildMcpPage()

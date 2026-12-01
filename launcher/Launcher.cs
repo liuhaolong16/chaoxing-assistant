@@ -127,6 +127,10 @@ namespace CxStudyLauncher
         System.Windows.Forms.Timer timer;
         string appDir, nodeExe, cliPath, cfgPath, statePath, version;
         string reportPath;
+        string eventsPath;
+        string pushUrl = "";
+        string lastEventKey = "";
+        bool pushBusy;
         string lastAction = "idle";
         int ticks = 0;
         string statusJson = "{}";
@@ -149,6 +153,7 @@ namespace CxStudyLauncher
             cfgPath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "cxstudy", "launcher.json");
             statePath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "cxstudy", "watch", "state.json");
             reportPath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "cxstudy", "launcher-report.json");
+            eventsPath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "cxstudy", "launcher-events.jsonl");
             version = ReadVersion();
 
             Text = "超星小助手 " + version;
@@ -407,6 +412,36 @@ namespace CxStudyLauncher
         public string Clz { get { return txtClz.Text.Trim(); } }
         public string Cpi { get { return txtCpi.Text.Trim(); } }
         public string AppVersion { get { return version; } }
+        public string EventsPath { get { return eventsPath; } }
+        public string PushUrl { get { return pushUrl; } }
+
+        /// <summary>测试按钮用：不管状态有没有变，强制记一条并（若已配置）推送一次。</summary>
+        public void EmitTestEvent()
+        {
+            var st = new Dictionary<string, object>();
+            st["status"] = "test";
+            st["done"] = "0";
+            st["totalDone"] = "0";
+            st["courseId"] = txtCid.Text.Trim();
+            lastEventKey = "";
+            RecordEvent(st);
+            SetLog(pushUrl == "" ? "已写一条测试事件（未配置回传地址，只落本地文件）。" : "已写一条测试事件并尝试 POST 到回传地址。");
+        }
+
+        /// <summary>设置/清空 webhook 回传地址；空字符串 = 关闭推送（事件仍写本地 jsonl）。</summary>
+        public void SetPushUrl(string u)
+        {
+            u = (u ?? "").Trim();
+            if (u != "" && !(u.StartsWith("http://") || u.StartsWith("https://")))
+            {
+                MessageBox.Show(this, "回传地址必须以 http:// 或 https:// 开头。", "地址不对", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
+            pushUrl = u;
+            SaveConfig();
+            SetLog(u == "" ? "已关闭主动推送（本地事件照常记录）。" : "已开启主动推送：" + u);
+            WriteReport();
+        }
         public string CourseName
         {
             get
@@ -637,9 +672,78 @@ namespace CxStudyLauncher
                 r["state"] = st;
                 r["logTail"] = tail;
                 r["reportPath"] = reportPath;
+                r["eventsPath"] = eventsPath;
+                r["pushEnabled"] = pushUrl != "";
                 File.WriteAllText(reportPath, new JavaScriptSerializer().Serialize(r), Encoding.UTF8);
+                RecordEvent(st);
             }
             catch (Exception ex) { try { SetLog("报告写入失败: " + ex.Message); } catch { } }
+        }
+
+        /// <summary>
+        /// 事件队列：动作/状态变了才追加一行，AI 可以直接 tail 这个 jsonl，
+        /// 不依赖定时任务、也不依赖某台机器的会话。分发时默认就有。
+        /// </summary>
+        void RecordEvent(Dictionary<string, object> st)
+        {
+            try
+            {
+                string key = lastAction + "|" + S(st, "status") + "|" + S(st, "done");
+                if (key == lastEventKey) return;
+                lastEventKey = key;
+
+                var ev = new Dictionary<string, object>();
+                ev["schema"] = 1;
+                ev["source"] = "cxstudy-launcher";
+                ev["ts"] = DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss");
+                ev["version"] = version;
+                ev["machine"] = Environment.MachineName;
+                ev["action"] = lastAction;
+                ev["watchStatus"] = S(st, "status");
+                ev["done"] = S(st, "done");
+                ev["total"] = S(st, "totalDone");
+                ev["courseId"] = S(st, "courseId");
+                ev["pushEnabled"] = pushUrl != "";
+                string line = new JavaScriptSerializer().Serialize(ev) + "\n";
+
+                Directory.CreateDirectory(Path.GetDirectoryName(eventsPath));
+                if (File.Exists(eventsPath) && new FileInfo(eventsPath).Length > 2 * 1024 * 1024)
+                    File.WriteAllText(eventsPath, "", Encoding.UTF8); // 超 2MB 直接重开，事件不是账本
+                File.AppendAllText(eventsPath, line, Encoding.UTF8);
+
+                if (pushUrl != "") PushEvent(ev);
+            }
+            catch (Exception ex) { try { SetLog("事件写入失败: " + ex.Message); } catch { } }
+        }
+
+        /// <summary>可选的 webhook 推送：只发事件，不重试、不阻塞 UI；失败写日志，下次事件再发。</summary>
+        void PushEvent(Dictionary<string, object> ev)
+        {
+            if (pushBusy) return; // 上一个还没回，跳过这一条，不堆线程
+            pushBusy = true;
+            string url = pushUrl;
+            string body = new JavaScriptSerializer().Serialize(ev);
+            ThreadPool.QueueUserWorkItem(delegate
+            {
+                try
+                {
+                    var req = (HttpWebRequest)WebRequest.Create(url);
+                    req.Method = "POST";
+                    req.ContentType = "application/json; charset=utf-8";
+                    req.Timeout = 5000;
+                    req.ReadWriteTimeout = 5000;
+                    req.UserAgent = "cxstudy-launcher/" + version;
+                    byte[] data = Encoding.UTF8.GetBytes(body);
+                    req.ContentLength = data.Length;
+                    using (var s = req.GetRequestStream()) s.Write(data, 0, data.Length);
+                    using (var resp = req.GetResponse()) { }
+                }
+                catch (Exception ex)
+                {
+                    try { BeginInvoke(new Action(delegate { SetLog("回传失败: " + ex.Message); })); } catch { }
+                }
+                finally { pushBusy = false; }
+            });
         }
 
         void LoadConfig()
@@ -656,6 +760,7 @@ namespace CxStudyLauncher
                 rbPwd.Checked = mode == "password";
                 rbScan.Checked = mode != "password";
                 txtUser.Text = S(d, "user");
+                pushUrl = S(d, "pushUrl");
                 SyncLoginMode();
             }
             catch { }
@@ -850,6 +955,7 @@ namespace CxStudyLauncher
                 d["muted"] = chkMute.Checked ? "true" : "false";
                 d["loginMode"] = rbPwd.Checked ? "password" : "scan";
                 d["user"] = txtUser.Text.Trim();
+                d["pushUrl"] = pushUrl;
                 File.WriteAllText(cfgPath, new JavaScriptSerializer().Serialize(d), Encoding.UTF8);
             }
             catch (Exception ex) { SetLog("保存失败: " + ex.Message); }
@@ -994,6 +1100,8 @@ namespace CxStudyLauncher
             d["node"] = nodeExe;
             d["cli"] = cliPath;
             d["dataDir"] = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "cxstudy");
+            d["eventsPath"] = eventsPath;
+            d["pushEnabled"] = pushUrl != "";
             d["loginMode"] = rbPwd.Checked ? "password" : "scan";
             d["lastAction"] = lastAction;
             d["config"] = new Dictionary<string, object>

@@ -186,7 +186,9 @@ const USAGE = `
 cxa signin --next [--before 15] [--after 15]         按课表算「今天哪些时段值得查签到」（不开浏览器）
 cxa signin --watch --windowed [--wait]               只在上述时段里轮询（时段外不开浏览器）
   cxa exams [--all] [--json]               未结束的考试安排（--all 看全部历史）
-  cxa schedule [--week n] [--ics <目录>]   课表；--ics 导出全学期 .ics 给日历导入（带提前提醒）
+  cxa schedule [--week n] [--from-week N --to-week N] [--ics <目录>]
+                                          课表；--ics 导出 .ics 给日历导入（带提前提醒）；
+                                          --from-week/--to-week 只导某几周
       --today / --tomorrow                今天/明天上什么课 + 空闲时段
       --alarm <分钟> / --no-alarm          提醒提前量，默认 20 分钟
   cxa plan [--days 14]                    时间规划：未来 N 天的课 + 考试 + 空闲
@@ -199,7 +201,9 @@ cxa signin --watch --windowed [--wait]               只在上述时段里轮询
   cxa materials --course <名>              课程资料区
       --find <关键词>                      递归搜（配合 --download 一起下载）
       --download <目录>
-  cxa play --cid <id> --clz <id>          后台连播视频（题目/文档跳过）
+  cxa play --cid <id> --clz <id> [--rate 2] [--limit N] [--test-seconds N] [--no-quiz] [--skip-video]
+                                          后台连播视频（题目/文档跳过）；
+                                          --test-seconds 播 N 秒就停（试播用，最小代价验证能不能播）
 cxa watch start --cid <id> --clz <id> --cpi <id> [--rate 2] [--ratio 1] [--limit N] [--kid ID] [--headed] [--sound]
                                         真记账长时观看：studentstudy+enc 里真播，后台守护（默认静音，--sound 才出声）
 cxa watch status [--json]               读守护进度（播到哪、完成/失败/跳过几个）
@@ -223,7 +227,7 @@ cxa watch stop                          停守护
   cxa today --inbox                      今日聚合 + 最近站内信（多开一次浏览器，约 10 秒）
 cxa today --urgent                     今日聚合 + 快到期作业（按截止时间算还剩几小时，只列「待做」）
 cxa dash [--limit N] [--all]           全部课进度一屏（已完成任务点 x/y，剩余多的排前面）
-cxa agent [--json] [--log]                 客户端（exe）现在什么状态：版本/已选课/播放进度
+cxa agent [--json] [--log] [--port N]      客户端（exe）现在什么状态：版本/已选课/播放进度；--port 指定探测端口
 cxa notes [--limit N] [--json]        笔记动态页（只读：标题/摘要/时间/链接）
 cxa push [status|set <url>|off|test]       回传通道（AI 可自己配）：事件队列 + 可选 webhook，地址只存本机
 cxa wrongs [add|due|list|review|stats]  错题本：今天该看哪几道（Leitner 1/3/7/15/30 天，本地存）
@@ -240,18 +244,22 @@ cxa wrongs [add|due|list|review|stats]  错题本：今天该看哪几道（Leit
   cxa inbox [--json]                      收件箱/站内信（只读）：标题/时间/发件人/已读统计
   cxa doctor [--cid --clz]                能力自检：登录/课程/章节/统计/签到各跑一次真实请求
   cxa doctor --full                       再加跑 pbl / inbox / today（约多 60 秒）
-  cxa check [--cid --clz]                 跑判据门
+  cxa check [--cid --clz] [--before a --after b --total n] [--evidence-dir <目录>]
+                                          跑判据门；--evidence-dir 指定播放证据目录（默认 .cxstudy-evidence）
   cxa audit [--json] [--fix] [--with-tests]   交付面审计：文档数字/清单/过时结论 vs 实现
   cxa heal [--apply --yes] [--commit]     自愈：按配方自动改代码（默认预演，不碰文件）
       --with-tests                        连文档数字一起修（跑单测 + 自检，约 60 秒）
   cxa feedback ok|bad [理由]              标记这次用得对不对（Skill 健康统计用）
-  cxa remind [--days 7] [--sync] [--ics <目录>]
+  cxa remind [--days 7] [--sync] [--ics <目录>] [--no-schedule] [--no-exams] [--no-notices]
+                                          四源合成清单；三类可用 --no-* 关掉（哪类慢/出错就关它）；
+                                          --howto 只打印怎么接入（不查数据）
 cxa remind --tick [--window 30]      一次性、幂等：只推「窗口内要开始的事」（给计划任务用）
 cxa remind --delivery                 两条送达路（电脑推 / 手机日历）并排对比，自己选
 cxa remind --schedule windows        只打印计划任务命令，**不替你装**（持久副作用得你拍板）
                                           未来几天要做什么：上课/作业截止/考试/老师消息
                                           （默认只读；--sync 记台账；--ics 导出手机日历）
-  cxa digest --dir <_text 目录> [--out 文件] [--course 课名]
+  cxa digest --dir <_text 目录> [--out 文件] [--course 课名] [--docx <文件路径>]
+                                          讲义骨架；--docx 同时导出一份 Word（.docx）
                                          课件正文 → 复习手册骨架（切页 / 归章 / 抽题 / 题密度）
 cxa handout --dir <_text 目录> [--course 课名] [--out 文件] [--max-chars N]
                                          课件正文 + 题目 + 指令 → 「给 AI 的材料包」
@@ -4487,7 +4495,7 @@ async function cmdWrongs() {
   }
 
   log(`错题本用法：
-  cxa wrongs add --course <课> --q "<题干>" [--right A] [--mine B] [--note 错因]
+  cxa wrongs add --course <课> --q "<题干>" [--right A] [--mine B] [--note 错因]   （--q 也可写 --question）
   cxa wrongs due                     今天该看哪些（Leitner：1/3/7/15/30 天）
   cxa wrongs list [--course <课>] [--json]
   cxa wrongs review --key <key> --correct|--wrong

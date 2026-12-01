@@ -566,6 +566,12 @@ const manifestCli = [
     record('snapshot-version', p.status === 0, p.status === 0 ? '一页快照版本与实际一致' : (p.out || p.err || '检查失败'));
   }
 
+  // 参数必须有人看得到：只在解析处出现 = 谁都不知道它存在
+  {
+    const p = run('node', [path.join(ROOT, 'scripts', 'undocumented-args.mjs')]);
+    record('args-documented', p.status === 0, p.status === 0 ? '全部 CLI 参数都有说明' : (p.out || p.err || '检查失败'));
+  }
+
   const failedItems = a.groups.flatMap((g) => g.results).filter((r) => r.verdict === 'fail');
   record(
     '交付面审计',

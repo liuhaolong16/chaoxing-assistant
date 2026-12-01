@@ -55,6 +55,7 @@ import {
   submitPrecheck,
 } from './api/quiz.mjs';
 import { locateWorkFrame, quizByKid, quizByKidSubmit, resolveWorkEntry, workUrlFromFrame } from './api/quiz-flow.mjs';
+import { launcherInfo, readHttpLog, DEFAULT_PORT } from './api/launcher-info.mjs';
 import { makeBackup as makeQuizBackup, writeBackup as writeQuizBackup, readBackup, answersFromDoc } from './api/quiz-backup.mjs';
 import { recordPlayEvidence } from './evidence/play.mjs';
 import { cmdLibrary } from './commands/library.mjs';
@@ -218,6 +219,7 @@ cxa watch stop                          停守护
   cxa today --inbox                      今日聚合 + 最近站内信（多开一次浏览器，约 10 秒）
 cxa today --urgent                     今日聚合 + 快到期作业（按截止时间算还剩几小时，只列「待做」）
 cxa dash [--limit N] [--all]           全部课进度一屏（已完成任务点 x/y，剩余多的排前面）
+cxa agent [--json] [--log]                 客户端（exe）现在什么状态：版本/已选课/播放进度
 cxa wrongs [add|due|list|review|stats]  错题本：今天该看哪几道（Leitner 1/3/7/15/30 天，本地存）
   cxa work --cid <id> --clz <id> [--ics <目录>]  作业列表（只读）：状态/分数/截止；--ics 导出手机日历提醒
   cxa work --all [--limit N] [--ics <目录>]  跨课汇总待处理作业（默认 5 门，优先有作业通知的课）
@@ -4136,6 +4138,58 @@ async function collectUrgent(today, { headed = false, personId } = {}) {
  * 慢：每门课要开一次课程章节页（实测 waitMs=2000 够用，约 2-4 秒/门），
  * 所以默认只扫前 --limit 门（默认 20），要全量用 --all。
  */
+/**
+ * `cxa agent`：把客户端（exe）现在什么状态读给 AI 看。
+ * 三个来源：本机 8799 接口（最新）→ launcher-status.json（次之）→ 都没有就说明「读不到」。
+ */
+async function cmdAgent() {
+  const localApp = process.env.LOCALAPPDATA || '';
+  const dirs = [
+    path.join(localApp, 'cxstudy'),
+    path.join(homeDir()), // 旧版可能写在配置目录
+  ];
+  const port = Number(arg('port') || DEFAULT_PORT);
+  let info = null;
+  for (const dir of dirs) {
+    info = await launcherInfo({ dir, port });
+    if (info.ok) break;
+  }
+  if (!info) info = await launcherInfo({ port });
+  if (has('json')) {
+    log(JSON.stringify(info, null, 2));
+    return info.ok ? 0 : 1;
+  }
+  if (!info.ok) {
+    log('✖ ' + info.reason);
+    log('  客户端开着的话应有 http://127.0.0.1:' + port + '/status；老版本没有这个接口，升级即可。');
+    return 1;
+  }
+  log(`客户端：${info.name || info.app} ${info.version || '?'}（${info.source === 'http' ? '在线接口' : '状态文件'}）`);
+  if (info.pid) log(`  pid ${info.pid} · 机器 ${info.machine || '?'}`);
+  if (info.updatedAt) {
+    const age = info.ageMs == null ? '?' : Math.round(info.ageMs / 1000) + ' 秒前';
+    log(`  最近刷新：${info.updatedAt}（${age}）${info.stale ? ' ⚠ 超 2 分钟没刷新，可能已退出' : ''}`);
+  }
+  if (info.loginMode) log(`  登录方式：${info.loginMode === 'pwd' ? '账号密码' : '扫码'}`);
+  if (info.config) {
+    const c = info.config;
+    log(`  已选课：${c.cid || '（未选）'}${c.mute ? ' · 静音' : ''}${c.headed ? ' · 显示窗口' : ''}`);
+  }
+  const w = info.watch;
+  if (w) {
+    log(`  播放：${w.status || '?'} · ${w.progress ? w.progress.done + '/' + w.progress.total : '—'}${w.current ? ' · 当前 ' + w.current : ''}`);
+  } else {
+    log('  播放：没有进行中的任务');
+  }
+  if (has('log')) {
+    const text = await readHttpLog({ port });
+    log('');
+    log('--- 客户端日志（尾 20 行）---');
+    log(text.trim().split(/\r?\n/).slice(-20).join('\n') || '（读不到日志：客户端没开或版本太老）');
+  }
+  return 0;
+}
+
 async function cmdDash() {
   const all = has('all');
   const limit = Math.max(1, Number(arg('limit') || 20));
@@ -5021,6 +5075,8 @@ async function main() {
       return cmdWatch({ log, has, arg, num, sub: argv[1] || 'status' });
     case 'today':
       return cmdToday();
+    case 'agent':
+      return cmdAgent();
     case 'dash':
       return cmdDash();
     case 'wrongs':

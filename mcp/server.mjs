@@ -683,6 +683,39 @@ const tools = {
     },
   },
 
+  cx_launcher: {
+    description:
+      '读「超星小助手」桌面客户端（exe）的现状：版本、pid、登录方式、已选课程、播放进度、最近刷新时间。' +
+      '数据来自本机 127.0.0.1:8799/status，取不到再读 launcher-status.json（会带 ageMs/stale）。' +
+      '**什么时候别用**：想拿课程/作业/成绩数据请用 cx_courses/cx_work 等业务工具——这个只报客户端状态。' +
+      '读不到时返回 ok:false + reason，**不代表客户端没在跑**。',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        log: { type: 'boolean', description: '附带客户端日志尾部 20 行' },
+      },
+      additionalProperties: false,
+    },
+    async run(args) {
+      const { launcherInfo, readHttpLog, DEFAULT_PORT } = await import('../src/api/launcher-info.mjs');
+      const { homeDir } = await import('../src/paths.mjs');
+      const nodePath = await import('node:path');
+      const localApp = process.env.LOCALAPPDATA || '';
+      const port = DEFAULT_PORT;
+      let info = null;
+      for (const dir of [nodePath.join(localApp, 'cxstudy'), homeDir()]) {
+        info = await launcherInfo({ dir, port });
+        if (info.ok) break;
+      }
+      if (!info) info = await launcherInfo({ port });
+      if (args && args.log && info.ok) {
+        const text = await readHttpLog({ port });
+        info.logTail = text.trim().split(/\r?\n/).slice(-20);
+      }
+      return info;
+    },
+  },
+
   cx_wrongs: {
     description:
       '错题本（本地 JSONL）：action=add/due/list/review/stats。Leitner 1-3-7-15-30 天排期。' +

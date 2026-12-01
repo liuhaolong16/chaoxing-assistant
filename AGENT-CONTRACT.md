@@ -6,7 +6,7 @@
 **版本三元组**（AI 需要比对时用它，不用读全文）：
 
 ```
-pkgVersion      0.22.26    ← 项目版本（与 package.json / manifest.json 同步）
+pkgVersion      0.22.27    ← 项目版本（与 package.json / manifest.json 同步）
 contractVersion 1.5.0     ← 本契约版本。它变了 = 约定变了，要重读
 schemaVersion   1         ← manifest.json 的结构版本
 ```
@@ -113,7 +113,7 @@ AI 能直接用的结构化材料；能后台播放视频过任务点；能按�
 | **MCP** | 客户端支持 MCP（Claude Code / Cursor / WorkBuddy / 千问桌面端） | `node mcp/server.mjs`（stdio） |
 | **文件协议** | 客户端只能读写文件 | `.captcha-tmp/`、`.cxstudy-questions/` 里的 JSON |
 
-**MCP 有 23 个工具，CLI 有 41 个命令**。差异见 `manifest.json` 的 `capabilities[]`
+**MCP 有 23 个工具，CLI 有 42 个命令**。差异见 `manifest.json` 的 `capabilities[]`
 （`cli` / `mcp` 字段哪个是 `null` 就是没这个入口）。
 
 ---

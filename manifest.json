@@ -2,7 +2,7 @@
   "$comment": "本文件是「机器可读层」：任何 AI 客户端可以不读 Markdown，直接解析这里拿到能力清单。改命令时**必须同步这里**，否则 scripts/selftest.mjs 的一致性门会红。",
   "schemaVersion": "1",
   "contractVersion": "1.5.0",
-  "pkgVersion": "0.22.26",
+  "pkgVersion": "0.22.27",
   "entrypoints": {
     "cli": "cxa",
     "cliAlias": "cxstudy",
@@ -1037,6 +1037,36 @@
         "ok": "{ok, source:\"http\"|\"file\"|null, app, version, pid, updatedAt, ageMs, stale, loginMode, config, watch, reason?}",
         "caveat": "读不到只说明「拿不到状态」，不等于客户端没在运行；老版本客户端没有 8799 接口。"
       }
+    },
+    {
+      "id": "push",
+      "cli": "cxa push",
+      "mcp": "cx_push",
+      "kind": "write",
+      "since": "0.22.26",
+      "stability": "beta",
+      "summary": "**让别的 AI 自己把回传通道配起来**：`status` 看当前状态、`set <http(s)://地址>` 开推送、`off` 关掉、`test` 发一条测试事件。事件永远先写本地 `launcher-events.jsonl`，webhook 只是额外多送一份；地址只存本机 `launcher.json`，不进报告、不回显完整地址（只给主机名）。**为什么要有它**：分发版不能把某个人的地址写死，装完是空白能力，谁接谁自己配 —— 且对方 AI 读完 `cxa agent --json` 的 `pushApi` / `pushCli` 字段就知道该调什么，不需要人去点界面。",
+      "inputs": {
+        "required": [],
+        "optional": [
+          "status（默认，看是否开启、接收主机、事件文件路径）",
+          "set <url>（http(s):// 地址；客户端在线立即生效，不在线写配置下次启动生效）",
+          "off / clear（关掉推送，事件仍写本地）",
+          "test（让客户端发一条测试事件）",
+          "json（机器可读回执）"
+        ],
+        "onMissing": "不带子命令时按 status 处理；`set` 缺地址时打印用法并返回 1，不改任何配置"
+      },
+      "returns": "`{ ok, pushEnabled, pushHost, eventsPath, source }`（`source` = client 表示客户端在线直接生效，file 表示写进配置等下次启动）；失败时 `{ ok:false, error }`",
+      "boundaries": [
+        "只改本机回传配置，不改平台状态、不涉及账号",
+        "地址只落本机 launcher.json：不进 launcher-status.json / launcher-report.json / 事件体",
+        "接收端必须能收 POST；飞书机器人要签名，不能把飞书 webhook 原样填进来"
+      ],
+      "notFor": [
+        "**不是定时汇报**：不创建任何计划任务/开机自启（那是持久副作用，需用户拍板）",
+        "不能把消息推进 AI 的当前会话：只能发到你自己可接收 POST 的端点"
+      ]
     }
   ],
   "kindMeaning": {

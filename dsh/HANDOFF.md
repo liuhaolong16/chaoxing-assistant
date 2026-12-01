@@ -29,8 +29,8 @@
 | 数据目录 | `%LOCALAPPDATA%\cxstudy`（C 盘，配置/状态/事件都在这里，属正常） |
 | 主进程 | `Launcher.exe`，当前 pid 196104（重启会变） |
 | 本机接口 | `http://127.0.0.1:8799/status`（8799 被占会顺延到 8800–8805） |
-| 事件文件 | `C:\Users\ASUS\AppData\Local\cxstudy\launcher-events.jsonl` |
-| 配置文件 | `C:\Users\ASUS\AppData\Local\cxstudy\launcher.json`（含 `pushUrl`） |
+| 事件文件 | `%LOCALAPPDATA%\cxstudy\launcher-events.jsonl` |
+| 配置文件 | `%LOCALAPPDATA%\cxstudy\launcher.json`（含 `pushUrl`） |
 | 构建产物 | `dist\cxstudy-setup-0.22.26.exe`、`dist\cxstudy-launcher-0.22.26.zip` |
 | MCP | `toolkit\mcp\server.mjs`，当前 **27** 个工具，含 `cx_launcher`、`cx_push` |
 

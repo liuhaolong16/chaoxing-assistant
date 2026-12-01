@@ -156,7 +156,7 @@ for (const line of mcpOut) {
 //   2026-11-30 从 21 加到 22（加的 cx_install —— 这是**标准变化**：真多了一个工具）
 //   2026-12-01 从 22 加到 24（加的 cx_dash；22→23 那次漏改了，本轮一并补上）
 //   2026-12-01 加 cx_wrongs → 25
-const EXPECTED_TOOLS = 26;
+const EXPECTED_TOOLS = 27;
 record(
   'MCP 工具',
   toolNames.length === EXPECTED_TOOLS,

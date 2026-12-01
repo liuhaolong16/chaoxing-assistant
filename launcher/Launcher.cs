@@ -953,6 +953,11 @@ namespace CxStudyLauncher
             d["updatedAt"] = DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss");
             d["machine"] = Environment.MachineName;
             d["httpPort"] = httpPort;
+            // 给 AI 的回传里带上「这客户端用哪个 node / 哪个 cli 脚本」，
+            // 出问题时不用反问用户装在哪、跑的是哪份代码。
+            d["node"] = nodeExe;
+            d["cli"] = cliPath;
+            d["dataDir"] = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "cxstudy");
             d["loginMode"] = rbPwd.Checked ? "password" : "scan";
             d["lastAction"] = lastAction;
             d["config"] = new Dictionary<string, object>

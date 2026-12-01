@@ -28,6 +28,10 @@ export function mergeLauncherState({ http = null, file = null, now = Date.now() 
     updatedAt: base.updatedAt || null,
     machine: base.machine || null,
     port: base.httpPort ?? null,
+    // 客户端在哪、跑的是哪份脚本：排障时 AI 不用反问用户
+    node: base.node || null,
+    cli: base.cli || null,
+    dataDir: base.dataDir || null,
     loginMode: base.loginMode || null,
     lastAction: base.lastAction || null,
     config: base.config || null,

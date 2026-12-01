@@ -1,6 +1,6 @@
 ---
 name: cxstudy-toolkit
-description: 超星学习通小助手。读课程/章节进度、后台静默播放过任务点、整理课件资料、导出手机日历与课表提醒、按考试生成备考档案、推送到微信/飞书、查四六级考研考公资讯。当用户提到学习通、超星、网课、刷课、任务点、课程进度、课件、资料区、考试安排、课表、课程表、今天有什么课、备考、复习、四六级、计算机二级、考研、考公、云盘、把课程挂后台播、提醒上课、"播放了但进度没涨" 时使用。**不用于**：通用 PDF 阅读/转换（用 pdf）、Office 文档编辑（docx/xlsx）、与超星无关的网页操作（agent-browser）、代写作业、考试中答题；**也不用于**在宿主自带的浏览器/虚拟桌面/沙箱/云桌面里执行浏览器动作——本项目只用用户本机真实 Chrome/Edge。
+description: 超星学习通小助手。读课程/章节进度、后台静默播放过任务点、整理课件资料、导出手机日历与课表提醒、按考试生成备考档案、推送到微信/飞书、查四六级考研考公资讯。当用户提到学习通、超星、网课、刷课、任务点、课程进度、课件、资料区、考试安排、课表、课程表、今天有什么课、备考、复习、四六级、计算机二级、考研、考公、云盘、把课程挂后台播、提醒上课、"播放了但进度没涨" 时使用。**不用于**：PDF/Office（pdf、docx）、与超星无关的网页操作（agent-browser）、代写作业、考试中答题；**也不用于**在宿主自带的浏览器/虚拟桌面/沙箱/云桌面里执行浏览器动作——本项目只用用户本机真实 Chrome/Edge。
 ---
 
 # 超星学习通小助手
@@ -244,9 +244,10 @@ cxa quiz ... --answers .cxstudy-questions/quiz-<kid>/ANSWERS.json --save-only
 ## 十、给其他 AI 客户端
 
 - **支持 MCP** → `node mcp/server.mjs`，27 个工具：cx_status cx_ext cx_courses cx_chapters cx_exams cx_notices cx_materials cx_schedule cx_play cx_quiz cx_library cx_gates cx_stats cx_signin cx_doctor cx_today cx_work cx_examlist cx_score cx_inbox cx_pbl cx_handout cx_install cx_launcher cx_push cx_wrongs cx_dash
-- **有 shell** → `cxa <子命令> --json`（42 个命令，`--json` 出机器可读）
+- **有 shell** → `cxa <子命令> --json`（43 个命令，`--json` 出机器可读）
 - **只能读写文件** → `.captcha-tmp/`、`.cxstudy-questions/` 里的 JSON
 - **只能读文档** → `llms.txt`（一份自包含的完整说明）
 
 机器可读的能力清单在 `manifest.json`。**改命令时必须同步它**，否则自检会红。
 - `cxa push`（MCP `cx_push`）：status/set/off/test。
+- `cxa notes` 笔记（只读）。

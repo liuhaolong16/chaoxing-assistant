@@ -2,7 +2,7 @@
   "$comment": "本文件是「机器可读层」：任何 AI 客户端可以不读 Markdown，直接解析这里拿到能力清单。改命令时**必须同步这里**，否则 scripts/selftest.mjs 的一致性门会红。",
   "schemaVersion": "1",
   "contractVersion": "1.5.0",
-  "pkgVersion": "0.22.30",
+  "pkgVersion": "0.22.32",
   "entrypoints": {
     "cli": "cxa",
     "cliAlias": "cxstudy",
@@ -1066,6 +1066,33 @@
       "notFor": [
         "**不是定时汇报**：不创建任何计划任务/开机自启（那是持久副作用，需用户拍板）",
         "不能把消息推进 AI 的当前会话：只能发到你自己可接收 POST 的端点"
+      ]
+    },
+    {
+      "id": "notes",
+      "cli": "cxa notes",
+      "kind": "read",
+      "since": "0.22.31",
+      "stability": "beta",
+      "summary": "**读「笔记」动态页（只读）**：个人空间点「笔记」后主区域 iframe 指向 groupyd2 动态页，页面含「写笔记 / 我的 / 笔记本 / 公开笔记」+ 条目流。返回每条笔记的 标题 / 摘要（前若干字）/ 作者 / 所在笔记本 / 创建时间 / 原文链接。**不写、不改、不删**——写笔记请到网页端。",
+      "inputs": {
+        "required": [],
+        "optional": [
+          "limit（最多显示几条，默认 20）",
+          "json（机器可读）",
+          "headed（显示浏览器窗口，默认无头）"
+        ],
+        "onMissing": "无必填参数；读不到就返回 ok:false + reason（不返回空数组冒充「没有笔记」）"
+      },
+      "returns": "`{ ok, total, sourceUrl, notes:[{uuid,type,title,excerpt,author,notebook,createdAt,url}] }`；失败 `{ ok:false, reason }`",
+      "boundaries": [
+        "只读：不发帖、不建笔记、不点赞",
+        "依赖浏览器：该页是 JS 渲染的，而且左侧导航只认真实鼠标事件（DOM .click() 无效）",
+        "页面里的 {{data.x}} 模板块会被过滤，不当成笔记"
+      ],
+      "notFor": [
+        "**不能用来写/改笔记**（本项目只读）",
+        "纯「想找资料」不要用它——那是 `cxa materials`"
       ]
     }
   ],

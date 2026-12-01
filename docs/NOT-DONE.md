@@ -18,25 +18,17 @@
 |---|---|---|
 
 | 小组 | 页面可读（我的/新建/全部），「暂无小组」 | 无 `src/api/group.mjs`、无命令 |
-| 笔记 | 页面可读，仅 1 条公开笔记 | 无 `src/api/note.mjs`、无命令 |
+| 笔记 | 页面可读，仅 1 条公开笔记 | （已实现）`src/api/note.mjs`、无命令 |
 
-### 笔记：入口已确认，夹具已抓（2026-12-01 晚）
+### 笔记：**已实现**（2026-12-01 夜）
 
-之前怀疑「点笔记却落到小组活动列表」是映射错了 —— **实际是对的**：
-那台 `groupyd2.chaoxing.com/pc/activity/activityList` 是**动态页**，
-标题就是「动态」，正文含「写笔记 / 我的 / 笔记本 / 公开笔记」+ 笔记条目流。
-所以笔记和小组合用同一套动态页，只是筛选不同。
+入口是动态页 `groupyd2.chaoxing.com/pc/activity/activityList`（个人空间点「笔记」后主 iframe 切过去），
+标题「动态」，含「写笔记 / 我的 / 笔记本 / 公开笔记」+ 条目流。
 
-已落地的东西：
-
-- `scripts/probe-note-content.mjs`：点「笔记」并把 iframe 的标题与正文前 300 字打出来（判真假用）；
-- `scripts/snapshot-notes.mjs`：把该页 HTML 抓成夹具 `test/fixtures/notes-feed.html`（198 KB），
-  **并把真实姓名替换成「某同学」，写完再断言一个都不许剩**（脱敏断言已通过）；
-- 左侧菜单 10 项的坐标全部不同（y=335…839，每项 200×56），说明「常用/通讯录/收件箱」那三次没生效
-  不是坐标重合，更可能是那几项加载慢或点了没反应 —— 待单独确认。
-
-下一步：写 `src/api/note.mjs` 从夹具里解析出条目（标题/作者/摘要/时间/阅读数），
-用夹具写单测，再接 `cxa notes`。
+- `src/api/note.mjs`：`parseNotesFeed(html)` 纯函数 + `fetchNotesFeed(session)`（真实鼠标点「笔记」再读 iframe）；
+- `cxa notes [--limit N] [--json]`：只读，输出 标题 / 摘要 / 作者 / 笔记本 / 时间 / 链接；
+- 夹具 `test/fixtures/notes-feed.html`（198 KB，已脱敏）；判据 `test/note-parse.test.mjs` 7 条（含 3 条负控）；
+- **页面里 5 个条目容器只有 1 个是真笔记**，其余是 `{{data.x}}` 模板块——解析时必须过滤，否则会把模板当笔记报给用户。
 | 通讯录 | 页面可读（5 tab + 表头 邮箱/手机号/单位/描述），点 tab 等 5 秒仍无数据行 | 无 `src/api/contact.mjs`、无命令 |
 
 **这四项要「能用」，得先写读取实现**——不是等数据，是等代码。

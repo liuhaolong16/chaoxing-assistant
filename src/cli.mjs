@@ -24,6 +24,7 @@ import { buildScoreCsv } from './study/score-csv.mjs';
 import { loginInteractive } from './auth/login.mjs';
 import { runKeepalive } from './auth/keepalive.mjs';
 import { listCourses, matchCourse } from './api/courses.mjs';
+import { fetchNotesFeed } from './api/note.mjs';
 import { listChapters, rankDash } from './api/chapters.mjs';
 import { shouldHintHeaded, hintLines } from './play/hint.mjs';
 import { request, ENDPOINTS } from './api/client.mjs';
@@ -223,6 +224,7 @@ cxa watch stop                          停守护
 cxa today --urgent                     今日聚合 + 快到期作业（按截止时间算还剩几小时，只列「待做」）
 cxa dash [--limit N] [--all]           全部课进度一屏（已完成任务点 x/y，剩余多的排前面）
 cxa agent [--json] [--log]                 客户端（exe）现在什么状态：版本/已选课/播放进度
+cxa notes [--limit N] [--json]        笔记动态页（只读：标题/摘要/时间/链接）
 cxa push [status|set <url>|off|test]       回传通道（AI 可自己配）：事件队列 + 可选 webhook，地址只存本机
 cxa wrongs [add|due|list|review|stats]  错题本：今天该看哪几道（Leitner 1/3/7/15/30 天，本地存）
   cxa work --cid <id> --clz <id> [--ics <目录>]  作业列表（只读）：状态/分数/截止；--ics 导出手机日历提醒
@@ -4223,6 +4225,45 @@ async function cmdAgent() {
   return 0;
 }
 
+/**
+ * cxa notes —— 读「笔记」动态页（只读）。
+ * 走浏览器：个人空间左侧导航点「笔记」只换 iframe，而且只认真实鼠标事件。
+ */
+async function cmdNotes() {
+  const { ChromeSession } = await import('./browser/cdp.mjs');
+  const { loadCookies } = await import('./auth/cookies.mjs');
+  const limit = num('limit') || 20;
+
+  let session;
+  try {
+    session = await ChromeSession.launch({ headless: !has('headed'), cookies: loadCookies() });
+    const r = await fetchNotesFeed(session);
+    if (!r.ok) {
+      log('✖ 没读到笔记：' + r.reason);
+      if (has('json')) log(JSON.stringify(r, null, 2));
+      return 1;
+    }
+    const notes = r.notes.slice(0, limit);
+    if (has('json')) {
+      log(JSON.stringify({ ok: true, total: r.total, sourceUrl: r.sourceUrl, notes }, null, 2));
+      return 0;
+    }
+    log(`笔记：${r.total} 条（来源 ${r.sourceUrl || '动态页'}）`);
+    for (const n of notes) {
+      const when = n.createdAt ? n.createdAt.slice(0, 10) : '日期未知';
+      log(`  · ${when}  [${n.notebook || '未分组'}]  ${n.title || '(无标题)'}`);
+      if (n.excerpt) log(`      ${n.excerpt.slice(0, 80)}`);
+    }
+    log(`  （只读；写笔记请到网页端。${r.total > notes.length ? `还有 ${r.total - notes.length} 条未显示，加 --limit` : ''}）`);
+    return 0;
+  } catch (e) {
+    log('✖ 读笔记失败：' + (e && e.message ? e.message : e));
+    return 1;
+  } finally {
+    if (session) await session.close().catch(() => {});
+  }
+}
+
 async function cmdPush() {
   const sub = argv[1] || 'status';
   let r;
@@ -5165,6 +5206,8 @@ async function main() {
       return cmdToday();
     case 'agent':
       return cmdAgent();
+    case 'notes':
+      return cmdNotes();
     case 'push':
       return cmdPush();
     case 'dash':

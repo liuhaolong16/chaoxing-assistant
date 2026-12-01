@@ -191,6 +191,7 @@ namespace CxStudyLauncher
                 new Item("课表本周", "本周课表", "schedule --week 1"),
                 new Item("通知通道状态", "企业微信/飞书/钉钉/Server酱/PushPlus 配没配", "notify status"),
                 new Item("回传状态（AI 可自查）", "本地事件队列 + webhook 开没开；地址不回显", "push status"),
+                new Item("我的笔记（最近 10 条）", "笔记动态页：标题/摘要/时间，只读", "notes --limit 10"),
                 new Item("会话保活（查一次）", "只读鉴权接口；失效时提示要重登", "auth keepalive --once"),
                 CourseItemNew("签到状态（本课）", "只读；不会替你签", "signin"),
             });

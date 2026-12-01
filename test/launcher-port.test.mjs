@@ -3,9 +3,18 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { CANDIDATE_PORTS, DEFAULT_PORT, mergeLauncherState } from '../src/api/launcher-info.mjs';
 
-test('候选端口从 8799 开始，依次 8800/8801/8802', () => {
+test('候选端口覆盖 8799..8805（与 Launcher.cs 的监听循环一致）', () => {
   assert.equal(DEFAULT_PORT, 8799);
-  assert.deepEqual(CANDIDATE_PORTS, [8799, 8800, 8801, 8802]);
+  assert.deepEqual(CANDIDATE_PORTS, [8799, 8800, 8801, 8802, 8803, 8804, 8805]);
+});
+
+// 跨源一致性：启动器监听多少，探针就得探多少；少探一个就会把「端口被占」报成「没开」
+test('候选端口必须与 Launcher.cs 的 for 循环一致', async () => {
+  const { portsFromCSource } = await import('../scripts/port-range-check.mjs');
+  const cs = portsFromCSource('for (int port = 8799; port <= 8805; port++)');
+  assert.deepEqual(cs, CANDIDATE_PORTS);
+  // 负控：C# 扩到 8806 时，这条会红
+  assert.notDeepEqual(portsFromCSource('for (int port = 8799; port <= 8806; port++)'), CANDIDATE_PORTS);
 });
 
 test('探测到 8800 时，probedPort 要如实写 8800（不能写死 8799）', () => {

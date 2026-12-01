@@ -19,7 +19,16 @@ export const DEFAULT_PORT = 8799;
  * 端口不是写死的：启动器在 8799 被占时会顺延（实测同时跑两个实例时，后起的落在 8800）。
  * 顺序固定，方便出问题时一眼看出试过哪些。
  */
-export const CANDIDATE_PORTS = [8799, 8800, 8801, 8802];
+/**
+ * 与启动器的监听范围**必须一致**：Launcher.cs 里是
+ * `for (int port = 8799; port <= 8805; port++)`。
+ * 少探几个，8799–8802 全被占时就会把「端口被占」误报成「客户端没开」。
+ */
+export const PORT_RANGE = { from: 8799, to: 8805 };
+export const CANDIDATE_PORTS = Array.from(
+  { length: PORT_RANGE.to - PORT_RANGE.from + 1 },
+  (_, i) => PORT_RANGE.from + i,
+);
 
 /** 纯函数：把客户端的两份状态合并成「给 AI 的一份」。缺的字段保持 null，不编。 */
 export function mergeLauncherState({ http = null, file = null, now = Date.now() } = {}) {

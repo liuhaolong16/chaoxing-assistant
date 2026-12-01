@@ -84,7 +84,7 @@ import {
 import { autoRelogin, loginReasonText } from './auth/password-login.mjs';
 import { fetchCourseStats } from './api/stats.mjs';
 import { fetchSignin } from './api/signin.mjs';
-import { fetchWorkList, workToICS, rankUrgent } from './api/work.mjs';
+import { fetchWorkList, workToICS, rankUrgent, formatDue } from './api/work.mjs';
 import { fetchExamList, examToICS } from './api/examlist.mjs';
 import { fetchScoreSummary } from './api/score.mjs';
 import { fetchToday } from './api/today.mjs';
@@ -4100,7 +4100,7 @@ async function cmdToday() {
             : u.hoursLeft <= 24
               ? `⚠ 还剩 ${u.hoursLeft.toFixed(1)} 小时`
               : `还剩 ${(u.hoursLeft / 24).toFixed(1)} 天`;
-        log(`  ${tag}  ${u.course} · ${u.title}  截止 ${u.endAt}`);
+        log(`  ${tag}  ${u.course} · ${u.title}  截止 ${u.endAt}${dueSuffix(u.endAt)}`);
       }
       const soon = out.urgent.filter((u) => u.hoursLeft >= 0 && u.hoursLeft <= 24).length;
       const over = out.urgent.filter((u) => u.hoursLeft < 0).length;
@@ -4496,6 +4496,12 @@ async function cmdWrongs() {
 }
 
 /** 作业列表（只读）：状态/分数/开始截止时间。不代做作业。 */
+/** 截止时间后面那截「（还剩 3 小时）」；没有截止时间就不加，保持原样。 */
+function dueSuffix(endAt) {
+  const d = formatDue(endAt);
+  return d ? `（${d}）` : '';
+}
+
 async function cmdWork() {
   // --all：跨课汇总（优先挑「通知里带作业」的课，省得遍历 54 门）
   if (has('all')) {
@@ -4555,7 +4561,7 @@ async function cmdWork() {
       const doCount = s.works.filter((w) => w.status === '待做').length;
       const reviewCount = s.works.filter((w) => w.status === '待批阅').length;
       log(`\n【${s.course}】共 ${s.works.length} 条 · 待做 ${doCount} · 待批阅 ${reviewCount}`);
-      for (const w of todo) log(`  [${w.status}] ${w.title} · 截止 ${w.endAt}`);
+      for (const w of todo) log(`  [${w.status}] ${w.title} · 截止 ${w.endAt}${dueSuffix(w.endAt)}`);
     }
     return 0;
   }
@@ -4589,7 +4595,7 @@ async function cmdWork() {
     for (const w of r.works) {
       const score = w.score != null ? ` ${w.score}分` : '';
       log(`  [${w.status}${score}] ${w.title}`);
-      log(`      截止 ${w.endAt}`);
+      log(`      截止 ${w.endAt}${dueSuffix(w.endAt)}`);
     }
     log('（只读列表，不代做作业）');
     return 0;

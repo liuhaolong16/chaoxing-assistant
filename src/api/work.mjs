@@ -21,6 +21,39 @@ export function parseDeadline(s) {
 }
 
 /**
+ * 纯函数：把截止时间算成「还剩多久」——给人看的那一列。
+ *
+ * 为什么要它：`cxa work` 原来只打印「截止 2026-12-02 22:23」，
+ * 学生得自己心算差多少——而「不知道 DDL 还有多久」正是漏交作业的主因
+ * （见 docs/STUDENT-VOICES.md）。
+ *
+ * 三态说清楚：
+ *   - 有截止时间 → 「还剩 3 小时 / 还剩 2 天 / 已过期」
+ *   - 解析不出   → 空串（**不猜**，也不写成「已过期」）
+ */
+export function formatDue(endAt, now = Date.now()) {
+  const due = parseDeadline(endAt);
+  if (due === null) return '';
+  const ms = due - now;
+  if (ms < 0) return '已过期';
+  const hours = ms / 3600000;
+  if (hours < 1) return `还剩 ${Math.max(1, Math.round(ms / 60000))} 分钟`;
+  if (hours < 24) return `还剩 ${Math.round(hours)} 小时`;
+  return `还剩 ${Math.round(hours / 24)} 天`;
+}
+
+/**
+ * 纯函数：是否「24 小时内到期且没过期」。
+ * 没有截止时间的返回 **false**（算不出来就说不是，不硬判「快到了」）。
+ */
+export function isDueSoon(endAt, now = Date.now()) {
+  const due = parseDeadline(endAt);
+  if (due === null) return false;
+  const ms = due - now;
+  return ms >= 0 && ms <= 24 * 3600000;
+}
+
+/**
  * 纯函数：作业列表 → 「快到期」清单（按剩余小时升序）。
  *
  * 只收 **待做 / 未交 / 进行中**：`待批阅` 是「已交、等老师批」，算进逾期提醒就是误报；

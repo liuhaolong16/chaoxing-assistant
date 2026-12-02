@@ -112,6 +112,34 @@ export function extensionVersionFromPath(extPath) {
   return /^\d+(\.\d+){1,3}$/.test(last) ? last : null;
 }
 
+/**
+ * 汇总「已装可用的扩展分别是哪一版」——**版本从各条记录里取，不从路径猜**。
+ *
+ * 2026-12-02 外部评审实测到一处自相矛盾：同一台机器 `cxa ext status` 报 v0.3.1，
+ * 而 `cxa doctor` 说「版本未知（开发者模式加载）」。原因是 doctor 之前只从
+ * `Extensions/<id>/<version>/` 的**目录名**推版本，而解压加载的目录名不是版本号。
+ * 但 Chrome 的 Preferences 里本来就有 `manifest.version`（parseProfileExtensions 已经读出来了），
+ * 只是没被用上。
+ *
+ * 所以这里定优先级：**记录里的 manifest.version ＞ 路径目录名**；两者都拿不到才算 unknown。
+ * 返回三态信息而不是空数组，调用方据此显形「未知」而不是静默当成「没有版本」。
+ */
+export function installedExtensionVersions(found = []) {
+  const ok = (found || []).filter((r) => r && r.ok);
+  const versions = [];
+  let unknown = 0;
+  for (const r of ok) {
+    const fromPrefs = String(r.version || '').trim();
+    const v = fromPrefs || extensionVersionFromPath(r.extPath);
+    if (v) {
+      if (!versions.includes(v)) versions.push(v);
+    } else {
+      unknown += 1;
+    }
+  }
+  return { versions, unknown, usable: ok.length };
+}
+
 /** 默认会扫的浏览器根目录（Windows 为主，别的平台给空表） */
 export function defaultRoots(env = process.env) {
   const local = env.LOCALAPPDATA || '';

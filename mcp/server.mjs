@@ -26,7 +26,7 @@ import { fetchSchedule, expandOccurrences, toICS, formatWeek } from '../src/api/
 import { fetchNoticesPage, fetchAllNotices, pickWorkItems } from '../src/api/notices.mjs';
 import { quizByKid, quizByKidSubmit } from '../src/api/quiz-flow.mjs';
 import { ChromeSession } from '../src/browser/cdp.mjs';
-import { scanExtensionStatus, defaultRoots, extensionVersionFromPath } from '../src/browser/extstatus.mjs';
+import { scanExtensionStatus, defaultRoots, installedExtensionVersions } from '../src/browser/extstatus.mjs';
 import { describeBrowserEnv } from '../src/browser/chrome.mjs';
 import { playKnowledge, inspectKnowledge } from '../src/browser/player.mjs';
 import { fetchCourseStats } from '../src/api/stats.mjs';
@@ -630,9 +630,10 @@ const tools = {
           if (ready) {
             try {
               const bundled = JSON.parse(fs.readFileSync(new URL('../extension/manifest.json', import.meta.url), 'utf8')).version;
-              const installed = [...new Set((ext.found || []).filter((r) => r.ok).map((r) => extensionVersionFromPath(r.extPath)).filter(Boolean))];
-              if (!installed.length) detail += ' · 版本未知（开发者模式加载）';
-              else if (installed.includes(bundled)) detail += ` · v${bundled}`;
+              // 与 CLI 同一套取版本逻辑：Preferences 里的 manifest.version 优先，路径目录名兜底
+              const { versions: installed, unknown } = installedExtensionVersions(ext.found);
+              if (!installed.length) detail += unknown ? ' · 版本未知（读不到 manifest.version，目录名也不是版本号）' : ' · 版本未知（读不到版本字段）';
+              else if (installed.includes(bundled)) detail += ` · v${bundled}` + (unknown ? `（另有 ${unknown} 个 profile 读不到版本）` : '');
               else {
                 status = 'fail';
                 detail += ` · 已装 v${installed.join('/')} ≠ 仓库 v${bundled}：让用户在 chrome://extensions 重载`;

@@ -251,7 +251,7 @@ export async function runSetupWizard(argv = []) {
     const id = nextStepId(state);
     if (!id) break;
     if (OPT.onlyStep && id !== OPT.onlyStep) {
-      state = mark(state, id, 'skip', { why: 'only-step-mode' });
+      state = mark(state, id, 'skip', { why: 'not-run-this-invocation' });
       continue;
     }
     say(renderStep(stepById(id)));
@@ -293,5 +293,10 @@ export async function runSetupWizard(argv = []) {
     );
   }
   if (rl) rl.close();
+  // 只跑一步（--step）时，退出码看这一步的结果，而不是「整个向导还没走完」。
+  if (OPT.onlyStep) {
+    const one = state.steps[OPT.onlyStep];
+    return one && one.status === 'ok' ? 0 : 1;
+  }
   return nextStepId(state) ? 1 : 0;
 }

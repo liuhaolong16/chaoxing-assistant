@@ -76,7 +76,7 @@ async function runWorker(flags) {
   const courseId = Number(flags.cid);
   const classId = Number(flags.clz);
   const personId = Number(flags.cpi);
-  const rate = Number(flags.rate) || 2;
+  const rate = Number(flags.rate) || 1; // 与 play 一致：默认 1x，要快显式 --rate 2
   const ratio = Number(flags.ratio) || 1;
   const limit = Number(flags.limit) || 0;
   const kid = flags.kid ? String(flags.kid) : '';

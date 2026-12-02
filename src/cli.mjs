@@ -243,7 +243,6 @@ cxa watch stop                          停守护
   cxa ext id --path <目录> [--oracle]      这个目录装进去会是哪个 ID（换路径=换 ID）
   cxa ext doctor [--src <目录>]            路径失效：复制到固定目录 + 重挂三步
   cxa ext alive [--within <分钟>]          扩展在跑吗 + 当前页路径/解码对不对（只读心跳）
-      --rate <x>                          倍率（默认 1.0；平台可能记录倍率）
       --refresh                           重建扫描缓存
   cxa jobs --cid <id> --clz <id> [--json]  任务点全景（只读）：每个任务点的类型/名称/workId + 能不能自动过
       --kind workid                       只看某一类（workid=章节测验/作业）
@@ -3092,8 +3091,14 @@ async function collectActualFromTests(cwd) {
   const r = spawnSync(process.execPath, ['--test', ...testFiles.map((f) => `test/${f}`)], {
     cwd, encoding: 'utf8', timeout: 300_000,
   });
-  const m = ((r.stdout || '') + (r.stderr || '')).match(/# pass (\d+)/);
-  if (m) out.unitTests = Number(m[1]);
+  // 单测**条数**取 `# tests`，不是 `# pass`。
+  // 本机实测：`# tests 878 / # pass 871 / # skipped 7 / # fail 0` —— 取 pass 会把 7 条 skip
+  // 当成「不存在」，于是文档写 878（正确）反而被判红，是**假红**。
+  const testOut = (r.stdout || '') + (r.stderr || '');
+  const mTests = testOut.match(/# tests (\d+)/);
+  const mPass = testOut.match(/# pass (\d+)/);
+  if (mTests) out.unitTests = Number(mTests[1]);
+  else if (mPass) out.unitTests = Number(mPass[1]); // 老版本 node 没有 # tests 时退回 pass
 
   // 自检项数只能从 selftest 的汇总行拿；它内部也会跑一遍单测。
   const s = spawnSync(process.execPath, ['scripts/selftest.mjs'], {

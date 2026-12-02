@@ -71,7 +71,11 @@ export function initialState() {
   return { steps: Object.fromEntries(STEP_IDS.map((id) => [id, { status: 'pending' }])) };
 }
 
-const isSettled = (s) => s && (s.status === 'ok' || s.status === 'skip');
+// skip 有两种，必须分开算（否则 `--step` 只跑一步也会显示 7/7）：
+//   already-done / 其它原因  → 这一步确实有着落了，算已 settled
+//   not-run-this-invocation  → 本次只跑了一步，别的**没跑**，不算 settled
+const isSettled = (s) =>
+  s && (s.status === 'ok' || (s.status === 'skip' && s.why !== 'not-run-this-invocation'));
 
 /** 打标记（纯函数，返回新 state，不改入参） */
 export function mark(state, id, status, detail = {}) {

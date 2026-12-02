@@ -17,6 +17,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { verdict } from './lib/gate-verdict.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const AS_JSON = process.argv.includes('--json');
@@ -188,4 +189,5 @@ if (AS_JSON) {
   }
 }
 
-process.exit(problems.length ? 1 : 0);
+verdict('doc-flags', problems.length === 0, `违例 ${problems.length} 处`);
+process.exit(problems.length === 0 ? 0 : 1);

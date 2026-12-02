@@ -20,6 +20,17 @@ const ROOT = process.cwd();
  * 步骤表。加门只改这里。
  * `input` 用来把一段脚本喂给 node 的 stdin（走 spawnSync 而不是 shell，避免 Windows 引号问题）。
  */
+// 内容类判据必须打印 `GATE <name> PASS|FAIL`（scripts/lib/gate-verdict.mjs）。
+// 理由：只验「退出码 0 + 有输出」的话，一段「打印假绿、什么都不查」的脚本也能过（已实测）。
+const REQUIRED_VERDICT = new Set([
+  'links',
+  'doc-flags',
+  'mcp-boundary',
+  'defaults',
+  'local-paths',
+  'layering',
+]);
+
 const STEPS = [
   // 内含：228 个文件语法 / 807 单测 / 密钥扫描 / USAGE 路由 / MCP 工具数 / 文档齐备 / 交付层一致性
   { name: 'selftest', title: '全量自检（含单测与交付层一致性）', args: ['scripts/selftest.mjs'] },
@@ -103,8 +114,16 @@ for (const step of steps) {
   const secs = ((Date.now() - started) / 1000).toFixed(1);
 
   // 判据：退出码 0 且**有输出**。空输出算失败（脚本崩了也可能出现空 stdout + 0）。
-  const ok = r.status === 0 && out.trim().length > 0;
+  let ok = r.status === 0 && out.trim().length > 0;
+// 内容类判据还要「有结论」：缺 `GATE <name> PASS` 视为没给结论 → 失败（不是「有输出就算过」）
+if (ok && REQUIRED_VERDICT.has(step.name)) {
+  const hasVerdict = out.includes(`GATE ${step.name} PASS`);
+  if (!hasVerdict) ok = false;
+}
   if (out.trim()) process.stdout.write(out.endsWith('\n') ? out : out + '\n');
+if (r.status === 0 && REQUIRED_VERDICT.has(step.name) && !out.includes(`GATE ${step.name} PASS`)) {
+  console.log(`✗ [${step.name}] 没有给结论行（GATE ${step.name} PASS|FAIL）—— 按失败算，别把「有输出」当「有结论」`);
+}
 
   results.push({ name: step.name, ok, secs, code: r.status });
   if (!ok) {

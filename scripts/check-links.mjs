@@ -15,6 +15,7 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
+import { verdict } from './lib/gate-verdict.mjs';
 
 const root = path.resolve(process.argv[2] || process.cwd());
 if (!fs.existsSync(root)) {
@@ -54,4 +55,5 @@ for (const f of files) {
 
 console.log(`扫描 ${files.length} 个 md，断链 ${broken.length} 处`);
 for (const b of broken) console.log(`  ${b.from}:${b.line} -> ${b.to}`);
-process.exit(broken.length ? 1 : 0);
+verdict('links', broken.length === 0, `断链 ${broken.length} 处`);
+process.exit(broken.length === 0 ? 0 : 1);

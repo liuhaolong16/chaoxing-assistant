@@ -24,6 +24,7 @@ import { execSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
 import { stripComments } from './lib/strip-comments.mjs';
+import { verdict } from './lib/gate-verdict.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const ALL = process.argv.includes('--all');
@@ -134,8 +135,12 @@ function scanWith(rules, text) {
       // 注意源文件里那串是**转义过**的（D:\\DeepSeek\\cxstudy-app），所以按「同行既像 D:/E: 根、又带 cxstudy-app」判，
       // 而不是按字面单个反斜杠匹配。
       const lineText = text.split('\n')[line - 1] || '';
-      const looksLikeInstallDefault =
-        /cxstudy-app/.test(lineText) && /[DE]:[\\]{1,4}DeepSeek/.test(lineText);
+      // 只看**命中处紧邻的这段**，不看整行：
+      // 整行判会让「同行并列一个 cxstudy-app」把另一处真绑死一起放过（第十位评审实测）。
+      const lineStart = text.lastIndexOf('\n', m.index - 1) + 1;
+      const col = m.index - lineStart;
+      const near = lineText.slice(col, col + m[0].length + 24);
+      const looksLikeInstallDefault = /cxstudy-app/.test(near);
       if (looksLikeInstallDefault) continue;
       hits.push({ line, match: m[0], rule: rule.id, why: rule.why });
       if (m.index === rule.re.lastIndex) rule.re.lastIndex++;
@@ -205,4 +210,5 @@ if (AS_JSON) {
   }
 }
 
-process.exit(strictCode.length ? 1 : 0);
+verdict('local-paths', strictCode.length === 0, `写死 ${strictCode.length} 处`);
+process.exit(strictCode.length === 0 ? 0 : 1);

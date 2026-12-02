@@ -70,6 +70,7 @@ function walk(dir, out = []) {
 // 去注释的实现在 scripts/lib/strip-comments.mjs —— 扫本机路径的判据也要用同一份。
 // 两边各写一份迟早漂（一处改了另一处没改，判据就一半灵一半不灵）。
 import { stripComments } from './lib/strip-comments.mjs';
+import { verdict } from './lib/gate-verdict.mjs';
 
 /** 抽出所有静态 import / export-from / 动态 import() 的相对目标（带行号）。 */
 function importsOf(file) {
@@ -113,4 +114,5 @@ if (AS_JSON) {
   console.log(`✓ 分层清晰：${files.length} 个文件、${RULES.length} 条规则，0 违例`);
 }
 
-process.exit(violations.length ? 1 : 0);
+verdict('layering', violations.length === 0, `违例 ${violations.length} 处`);
+process.exit(violations.length === 0 ? 0 : 1);

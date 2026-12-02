@@ -12,6 +12,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { verdict } from './lib/gate-verdict.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const read = (rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8');
@@ -100,4 +101,5 @@ lines.push(
 );
 for (const p of problems) lines.push(`  - ${p}`);
 console.log(lines.join('\n'));
-process.exit(ok ? 0 : 1);
+verdict('defaults', ok === true, `不一致 ${problems.length} 处`);
+process.exit(ok === true ? 0 : 1);

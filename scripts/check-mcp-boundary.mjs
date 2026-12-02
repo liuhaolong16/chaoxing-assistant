@@ -14,6 +14,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { verdict } from './lib/gate-verdict.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const AS_JSON = process.argv.includes('--json');
@@ -59,4 +60,5 @@ if (AS_JSON) {
   }
 }
 
-process.exit(missing.length ? 1 : 0);
+verdict('mcp-boundary', missing.length === 0, `缺边界 ${missing.length} 个`);
+process.exit(missing.length === 0 ? 0 : 1);

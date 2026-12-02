@@ -225,11 +225,11 @@ cxa quiz ... --answers .cxstudy-questions/quiz-<kid>/ANSWERS.json --save-only
 
 ---
 
-## 八、其余命令的一句话（细节看 `--help` 或 `docs/`）
+## 八、其余命令的一句话（细节看 `--help`）
 
 | 命令 | 一句话 |
 |---|---|
-| `cxa digest --dir <_text>` | 课件 → **复习手册骨架**（切页/归章/抽题）。`--docx` 给学生；`--extra` 跟老师题去重。**它不写手册** |
+| `cxa digest --dir <_text>` | 课件 → **复习手册骨架**（切页/归章/抽题）；`--extra` 跟老师题去重。**不写手册** |
 | `cxa handout --dir <_text>` | 课件 → **给 AI 的材料包**（指令+正文+题目）。**不配 key、不内置 AI**，让用户粘给自己的客户端 |
 | `cxa remind [--days N]` | 未来 N 天：上课 / 作业截止 / 考试 / 老师消息。`--sync` 记台账、`--ics` 导日历。**非常驻进程，不自推微信**；作业三态都处理 |
 | `cxa exam --course <名>` | 备考档案（资料分级 + 章节证据 + 倒计时 + 给 AI 的提示词）。`--no-video` 省约 10 秒 |
@@ -243,12 +243,12 @@ cxa quiz ... --answers .cxstudy-questions/quiz-<kid>/ANSWERS.json --save-only
 
 ## 十、给其他 AI 客户端
 
-- **支持 MCP** → `node mcp/server.mjs`，27 个工具：cx_status cx_ext cx_courses cx_chapters cx_exams cx_notices cx_materials cx_schedule cx_play cx_quiz cx_library cx_gates cx_stats cx_signin cx_doctor cx_today cx_work cx_examlist cx_score cx_inbox cx_pbl cx_handout cx_install cx_launcher cx_push cx_wrongs cx_dash
-- **有 shell** → `cxa <子命令> --json`（43 个命令，`--json` 出机器可读）
-- **只能读写文件** → `.captcha-tmp/`、`.cxstudy-questions/` 里的 JSON
-- **只能读文档** → `llms.txt`（一份自包含的完整说明）
+- **支持 MCP** → `node mcp/server.mjs`，29 个工具：cx_status cx_ext cx_courses cx_chapters cx_exams cx_notices cx_materials cx_schedule cx_play cx_quiz cx_library cx_gates cx_stats cx_signin cx_doctor cx_today cx_work cx_examlist cx_score cx_inbox cx_pbl cx_handout cx_install cx_launcher cx_push cx_wrongs cx_dash cx_notes cx_assets
+- **有 shell** → `cxa <子命令> --json`（45 个命令，`--json` 出机器可读）
+- **只能读文档** → `llms.txt`
 
 机器可读的能力清单在 `manifest.json`。**改命令时必须同步它**，否则自检会红。
 - `cxa push`（MCP `cx_push`）：status/set/off/test。
 - `cxa notes` 笔记（只读）。
+- **`cxa assets`（`cx_assets`）** 存学分表/绩点；**`cxa mcp-config`** 出接 AI 配置。
 - `cx_notes` 笔记（只读）

@@ -35,6 +35,7 @@ import { fetchScoreSummary } from '../src/api/score.mjs';
 import { fetchInbox } from '../src/api/inbox.mjs';
 import { fetchPbl } from '../src/api/pbl.mjs';
 import { fetchNotesFeed } from '../src/api/note.mjs';
+import { listAssets, getAsset, setAsset, removeAsset, assetsDir } from '../src/assets/store.mjs';
 import { runGates, summarize } from '../src/gates/index.mjs';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -54,6 +55,61 @@ const SERVER_INFO = { name: 'chaoxing-assistant', version: PKG_VERSION };
 /* ----------------------------- 工具实现 ----------------------------- */
 
 const tools = {
+  cx_assets: {
+    description:
+      '用户 AI 的**资产库**：学分表 / 绩点公式 / 第二所学校的字段差异 / 课程别名。' +
+      '这一层属于用户，不属于本项目 —— 项目**不内置**学分表、**不内置**绩点算法（各校不同，写死就是错的）。' +
+      '先 list/get 看用户已经存了什么再决定问不问；确认后 set 存下来，下次直接用，不要每轮重新问。' +
+      '**什么时候别用**：不要用它伪造学习数据；也不要把平台分数直接算成绩点 —— 绩点系数必须来自用户或校方。',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        action: { type: 'string', enum: ['list', 'get', 'set', 'rm', 'path'], description: '默认 list' },
+        slug: { type: 'string', description: '资产 id（小写字母/数字/连字符）；get/set/rm 必填' },
+        title: { type: 'string', description: '一句话标题（set 用；不填就用 slug）' },
+        kind: {
+          type: 'string',
+          enum: ['gpa-formula', 'credit-table', 'school-delta', 'course-alias', 'note'],
+          description: '资产类别（set 用，默认 note）',
+        },
+        body: { type: 'string', description: '正文（Markdown 纯文本，set 用）' },
+        source: { type: 'string', enum: ['user', 'ai'], description: '谁给的：user=用户说的，ai=你推的' },
+        confidence: { type: 'string', enum: ['stated', 'inferred'], description: 'stated=用户明确说过，inferred=你推断的' },
+      },
+      additionalProperties: false,
+    },
+    async run(args) {
+      const action = args.action || 'list';
+      if (action === 'path') return { ok: true, dir: assetsDir() };
+      if (action === 'list') {
+        const { items, broken } = listAssets();
+        return { ok: true, dir: assetsDir(), count: items.length, items, broken };
+      }
+      if (action === 'get') {
+        if (!args.slug) return { ok: false, reason: '需要 slug' };
+        const r = getAsset(args.slug);
+        if (!r.ok) return { ok: false, reason: r.reason };
+        return { ok: true, asset: r.asset };
+      }
+      if (action === 'set') {
+        const r = setAsset({
+          slug: args.slug,
+          title: args.title || args.slug,
+          kind: args.kind || 'note',
+          body: args.body,
+          source: args.source || 'ai',
+          confidence: args.confidence || 'stated',
+        });
+        return r.ok ? { ok: true, asset: r.asset, path: r.path } : { ok: false, reason: r.reason };
+      }
+      if (action === 'rm') {
+        if (!args.slug) return { ok: false, reason: '需要 slug' };
+        const r = removeAsset(args.slug);
+        return r.ok ? { ok: true, removed: r.removed } : { ok: false, reason: r.reason };
+      }
+      return { ok: false, reason: `不认识的 action：${action}` };
+    },
+  },
   cx_status: {
     description: '检查登录态：本地 cookie 数量 + 一个鉴权接口的真实返回。出问题先跑它。',
     inputSchema: { type: 'object', properties: {}, additionalProperties: false },

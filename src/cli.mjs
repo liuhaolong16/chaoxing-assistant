@@ -102,6 +102,8 @@ import {
 } from './evolve/usage.mjs';
 import { runRecipes, renderHealReport } from './evolve/recipes.mjs';
 import { skillCoverage, judgeability, renderSkillHealth } from './evolve/skillhealth.mjs';
+import { buildMcpConfig, buildAll, CLIENTS } from './mcp-config.mjs';
+import { listAssets, getAsset, setAsset, removeAsset, assetsDir, ASSET_KINDS } from './assets/store.mjs';
 
 const argv = process.argv.slice(2);
 
@@ -175,6 +177,12 @@ const USAGE = `
   cxa auth credential                 看已保存的账号（只显示掩码，不打印密码）
   cxa auth forget                     删掉本地账号密码（cookie 不动）
   cxa auth import <文件>               从浏览器导出的 cookie 文件导入
+
+  cxa mcp-config [--client <id>] [--server <path>] [--all] [--json]
+                                     生成「把这个助手接进你的 AI」的配置片段
+                                     client: claude-desktop / cursor / vscode / workbuddy / qwen / doubao / generic
+  cxa assets list|get|set|rm [--slug <名>] [--file <路径>] [--title <标题>] [--kind <类>] [--source <user|ai>] [--confidence <stated|inferred>] [--json]
+                                     用户 AI 的资产库（学分表 / 绩点公式 / 学校字段差异），存 $CXA_HOME/assets
 
   cxa 是主命令；cxstudy 是等价的旧别名，两者可互换。
   cxa courses [--json]                    列出课程（--json 出机器可读）
@@ -4413,6 +4421,140 @@ async function cmdAgent() {
  * cxa notes —— 读「笔记」动态页（只读）。
  * 走浏览器：个人空间左侧导航点「笔记」只换 iframe，而且只认真实鼠标事件。
  */
+/**
+ * cxa mcp-config —— 把「接进你的 AI」从手抄路径变成一条命令。
+ *
+ * 不编各家的私有字段名：只产出两种形状 —— `mcpServers`（Claude/Cursor/VS Code）
+ * 或通用 `stdio` 描述符（WorkBuddy/千问/任意客户端）。见 src/mcp-config.mjs 顶部说明。
+ */
+async function cmdMcpConfig() {
+  const opts = { serverPath: arg('server') };
+  const clientId = arg('client');
+  if (has('all') || !clientId) {
+    const all = buildAll(opts);
+    const ok = all.every((c) => c.ok);
+    if (has('json')) {
+      log(JSON.stringify(all, null, 2));
+      return ok ? 0 : 1;
+    }
+    log('可接入的客户端（✓ = 在当前安装位置能生成配置）');
+    for (const c of all) {
+      log(`  ${c.ok ? '✓' : '✗'} ${String(c.id).padEnd(15)} ${c.ok ? c.note : c.reason}`);
+    }
+    log('\n生成配置：cxa mcp-config --client <id> [--json]');
+    return ok ? 0 : 1;
+  }
+  try {
+    const r = buildMcpConfig(clientId, opts);
+    if (has('json')) {
+      log(JSON.stringify(r.config, null, 2));
+    } else {
+      log(`# ${r.client.label}`);
+      log(r.note);
+      log('');
+      log(JSON.stringify(r.config, null, 2));
+    }
+    return 0;
+  } catch (e) {
+    log(`✗ ${e.message}`);
+    return 1;
+  }
+}
+
+/**
+ * cxa assets —— 用户 AI 的资产库（学分表 / 绩点公式 / 学校字段差异）。
+ *
+ * 这一层是**用户的**，不是项目的：我们不产学分表、不产绩点公式，只提供一个
+ * 「存得住、读得回、能审来源」的位置。空库是合法状态，不是错误。
+ */
+async function cmdAssets() {
+  const sub = argv[1] || 'list';
+  const slug = arg('slug');
+
+  if (sub === 'list') {
+    const { items, broken } = listAssets();
+    if (has('json')) {
+      log(JSON.stringify({ dir: assetsDir(), items, broken }, null, 2));
+      return broken.length ? 1 : 0;
+    }
+    log(`资产目录：${assetsDir()}`);
+    if (!items.length) log('（空。这是合法状态 —— 你或你的 AI 还没往里存东西）');
+    for (const a of items) {
+      log(
+        `  ${a.slug}  [${a.kind}] ${a.title}  (${a.source}/${a.confidence}` +
+          `${a.updatedAt ? ' · ' + a.updatedAt.slice(0, 10) : ''})`,
+      );
+    }
+    for (const b of broken) log(`  ✗ ${b.file}：${b.reason}`);
+    return broken.length ? 1 : 0;
+  }
+
+  if (sub === 'get') {
+    if (!slug) {
+      log('用法：cxa assets get --slug <名>');
+      return 1;
+    }
+    const r = getAsset(slug);
+    if (!r.ok) {
+      // 三态分开报：不存在 / 坏了，处置完全不同
+      log(r.reason === 'not-found' ? `✗ 没有这条资产：${slug}` : `✗ ${r.reason}`);
+      return 1;
+    }
+    if (has('json')) log(JSON.stringify(r.asset, null, 2));
+    else log(r.asset.body);
+    return 0;
+  }
+
+  if (sub === 'set') {
+    if (!slug) {
+      log('用法：cxa assets set --slug <名> --file <内容文件> [--title <标题>] [--kind <类>]');
+      return 1;
+    }
+    const file = arg('file');
+    if (!file) {
+      log('✗ 需要 --file <路径>：资产内容从这个文件读（避免命令行转义把中文搞坏）');
+      return 1;
+    }
+    if (!fs.existsSync(file)) {
+      log(`✗ 文件不存在：${file}`);
+      return 1;
+    }
+    const r = setAsset({
+      slug,
+      title: arg('title') || slug,
+      kind: arg('kind') || 'note',
+      body: fs.readFileSync(file, 'utf8'),
+      source: arg('source') || 'ai',
+      confidence: arg('confidence') || 'stated',
+    });
+    if (!r.ok) {
+      log(`✗ ${r.reason}`);
+      return 1;
+    }
+    log(`✓ 已写入 ${r.path}`);
+    log(`  类别 ${r.asset.kind} · 来源 ${r.asset.source}/${r.asset.confidence}`);
+    return 0;
+  }
+
+  if (sub === 'rm') {
+    if (!slug) {
+      log('用法：cxa assets rm --slug <名>');
+      return 1;
+    }
+    const r = removeAsset(slug);
+    if (!r.ok) {
+      log(`✗ ${r.reason}`);
+      return 1;
+    }
+    log(r.removed ? `✓ 已删除 ${slug}` : `（${slug} 本来就不存在）`);
+    return 0;
+  }
+
+  log(`不认识的子命令 "${sub}"。可用：list / get / set / rm`);
+  log(`资产类别：${ASSET_KINDS.join(' / ')}`);
+  return 1;
+}
+
 async function cmdNotes() {
   const { ChromeSession } = await import('./browser/cdp.mjs');
   const { loadCookies } = await import('./auth/cookies.mjs');
@@ -5429,6 +5571,10 @@ async function main() {
       return cmdToday();
     case 'agent':
       return cmdAgent();
+    case 'mcp-config':
+      return cmdMcpConfig();
+    case 'assets':
+      return cmdAssets();
     case 'notes':
       return cmdNotes();
     case 'push':

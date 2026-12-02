@@ -2,7 +2,7 @@
   "$comment": "本文件是「机器可读层」：任何 AI 客户端可以不读 Markdown，直接解析这里拿到能力清单。改命令时**必须同步这里**，否则 scripts/selftest.mjs 的一致性门会红。",
   "schemaVersion": "1",
   "contractVersion": "1.5.0",
-  "pkgVersion": "0.22.55",
+  "pkgVersion": "0.23.0",
   "entrypoints": {
     "cli": "cxa",
     "cliAlias": "cxstudy",
@@ -1095,6 +1095,65 @@
         "纯「想找资料」不要用它——那是 `cxa materials`"
       ],
       "mcp": "cx_notes"
+    },
+    {
+      "id": "assets",
+      "cli": "cxa assets",
+      "kind": "read",
+      "since": "0.23.0",
+      "stability": "beta",
+      "summary": "**用户 AI 的资产库**：把「学分表 / 绩点公式 / 第二所学校的字段差异 / 课程别名」存进 `$CXA_HOME/assets/<slug>.json`，下次直接用，不必每轮重新问用户。这一层**属于用户**：项目不内置学分表、不内置绩点算法（各校不同，写死就是错的）。支持 list / get / set / rm。",
+      "inputs": {
+        "required": [],
+        "optional": [
+          "slug（资产 id，get/set/rm 必填；小写字母/数字/连字符）",
+          "file（set 时从文件读正文，避免命令行转义破坏中文）",
+          "title（一句话标题；不填用 slug）",
+          "kind（gpa-formula / credit-table / school-delta / course-alias / note）",
+          "source（user / ai）",
+          "confidence（stated / inferred）",
+          "json（机器可读）"
+        ],
+        "onMissing": "无必填参数；找不到资产返回 ok:false + reason，且 not-found 与 invalid（坏 JSON / 坏 schema）分开报"
+      },
+      "returns": "`{ ok, dir, items:[{slug,title,kind,source,confidence,updatedAt}], broken:[] }`；set 返回 `{ ok, asset, path }`；失败 `{ ok:false, reason }`",
+      "boundaries": [
+        "只写本机 `$CXA_HOME/assets`，不碰平台任何状态",
+        "不产数据：内容来自用户或用户的 AI，项目不预置",
+        "坏 JSON 单独列在 broken 里，不静默跳过（跳过 = 看起来「没有这条」）"
+      ],
+      "notFor": [
+        "**不能用来伪造学习数据**",
+        "不要拿平台分数直接算绩点——系数必须来自用户或校方"
+      ],
+      "mcp": "cx_assets"
+    },
+    {
+      "id": "mcp-config",
+      "cli": "cxa mcp-config",
+      "kind": "read",
+      "since": "0.23.0",
+      "stability": "beta",
+      "summary": "生成「把这个助手接进用户的 AI」的配置片段。只产出两种形状：`mcpServers`（Claude Desktop / Cursor / VS Code）与通用 `stdio` 描述符（WorkBuddy / 千问 / 豆包 / 任意客户端）——**不编造各家的私有字段名**。生成前校验 `mcp/server.mjs` 真实存在，贴过去就能用。",
+      "inputs": {
+        "required": [],
+        "optional": [
+          "client（claude-desktop / cursor / vscode / workbuddy / qwen / doubao / generic）",
+          "server（指定 mcp/server.mjs 的绝对路径；安装目录不在 cwd 时用）",
+          "all（列出全部客户端与各自状态）",
+          "json（只输出 JSON）"
+        ],
+        "onMissing": "不给 client 就列出全部客户端；server 路径不存在时返回 ok:false 并说明该去哪找"
+      },
+      "returns": "`{ client:{id,label,shape,file,where}, shape, config, note }`；`--all` 返回数组（含每条 ok/reason）",
+      "boundaries": [
+        "只生成配置文本，**不写**任何客户端的配置文件",
+        "字段名以客户端为准的，只给通用 stdio 描述符并在 note 里注明"
+      ],
+      "notFor": [
+        "不要用它安装客户端",
+        "不要替用户改配置文件——写到哪里由用户决定"
+      ]
     }
   ],
   "kindMeaning": {

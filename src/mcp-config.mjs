@@ -1,0 +1,88 @@
+/**
+ * 「把这个助手接进你的 AI」的配置生成器。
+ *
+ * 为什么单独成模块：接入方式各客户端不同，但**我们只该产出两种形状**：
+ *   - `mcpServers` 形状（Claude Desktop / Cursor / VS Code 一类配置 JSON）
+ *   - `stdio` 描述符（只说明「命令 + 参数」，剩下的字段名由客户端自己定）
+ *
+ * 不编造第三方私有 schema：WorkBuddy / 千问的具体字段名以客户端为准，
+ * 所以这里只给通用 stdio 描述符，并在 note 里写清「粘到该客户端的 MCP 设置里」。
+ * 编一个看起来很像的字段名，用户贴进去不生效，比不给还糟。
+ */
+import fs from 'node:fs';
+import path from 'node:path';
+
+/** 支持的客户端。`shape` 决定产出结构，`file` 是那个配置通常叫什么（帮用户找位置）。 */
+export const CLIENTS = [
+  {
+    id: 'claude-desktop',
+    label: 'Claude Desktop',
+    shape: 'mcpServers',
+    file: 'claude_desktop_config.json',
+    where: 'Windows: %APPDATA%\\Claude\\claude_desktop_config.json · macOS: ~/Library/Application Support/Claude/',
+  },
+  { id: 'cursor', label: 'Cursor', shape: 'mcpServers', file: '.cursor/mcp.json', where: '项目根 .cursor/mcp.json（全局在 Cursor 设置 → MCP）' },
+  { id: 'vscode', label: 'VS Code (Copilot)', shape: 'mcpServers', file: '.vscode/mcp.json', where: '项目根 .vscode/mcp.json' },
+  { id: 'workbuddy', label: 'WorkBuddy', shape: 'stdio', file: '客户端设置 → MCP', where: '免费/付费都支持挂本地 MCP server，字段名以客户端为准' },
+  { id: 'qwen', label: '千问 Qwen Chat', shape: 'stdio', file: '客户端设置 → MCP', where: '桌面客户端支持一键唤起 MCP，字段名以客户端为准' },
+  { id: 'doubao', label: '豆包（远程操控本机）', shape: 'stdio', file: '无需配置 MCP', where: '用「工作任务 → 云电脑 → 添加本地电脑」，让它在电脑上直接跑 cxa 命令' },
+  { id: 'generic', label: '任意支持 stdio 的客户端', shape: 'stdio', file: '—', where: '把 command/args 填进它的 MCP server 配置' },
+];
+
+export function clientById(id) {
+  const c = CLIENTS.find((x) => x.id === id);
+  if (!c) {
+    throw new Error(`不认识的客户端 "${id}"。可用：${CLIENTS.map((x) => x.id).join(' / ')}`);
+  }
+  return c;
+}
+
+/**
+ * 生成配置。
+ * @param {string} id 客户端 id
+ * @param {{serverPath?: string, nodePath?: string, name?: string}} opts
+ * @returns {{client: object, shape: string, config: object, note: string}}
+ */
+export function buildMcpConfig(id, opts = {}) {
+  const client = clientById(id);
+  const serverPath = path.resolve(opts.serverPath || path.join(process.cwd(), 'mcp', 'server.mjs'));
+  const nodePath = opts.nodePath || process.execPath;
+  const name = opts.name || 'cxstudy';
+
+  // 路径必须真实存在：贴一份指向不存在文件的配置，用户会以为是客户端坏了
+  if (!fs.existsSync(serverPath)) {
+    throw new Error(
+      `找不到 mcp/server.mjs（${serverPath}）。` +
+        `请在安装目录里跑，或用 --server 指定绝对路径（例如 <安装目录>/toolkit/mcp/server.mjs）。`,
+    );
+  }
+
+  const base = { command: nodePath, args: [serverPath] };
+
+  if (client.shape === 'mcpServers') {
+    return {
+      client,
+      shape: client.shape,
+      config: { mcpServers: { [name]: base } },
+      note: `写进 ${client.file}（${client.where}）；改完重启客户端。`,
+    };
+  }
+
+  return {
+    client,
+    shape: client.shape,
+    config: { ...base, transport: 'stdio', name },
+    note: `${client.where}。这是**通用 stdio 描述符**：字段名以该客户端为准，command/args 照填即可。`,
+  };
+}
+
+/** 一次生成全部客户端的配置（给启动器「复制配置」用，也给人对照）。 */
+export function buildAll(opts = {}) {
+  return CLIENTS.map((c) => {
+    try {
+      return { id: c.id, ok: true, ...buildMcpConfig(c.id, opts) };
+    } catch (e) {
+      return { id: c.id, ok: false, reason: e.message };
+    }
+  });
+}

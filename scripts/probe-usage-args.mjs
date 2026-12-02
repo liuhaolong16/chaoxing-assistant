@@ -39,7 +39,15 @@ for (const line of usage.split('\n')) {
   if (args.length) rows.push({ cmd: m[1], args: [...new Set(args)] });
 }
 
-const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
+// 连字符命令必须能推导出 camelCase 处理器名：
+//   mcp-config → cmdMcpConfig（旧实现只大写第一个字母，推成 `cmdMcp-config`，永远找不到）
+// 这不是放宽判据 —— 判据仍是「每个带参命令都要有自己的 cmd 函数」，只是名字推导修对了。
+const cap = (s) =>
+  s
+    .split(/[-_]/)
+    .filter(Boolean)
+    .map((p) => p.charAt(0).toUpperCase() + p.slice(1))
+    .join('');
 function bodyOf(cmd) {
   const fnName = FN[cmd] || `cmd${cap(cmd)}`;
   const start = SRC.search(new RegExp(`async function ${fnName}\\(`));

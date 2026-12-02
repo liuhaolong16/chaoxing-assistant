@@ -222,6 +222,8 @@ new Item("四六级 / 考研 / 考公资讯", "报名、时间、政策（只读
                 new Item("扩展状态", "Chrome/Edge 各 profile 装没装", "ext status"),
                 new Item("扩展心跳", "扩展在跑吗 + 当前页路径", "ext alive"),
                 new Item("已保存账号", "只显示掩码，不打印密码", "auth credential"),
+                new Item("接入我的 AI", "生成 Claude Desktop / Cursor / VS Code / WorkBuddy / 千问 的 MCP 配置（只打印，不写你的配置文件）", "mcp-config"),
+                new Item("我的资产库", "学分表 / 绩点公式 / 学校差异（用户 AI 攒的，只读列表）", "assets"),
             });
 
             BuildPushPage();

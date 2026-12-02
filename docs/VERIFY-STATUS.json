@@ -1,30 +1,30 @@
 {
-  "at": "2026-12-02 18:06",
-  "commit": "5f75440",
+  "at": "2026-12-02 18:38",
+  "commit": "9986dba",
   "allOk": true,
   "results": [
     {
       "name": "live-matrix",
       "ok": true,
-      "ms": 260074,
+      "ms": 258333,
       "summary": "22/22 通过（exit 0 且形态对）"
     },
     {
       "name": "json-contract",
       "ok": true,
-      "ms": 258474,
+      "ms": 259008,
       "summary": "22/22 输出合法 JSON"
     },
     {
       "name": "mcp-contract",
       "ok": true,
-      "ms": 185963,
+      "ms": 187093,
       "summary": "19/19 通过（isError=false 且返回合法 JSON；或命中预期的业务性无数据）"
     },
     {
       "name": "smoke",
       "ok": true,
-      "ms": 22625,
+      "ms": 23558,
       "summary": "6/6 通过（exit 0 且关键段齐全）"
     }
   ],

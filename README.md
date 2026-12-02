@@ -485,7 +485,7 @@ node scripts/selftest.mjs    # 全量自检（语法/单测/密钥/命令/MCP/�
 记账需要四个条件同时成立：
 
 1. **从 `studentcourse` 章节列表点击进入** —— 直接跳 `cards` 不记账
-2. **`enc` 由平台页面在加载时下发，必须从真实页面取、不可自行构造**（见 `src/browser/player.mjs` 的 `startPlayback`；仓内没有任何一处自己算 enc）
+2. **`enc` 必须用服务端 302 现生成的那个**（见 `src/browser/player.mjs` 的 `startPlayback`）。客户端那套 `MD5(courseid&puid&salt)` 是**另一个值**，拿来请求会得到「无效的参数」——`src/api/enc.mjs` 里的 `computeEnc` 只用于复刻客户端链接、生产取页面**不用**它
 3. **真实 Chrome profile + cookies**（无痕/临时 profile 的 cookie 不完整）
 4. **关掉后台节流**（否则后台标签页被降频到 1Hz）
 

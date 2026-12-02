@@ -56,8 +56,18 @@ try {
   check('缺参时正文仍带原因（人能读）', /error|personId|课程/.test(badText), badText.slice(0, 120));
 
   // 2) 正常调用（只读、便宜）→ 不应带 isError
+  //
+  // 判据不能只写 `isError === undefined`（第十五位评审 2026-12-02 点名）：
+  // 调用整个失败、返回空对象、甚至 RPC 层报错时，`result` 都是 undefined，
+  // 于是 `result?.isError` 也是 undefined —— 三种完全不同的结局被同一个「通过」盖住。
+  // 正确写法：**先要求这次调用真的成功**（有 result、content 非空），再看 isError 缺省。
   const ok = await rpc('tools/call', { name: 'cx_status', arguments: {} });
-  check('正常调用不带 isError', ok.result?.isError === undefined, `实际 isError=${JSON.stringify(ok.result?.isError)}`);
+  const okText = ok.result?.content?.[0]?.text || '';
+  check(
+    '正常调用不带 isError',
+    !!ok.result && okText.length > 0 && ok.result.isError === undefined,
+    `result 存在=${!!ok.result} 正文长度=${okText.length} isError=${JSON.stringify(ok.result?.isError)}`,
+  );
 
   // 3) 未知工具 → JSON-RPC error（不是假装成功）
   const unknown = await rpc('tools/call', { name: 'cx_not_a_tool', arguments: {} });

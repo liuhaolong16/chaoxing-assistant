@@ -92,6 +92,7 @@
 | 客户端里 AI 接入配置贴过去不生效 | 路径指向的 `mcp/server.mjs` 不存在（装的是旧包） | 用启动器「功能中心」里的「复制 MCP 配置」；或确认 `args[0]` 指向的是**当前安装目录**下的 `mcp/server.mjs` |
 | 数据目录里有别的软件的文件 | 老版本把客户端数据写进 `%LOCALAPPDATA%\cxstudy`，与官方「学习通」桌面客户端同目录 | 0.23.0 起改到 `%LOCALAPPDATA%\cxstudy-assistant` 并自动迁移；旧目录里属于官方客户端的文件**不要删** |
 | **命令行有新功能，客户端面板没有** | 客户端与 CLI 是**两个独立产物**，只 `git pull` 升了 CLI、没重装客户端 | 跑 `cxa doctor` 看 `versions` 行：`pass` 一致 / `skip` 客户端没开拿不到版本 / `fail` 会直接给出「重装 setup.exe」或「git pull」；`cxa agent --json` 的 `versionDrift` 同源 |
+| **播放了但进度没涨，扩展明明装着** | 扩展是第三个独立产物，装的是旧版（只 `git pull` 不会更新已加载的扩展） | `cxa doctor` 的 `extension` 行会报「已装 vX ≠ 仓库 vY」并给重载建议；显示「版本未知（开发者模式加载）」说明你用的是解压加载，需要手动 Reload |
 
 ---
 

@@ -11,10 +11,12 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { CANDIDATE_PORTS, readHttpStatusAny } from './launcher-info.mjs';
+import { launcherDataDir } from '../launcher-paths.mjs';
 
-export function launcherDataDir() {
-  return path.join(process.env.LOCALAPPDATA || '', 'cxstudy');
-}
+// 路径不再在这里拼：唯一真源是 src/launcher-paths.mjs。
+// 旧实现写死 `%LOCALAPPDATA%\cxstudy`，与官方「学习通」桌面客户端**同目录**
+// （那目录里有它的 853MB 数据），卸载学习通可能连带删掉我们的推送配置。
+export { launcherDataDir };
 
 export function configPath() {
   return path.join(launcherDataDir(), 'launcher.json');

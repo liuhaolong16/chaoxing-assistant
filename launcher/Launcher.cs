@@ -153,10 +153,17 @@ namespace CxStudyLauncher
             nodeExe = Path.Combine(appDir, "runtime", "node.exe");
             if (!File.Exists(nodeExe)) nodeExe = "node";
             cliPath = Path.Combine(appDir, "toolkit", "src", "cli.mjs");
-            cfgPath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "cxstudy", "launcher.json");
-            statePath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "cxstudy", "watch", "state.json");
-            reportPath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "cxstudy", "launcher-report.json");
-            eventsPath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "cxstudy", "launcher-events.jsonl");
+            // 0.23.0：数据目录从 %LOCALAPPDATA%\cxstudy 改为 cxstudy-assistant。
+            // 旧目录正好是官方「学习通」桌面客户端的目录，升级时先把**属于我们的**文件搬过来：
+            // 不删旧文件、不碰别人的文件、新目录已有同名文件就不覆盖。
+            string dataDir = Path.Combine(
+                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "cxstudy-assistant");
+            MigrateLegacyDataDir(dataDir);
+
+            cfgPath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "cxstudy-assistant", "launcher.json");
+            statePath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "cxstudy-assistant", "watch", "state.json");
+            reportPath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "cxstudy-assistant", "launcher-report.json");
+            eventsPath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "cxstudy-assistant", "launcher-events.jsonl");
             version = ReadVersion();
 
             Text = "超星小助手 " + version;
@@ -514,6 +521,57 @@ namespace CxStudyLauncher
         {
             var b = new RoundButton(); b.Text = t; b.Primary = primary; b.SetBounds(x, y, w, h);
             return b;
+        }
+
+        /// <summary>
+        /// 把旧数据目录（%LOCALAPPDATA%\cxstudy）里**属于本客户端**的文件搬到新目录。
+        ///
+        /// 三条铁律：
+        ///   1. 只搬白名单里的文件（launcher.json / events / report / status / watch/）；
+        ///   2. 新目录已有同名文件就不覆盖（新的优先）；
+        ///   3. 旧目录一个文件都不删 —— 那里同时是官方「学习通」客户端的数据目录（实测 853MB），
+        ///      删它会破坏别人的东西。只在旧目录留一个 .migrated-to-* 说明。
+        /// 失败不阻断启动：迁移是尽力而为，配置丢了用户还能重新填。
+        /// </summary>
+        static void MigrateLegacyDataDir(string newDir)
+        {
+            try
+            {
+                string baseDir = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+                string oldDir = Path.Combine(baseDir, "cxstudy");
+                if (string.Equals(Path.GetFullPath(oldDir), Path.GetFullPath(newDir), StringComparison.OrdinalIgnoreCase)) return;
+                if (!Directory.Exists(oldDir)) return;
+
+                Directory.CreateDirectory(newDir);
+                string[] files = { "launcher.json", "launcher-events.jsonl", "launcher-report.json", "launcher-status.json" };
+                foreach (string f in files)
+                {
+                    string s = Path.Combine(oldDir, f), d = Path.Combine(newDir, f);
+                    if (File.Exists(s) && !File.Exists(d)) File.Copy(s, d, false);
+                }
+
+                string oldWatch = Path.Combine(oldDir, "watch"), newWatch = Path.Combine(newDir, "watch");
+                if (Directory.Exists(oldWatch))
+                {
+                    Directory.CreateDirectory(newWatch);
+                    foreach (string s in Directory.GetFiles(oldWatch))
+                    {
+                        string d = Path.Combine(newWatch, Path.GetFileName(s));
+                        if (!File.Exists(d)) File.Copy(s, d, false);
+                    }
+                }
+
+                string marker = Path.Combine(oldDir, ".migrated-to-" + "cxstudy-assistant");
+                if (!File.Exists(marker))
+                    File.WriteAllText(marker,
+                        "本目录里属于「超星小助手」的配置已迁移到：\r\n" + newDir + "\r\n\r\n" +
+                        "注意：本目录同时是官方「学习通」桌面客户端的数据目录，\r\n" +
+                        "其余文件（latest/ latest_old/ RKCloudSDK/ 等）属于它，请不要删。\r\n");
+            }
+            catch
+            {
+                // 迁移失败不影响启动；旧配置还在旧目录里，用户重填一次即可
+            }
         }
 
         string ReadVersion()
@@ -1187,7 +1245,7 @@ namespace CxStudyLauncher
             // 出问题时不用反问用户装在哪、跑的是哪份代码。
             d["node"] = nodeExe;
             d["cli"] = cliPath;
-            d["dataDir"] = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "cxstudy");
+            d["dataDir"] = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "cxstudy-assistant");
             d["eventsPath"] = eventsPath;
             d["pushEnabled"] = pushUrl != "";
             // 只给主机名，不给完整地址（地址里可能带 token）；AI 排障够用
@@ -1212,7 +1270,7 @@ namespace CxStudyLauncher
             try
             {
                 statusJson = new JavaScriptSerializer().Serialize(StatusDict(watch));
-                string path = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "cxstudy", "launcher-status.json");
+                string path = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "cxstudy-assistant", "launcher-status.json");
                 Directory.CreateDirectory(Path.GetDirectoryName(path));
                 File.WriteAllText(path, statusJson, Encoding.UTF8);
             }
@@ -1385,7 +1443,7 @@ namespace CxStudyLauncher
 
         void OpenDataDir()
         {
-            string dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "cxstudy");
+            string dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "cxstudy-assistant");
             Directory.CreateDirectory(dir);
             Process.Start("explorer.exe", dir);
         }
@@ -1424,7 +1482,7 @@ namespace CxStudyLauncher
 
             if (uicheck)
             {
-                string outFile = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "cxstudy", "launcher-uicheck.txt");
+                string outFile = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "cxstudy-assistant", "launcher-uicheck.txt");
                 Directory.CreateDirectory(Path.GetDirectoryName(outFile));
                 var sb = new StringBuilder();
                 int bad = 0;
@@ -1496,7 +1554,7 @@ namespace CxStudyLauncher
                 sb.AppendLine("dir=" + dir);
                 sb.AppendLine("node=" + (File.Exists(node) ? node : "MISSING(use PATH)"));
                 sb.AppendLine("cli=" + (File.Exists(cli) ? cli : "MISSING"));
-                string state = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "cxstudy", "watch", "state.json");
+                string state = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "cxstudy-assistant", "watch", "state.json");
                 sb.AppendLine("state=" + (File.Exists(state) ? state : "MISSING"));
                 try
                 {
@@ -1506,7 +1564,7 @@ namespace CxStudyLauncher
                     sb.AppendLine("watch=" + o.Trim());
                 }
                 catch (Exception ex) { sb.AppendLine("watch=ERROR " + ex.Message); }
-                string outFile = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "cxstudy", "launcher-selftest.txt");
+                string outFile = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "cxstudy-assistant", "launcher-selftest.txt");
                 Directory.CreateDirectory(Path.GetDirectoryName(outFile));
                 File.WriteAllText(outFile, sb.ToString(), Encoding.UTF8);
                 Environment.Exit(0);

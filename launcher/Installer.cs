@@ -37,7 +37,7 @@ namespace CxStudySetup
             }
             // 回退：Windows 惯例位置。这里会落在 C 盘，属于「软件装不上别的地方」的例外，
             // 界面上会显式提示，且装完 .install-path 里留有记录。
-            return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "cxstudy", "app");
+            return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "cxstudy-assistant", "app");
         }
 
         /// <summary>默认落点是否因为找不到 D/E 盘而回退到了用户目录（C 盘）。</summary>

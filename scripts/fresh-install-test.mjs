@@ -36,6 +36,12 @@ function check(name, fn) {
   const t = Date.now();
   try {
     const detail = fn();
+    // fn 可以返回 { skipped: '原因' } —— 跳过必须显形，不能混进「通过」计数
+    if (detail && typeof detail === 'object' && detail.skipped) {
+      results.push({ name, ok: true, skipped: true, detail: detail.skipped, secs: ((Date.now() - t) / 1000).toFixed(1) });
+      console.log('⊘ ' + name + '  跳过（' + detail.skipped + '）');
+      return;
+    }
     results.push({ name, ok: true, detail: detail || '', secs: ((Date.now() - t) / 1000).toFixed(1) });
     console.log(`✓ ${name}  ${detail || ''}`);
   } catch (e) {
@@ -192,12 +198,15 @@ check('offline-zip', () => {
     path.join(ROOT, 'dist', 'release', VERSION, `chaoxing-assistant-${VERSION}-offline.zip`),
     path.join(ROOT, 'dist', `chaoxing-assistant-${VERSION}-offline.zip`),
   ];
-  let zip = candidates.find((p) => fs.existsSync(p));
-  if (!zip) {
-    const built = run(process.execPath, ['scripts/make-offline-zip.mjs']);
-    if (built.code !== 0) throw new Error(`离线包构建失败：${built.out.slice(-300)}`);
-    zip = candidates.find((p) => fs.existsSync(p));
-  }
+  // **每次都重建**，不用 dist 里现成的那一个。
+  //
+  // 为什么（第十五位评审实测，2026-12-02）：旧实现在 195 行 `candidates.find(existsSync)`
+  // 先捡现成包，只在缺包时才重建。于是 dist 里留一个同名同版本的旧包就能让这条门绿——
+  // 它验的变成「我们会不会做包」，而不是「**要发的这个包**是不是现在这份代码打的」。
+  // 那正是「产物过期」这一类假绿的老病灶，不能再用「有文件就算过」。
+  const built = run(process.execPath, ['scripts/make-offline-zip.mjs']);
+  if (built.code !== 0) throw new Error(`离线包构建失败：${built.out.slice(-300)}`);
+  const zip = candidates.find((p) => fs.existsSync(p));
   if (!zip) throw new Error(`没找到离线包（找过：${candidates.map((p) => p.replace(ROOT + path.sep, '')).join(' / ')}）`);
 
   const dest = path.join(TMP, 'unzipped');
@@ -231,7 +240,9 @@ check('install-entry', () => {
   if (missing.length) throw new Error(`离线包缺：${missing.join(', ')}`);
   // install.sh 语法：bash 在才查（Windows 上多半没有 bash，明确标"未查"，不算通过）
   const hasBash = run('bash', ['--version']).code === 0;
-  if (!hasBash) return `${need.length} 个入口文件齐（bash 不可用，install.sh 语法未查）`;
+  // bash 不在 ⇒ 这一项**没验**，标 skipped 而不是 ✓：
+  // 「跳过算通过」是本仓反复出现的一类假绿（第十五位评审 2026-12-02 点名 install-entry）。
+  if (!hasBash) return { skipped: `${need.length} 个入口文件齐，但 install.sh 语法未查（本机无 bash）` };
   const syn = run('bash', ['-n', path.join(inner, 'install.sh')]);
   if (syn.code !== 0) throw new Error(`install.sh 语法错误：${syn.out.slice(-300)}`);
   return `${need.length} 个入口文件齐 + install.sh 语法通过`;
@@ -239,7 +250,12 @@ check('install-entry', () => {
 
 /* ------------------------------------------------------------------ 汇总 */
 const bad = results.filter((r) => !r.ok);
+const skipped = results.filter((r) => r.skipped);
+const passed = results.filter((r) => r.ok && !r.skipped);
 console.log('\n================ 汇总 ================');
-for (const r of results) console.log(`${r.ok ? '✓' : '✗'} ${r.name.padEnd(16)} ${r.secs}s`);
-console.log(`\n${bad.length ? '✗ 有红项' : '✓ 陌生人能装能跑'}：${results.length - bad.length}/${results.length}`);
+for (const r of results) console.log(`${r.ok ? (r.skipped ? '⊘' : '✓') : '✗'} ${r.name.padEnd(16)} ${r.secs}s`);
+console.log(
+  `\n${bad.length ? '✗ 有红项' : '✓ 陌生人能装能跑'}：${passed.length}/${results.length} 通过` +
+    (skipped.length ? ` · ${skipped.length} 项跳过（不算通过）：${skipped.map((r) => r.name).join(', ')}` : ''),
+);
 process.exit(bad.length ? 1 : 0);

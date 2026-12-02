@@ -104,6 +104,27 @@ add(
     : `发布线未包含 origin/${defaultBranch}（说明 main 落后或有分叉）`,
 );
 
+// —— 3b. 本地没有未推送的提交 ——
+//
+// 为什么必须单独加这一条（第十五位评审实测，2026-12-02）：
+//   「origin/main 是 HEAD 的祖先」只说明**远端是本地的一部分**，
+//   它对「本地领先远端一个提交」照样判绿 —— 那一刻 HEAD `75f39ce` 根本没推，
+//   门却说「已包含在发布线里」。祖先关系分不清「已推」与「本地领先」，
+//   而「我修完了」与「别人拿得到」正是发布这一步的关键区别。
+const aheadOut = run('git', ['rev-list', '--count', `origin/${defaultBranch}..HEAD`]);
+const ahead = Number.parseInt(`${aheadOut.out}`.trim(), 10);
+const aheadOk = aheadOut.ok && Number.isFinite(ahead) && ahead === 0;
+add(
+  'no-unpushed-commits',
+  '本地没有未推送的提交',
+  aheadOk,
+  aheadOk
+    ? `HEAD 与 origin/${defaultBranch} 一致（0 个未推送提交）`
+    : aheadOut.ok
+      ? `本地领先 origin/${defaultBranch} ${ahead} 个提交 —— 别人拉不到这些修复`
+      : `取不到领先数（${`${aheadOut.err}`.trim().slice(0, 80) || '空输出'}）`,
+);
+
 // —— 4. npm registry 版本（可选）——
 // 包名必须从 package.json 取：npm 上的 `cxa` 是**别人的包**（@0.0.3），
 // 写死 `cxa` 会让这项永远「判不了」，修好后又会拿 0.0.3 比 0.23.7 → 永久假红。

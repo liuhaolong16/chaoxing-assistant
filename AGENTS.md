@@ -184,7 +184,18 @@ cxa heal --with-tests --apply --yes   连文档数字一起修
 ```bash
 node scripts/selftest.mjs   # 29 项全绿（含交付层一致性门）
 npm run verify:all          # 22 步（打包体积 / 陌生人安装 / 离线包自跑自检 / 分层 / 客户端文档 / llms 索引页指向 / 本机路径 / 文档参数 / MCP 工具边界 / 两个入口的体检行对齐 / 启动器 MCP 配置一致 / 提醒默认值一致性）—— 推送前必跑
+npm run release:preflight   # 发版前置（tag 与 HEAD 一致、产物与源码同树、离线包可构建）
+node scripts/check-release-ref.mjs   # **分发线**（要联网）：远端 main 版本 / 远端 tag / 有没有未推送提交 / npm 版本
 ```
+
+**`verify:all` 绿 ≠ 已发布。** 那 22 步只验「本地这棵树自洽」；`check-release-ref` 要联网，
+**不在 verify:all 里**。实测过一种很误导的组合：`verify:all` 全绿的同时
+`check-release-ref` 报「本地领先 origin/main 1 个提交」——修完了，但别人拉不到。
+一句话：**verify:all 管「对不对」，check-release-ref 管「发没发出去」。**
+
+**别用「有文件就算过」。** 产物类判据要能回答「这一份是不是**现在这份代码**打的」：
+`fresh-install` 现在每次都重建离线包（不再捡 dist 里的现成包），因为留一个同名旧包
+就能让「产物过期」这类问题永远看不见（第十五位评审 2026-12-02 实测）。
 
 **改了命令/工具/版本号，`manifest.json` 必须同步**，否则第 8 阶段会红。
 

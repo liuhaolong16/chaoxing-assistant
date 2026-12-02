@@ -45,6 +45,34 @@ function walk(dir, out = []) {
   return out;
 }
 
+/**
+ * 把**合法的** `fileURLToPath(...)` 调用（含配平的括号、可能跨行）整段抹成空白。
+ *
+ * 为什么不用「命中点附近出现过 fileURLToPath 就跳过」这种窗口豁免：第十五位评审实测
+ *    const OK  = fileURLToPath(new URL('..', import.meta.url));
+ *    const BAD = new URL('..', import.meta.url).pathname;      ← 一行之隔
+ * 窗口豁免会让整份文件判 PASS —— 合法写法把违规写法遮住了。
+ * 先把合法调用整体抹掉，剩下的 `.pathname` 就只可能来自真违规。
+ */
+function stripLegalCalls(src) {
+  const out = src.split('');
+  const KEY = 'fileURLToPath(';
+  let i = src.indexOf(KEY);
+  while (i !== -1) {
+    let j = i + KEY.length;
+    let depth = 1;
+    while (j < src.length && depth > 0) {
+      if (src[j] === '(') depth += 1;
+      else if (src[j] === ')') depth -= 1;
+      j += 1;
+    }
+    if (depth !== 0) break; // 括号不配平，放弃抹除（宁可让它按普通代码参与匹配）
+    for (let k = i; k < j; k += 1) if (out[k] !== '\n') out[k] = ' ';
+    i = src.indexOf(KEY, j);
+  }
+  return out.join('');
+}
+
 const files = SCAN_DIRS.flatMap((d) => walk(path.join(ROOT, d)));
 const hits = [];
 const SELF = path.basename(fileURLToPath(import.meta.url));
@@ -97,16 +125,16 @@ const BAD = [
 for (const f of files) {
   // 不扫自己：本文件里必然出现这些字面量（判据文本本身）
   if (path.basename(f) === SELF) continue;
-  const src = blankComments(fs.readFileSync(f, 'utf8'));
+  const src = stripLegalCalls(blankComments(fs.readFileSync(f, 'utf8')));
   const found = new Set();
   for (const { re, why } of BAD) {
     re.lastIndex = 0;
     let m;
     while ((m = re.exec(src)) !== null) {
-      // 用的是 fileURLToPath(...) 的合法写法不算
-      const start = Math.max(0, m.index - 120);
-      const ctx = src.slice(start, m.index + m[0].length + 40);
-      if (ctx.includes('fileURLToPath')) continue;
+      // 合法写法已经在 stripLegalCalls 里被抹成空白，走到这里的都是真违规。
+      // （以前这里是「命中处前 120 字符内出现 fileURLToPath 就跳过」——
+      //   第十五位评审实测：邻行写一句合法的 fileURLToPath(...) 就能把违规行遮住，
+      //   门报 PASS(172 文件干净)。窗口式豁免不可靠，改成先把合法调用整体抹掉。）
       const line = src.slice(0, m.index).split('\n').length;
       const key = String(line); // 同一行被两个正则同时命中时只报一次，避免刷屏
       if (found.has(key)) continue;

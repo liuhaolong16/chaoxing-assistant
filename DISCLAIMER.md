@@ -31,9 +31,11 @@
 
 ### 关于历史遗留脚本与模板（2026-11-29 说明，2026-12-02 补 `workbuddy/`）
 
-三处随包代码含相关能力，都不在 CLI（`cxa`）的 46 个命令里，也没有被 `cxa` 或 MCP 工具 import：
+随包有 **4 个文件**带相关能力，都不在 CLI（`cxa`）的 46 个命令里，也没有被 `cxa` 或 MCP 工具 import：
 
 - `scripts/auto-play-cdp.mjs`、`scripts/run-course.mjs`（早期实验脚本）
+- `src/api/heartbeat.mjs`（向 `detect.chaoxing.com/api/monitor` 发「真人属性」心跳；
+  只有历史脚本会调用，`cxa` 与 MCP 都不 import）
 - `workbuddy/captcha-helper.template.mjs`（截图 → 视觉 API → 写答案的**模板**；
   不填 API key 不工作，配套说明见 `docs/CAPTCHA-AI-HELP.md`）
 
@@ -74,7 +76,12 @@ This toolkit is a **personal study-management and browser-automation tool** for 
 > See [docs/PROGRESS-FINDINGS.md](docs/PROGRESS-FINDINGS.md) for the measurements.
 > No claim of "finish a whole course overnight" is true — the video still plays in real time.
 
-Out of scope (no code is provided for these):
+Out of scope for the delivered surface (`cxa`'s 46 commands and the 29 MCP tools contain none of these;
+the author does not endorse or recommend them):
+
+> To be precise: the repository and release bundles **do** carry two early experimental scripts,
+> one collaboration template, and the heartbeat module (all disabled by default, explicit switches required).
+> See "Legacy scripts and template" below.
 
 1. Calling internal endpoints to fabricate completion status or study time
 2. Bypassing CAPTCHA, device fingerprinting, or behavioural risk control

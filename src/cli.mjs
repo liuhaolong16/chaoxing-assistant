@@ -3178,7 +3178,27 @@ async function cmdAudit() {
     return 1;
   }
 
-  const actual = { cliCommands: cliCases.length, mcpTools: mcpTools.length };
+  // 离线包体积：拿 dist 里**最新那份**的实际字节当期望值。
+  // 以前只有 selftest 会算它，于是 `cxa audit` 在「离线包体积」这条上永远 skip
+  // —— 文档写 365 KB 而实际 1.66 MB 也没人管（措辞不匹配时更是直接沉默跳过）。
+  // 现在 CLI 自己也量：没有 dist 时给 undefined（显形 skip，不冒充通过）。
+  const offlineZipMb = (() => {
+    try {
+      const dir = path.join(cwd, 'dist');
+      if (!fs.existsSync(dir)) return undefined;
+      const zips = fs
+        .readdirSync(dir)
+        .filter((f) => /-offline\.zip$/i.test(f))
+        .map((f) => ({ f, t: fs.statSync(path.join(dir, f)).mtimeMs }))
+        .sort((a, b) => b.t - a.t);
+      if (!zips.length) return undefined;
+      return Math.round((fs.statSync(path.join(dir, zips[0].f)).size / 1024 / 1024) * 100) / 100;
+    } catch {
+      return undefined;
+    }
+  })();
+
+  const actual = { cliCommands: cliCases.length, mcpTools: mcpTools.length, ...(offlineZipMb ? { offlineZipMb } : {}) };
 
   /* ---- 3. 可选：跑测试拿真实条数 ---- */
   if (has('with-tests')) {

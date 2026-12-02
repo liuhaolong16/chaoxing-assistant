@@ -1253,7 +1253,7 @@
       {
         "id": "offline-zip",
         "how": "node scripts/make-offline-zip.mjs",
-        "yields": "dist/chaoxing-assistant-<ver>-offline.zip（约 365 KB）",
+        "yields": "dist/chaoxing-assistant-<ver>-offline.zip（约 1.66 MB 的离线包）",
         "needs": "有人能 clone 一次",
         "caveat": "要人传给你；包内自带 README-FIRST.txt"
       },
@@ -1364,7 +1364,7 @@
         "node scripts/selftest.mjs"
       ],
       "forbidden": [],
-      "evidence": "check 5 门 / audit 5 组 / selftest 21 项，红项必须带 evidence",
+      "evidence": "check 6 门 / audit 25 项 / selftest 29 项，红项必须带 evidence",
       "note": "heal 会改文件，但只改确定性数字，且改完必须验证通过、否则自动回滚。"
     }
   ]

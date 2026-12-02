@@ -1143,6 +1143,26 @@
       "mcp": "cx_assets"
     },
     {
+      "id": "ai-card",
+      "cli": "cxa ai-card",
+      "kind": "read",
+      "since": "0.23.5",
+      "stability": "beta",
+      "summary": "打印一段**可以直接粘进任何 AI 聊天框**的中文：本机路径、版本、怎么调用、能问什么、以及「连不上时会明说」的预期管理。给「AI 小白」用的那一格——**不用于**已会配 MCP 的人（那种情况用 `cxa mcp-config`，它出的是结构化配置而不是人话）。",
+      "inputs": {
+        "required": [],
+        "optional": [
+          "json（只输出 {ok,text}，便于启动器把它塞进剪贴板）"
+        ],
+        "onMissing": "不带参数直接打印；不接受其它参数"
+      },
+      "returns": {
+        "ok": "boolean",
+        "text": "string — 整段可粘贴的中文（含真实本机路径与版本）",
+        "note": "文案里的路径由运行时现算，不写死在文档里（文档会随安装位置漂移）"
+      }
+    },
+    {
       "id": "mcp-config",
       "cli": "cxa mcp-config",
       "kind": "read",

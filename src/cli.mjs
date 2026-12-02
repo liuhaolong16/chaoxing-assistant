@@ -185,6 +185,7 @@ const USAGE = `
                                      用户 AI 的资产库（学分表 / 绩点公式 / 学校字段差异），存 $CXA_HOME/assets
 
   cxa 是主命令；cxstudy 是等价的旧别名，两者可互换。
+  cxa ai-card                             打印一段可直接粘进任何 AI 的中文（带本机路径/版本）
   cxa courses [--json]                    列出课程（--json 出机器可读）
   cxa courses --find <说法>               按**你的说法**找课：近义/缩写/漏字都能找
                                           （平台叫「传热传质学（理论）」，说「传热学」也能找到；
@@ -4533,6 +4534,26 @@ async function cmdAgent() {
  * 不编各家的私有字段名：只产出两种形状 —— `mcpServers`（Claude/Cursor/VS Code）
  * 或通用 `stdio` 描述符（WorkBuddy/千问/任意客户端）。见 src/mcp-config.mjs 顶部说明。
  */
+/**
+ * `cxa ai-card` —— 打印一段**可以直接粘进任何 AI 聊天框**的中文。
+ *
+ * 为什么做成命令而不是只写文档：文案里要带**真实的本机路径与版本**，
+ * 手写文档会随安装位置漂移（这正是本项目反复踩的「文档数字漂移」）。
+ */
+async function cmdAiCard() {
+  const { buildAiCard } = await import('./ai-card.mjs');
+  const root = fileURLToPath(new URL('..', import.meta.url)).replace(/[\\/]+$/, '');
+  const card = buildAiCard({ root });
+  if (has('json')) {
+    log(JSON.stringify({ ok: true, text: card.text }, null, 2));
+    return 0;
+  }
+  log(card.text);
+  log('');
+  log('—— 把上面整段复制，粘进你在用的 AI（豆包 / 千问 / WorkBuddy / Claude / Cursor…）发送即可。');
+  return 0;
+}
+
 async function cmdMcpConfig() {
   const opts = { serverPath: arg('server') };
   const clientId = arg('client');
@@ -5782,6 +5803,8 @@ async function main() {
       return cmdToday();
     case 'agent':
       return cmdAgent();
+    case 'ai-card':
+      return cmdAiCard();
     case 'mcp-config':
       return cmdMcpConfig();
     case 'assets':

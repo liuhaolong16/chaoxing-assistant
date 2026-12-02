@@ -199,8 +199,8 @@ cxa quiz ... --answers .cxstudy-questions/quiz-<kid>/ANSWERS.json --save-only
 区分度靠**作业章节**（最准）+ 教案/大纲/习题 + 视频时长；三者皆无（只有课件 PDF）→ 退化为「课件清单」、排不出优先级，须明说并给替代路径。
 **别把课件份数当重要性**：`教案PDF/`、`课件PDF/` 等并列目录会重复计数，份数多≠这章重要。
 
-**2. 播放要记账，三条同时成立**：①页面是 `studentstudy?...&enc=...`（enc 只能由服务端 `visit/stucoursemiddle` 302 现生成，自算 md5 无效）②本机真实 Chrome profile + cookies ③关掉后台节流。
-`cxa watch start/status/stop` 就是这条路径（真播 + 后台守护，不需要扩展）；`cxa play` 走 cards 直链、平台不记账。少一条就「播了不涨」，先 `cxa check` 再下结论。
+**2. 播放要记账（三条同时成立）**：① 页面必须是 `studentstudy?...&enc=...`（enc 由服务端 302 现生成，自算的能播不记账）；② 真 Chrome profile + cookies；③ 关后台节流。少一条就「播了不涨」。
+`cxa watch start/status/stop` 走这条路径（真播，不需扩展）；`cxa play` 走 cards 直链、平台不记账。
 
 **3. 云盘的 `enc` 不可逆推**：服务端严格校验、绑定参数。**只能用 CDP 从真实页面现取**（`cxa pan` 约 8 秒）。
 
@@ -244,11 +244,12 @@ cxa quiz ... --answers .cxstudy-questions/quiz-<kid>/ANSWERS.json --save-only
 ## 十、给其他 AI 客户端
 
 - **支持 MCP** → `node mcp/server.mjs`，29 个工具：cx_status cx_ext cx_courses cx_chapters cx_exams cx_notices cx_materials cx_schedule cx_play cx_quiz cx_library cx_gates cx_stats cx_signin cx_doctor cx_today cx_work cx_examlist cx_score cx_inbox cx_pbl cx_handout cx_install cx_launcher cx_push cx_wrongs cx_dash cx_notes cx_assets
-- **有 shell** → `cxa <子命令> --json`（45 个命令，`--json` 出机器可读）
+- **有 shell** → `cxa <子命令> --json`（46 个命令，`--json` 出机器可读）
 - **只能读文档** → `llms.txt`
 
 机器可读的能力清单在 `manifest.json`。**改命令时必须同步它**，否则自检会红。
 - `cxa push`（MCP `cx_push`）：status/set/off/test。
 - `cxa notes` 笔记（只读）。
+- `cxa ai-card`：把「该跟 AI 说什么」打出来（含真实本机路径+版本），给 AI 小白。
 - **`cxa assets`（`cx_assets`）** 存学分表/绩点；**`cxa mcp-config`** 出接 AI 配置。
 - `cx_notes` 笔记（只读）

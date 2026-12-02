@@ -181,15 +181,23 @@ check('npm-install', () => {
 
 /* ------------------------------------------------------------------ 3. 离线包：解压 + 直接跑 */
 check('offline-zip', () => {
-  const build = run(process.execPath, ['scripts/make-offline-zip.mjs', '--check']);
-  if (build.code !== 0) throw new Error(`离线包构建失败：${build.out.slice(-300)}`);
+  // 先 `--check` 只做体检、不落盘；真正缺包时再**真建一次**。
+  // 为什么要有这一步：刚 clone 下来的仓库没有 `dist/`，旧实现直接红（「没找到离线包」），
+  // 于是「陌生人 clone 下来能不能自验」这件事在这条门上永远失败 —— 实测 2026-12-02。
+  const probe = run(process.execPath, ['scripts/make-offline-zip.mjs', '--check']);
+  if (probe.code !== 0) throw new Error(`离线包构建失败：${probe.out.slice(-300)}`);
   // 离线包的**唯一落点**是 `dist/release/<ver>/`（2026-12-02 起，避免 dist 根出现同名副本）。
   // 仍然兼容根上的历史位置，免得老检查一跑就红。
   const candidates = [
     path.join(ROOT, 'dist', 'release', VERSION, `chaoxing-assistant-${VERSION}-offline.zip`),
     path.join(ROOT, 'dist', `chaoxing-assistant-${VERSION}-offline.zip`),
   ];
-  const zip = candidates.find((p) => fs.existsSync(p));
+  let zip = candidates.find((p) => fs.existsSync(p));
+  if (!zip) {
+    const built = run(process.execPath, ['scripts/make-offline-zip.mjs']);
+    if (built.code !== 0) throw new Error(`离线包构建失败：${built.out.slice(-300)}`);
+    zip = candidates.find((p) => fs.existsSync(p));
+  }
   if (!zip) throw new Error(`没找到离线包（找过：${candidates.map((p) => p.replace(ROOT + path.sep, '')).join(' / ')}）`);
 
   const dest = path.join(TMP, 'unzipped');

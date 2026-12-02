@@ -1230,6 +1230,11 @@ const tools = {
           additionalProperties: { type: 'string' },
         },
         mode: { type: 'string', enum: ['save', 'submit'], description: '默认 save' },
+        confirmSubmit: {
+          type: 'boolean',
+          description:
+            'mode=submit 时**必须**显式 true（真提交不可撤回）。想先验链路用 mode="save"（只暂存、不评分）。',
+        },
         headed: { type: 'boolean', description: '显示浏览器窗口（调试用）' },
       },
       required: ['action', 'courseId', 'classId', 'kid'],

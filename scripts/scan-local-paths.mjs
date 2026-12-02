@@ -90,7 +90,7 @@ const allowedBy = (rel) =>
 
 function listFiles() {
   try {
-    const out = execSync('git ls-files', { cwd: ROOT, encoding: 'utf8', maxBuffer: 32 * 1024 * 1024 });
+    const out = execSync('git ls-files -co --exclude-standard', { cwd: ROOT, encoding: 'utf8', maxBuffer: 32 * 1024 * 1024 });
     return out
       .split('\n')
       .map((s) => s.trim())

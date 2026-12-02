@@ -40,6 +40,8 @@ const STEPS = [
   { name: 'llms-refs', title: 'llms.txt 指向的路径都存在，且「包内」说法与发货白名单一致', args: ['scripts/check-llms-refs.mjs'] },
   // 「别人拿到就能用」的前提：代码里没有写死维护者的机器路径
   { name: 'local-paths', title: '代码里没有写死本机路径（注释不算）', args: ['scripts/scan-local-paths.mjs'] },
+  // 默认值一致性（2026-12-02 第九位评审点名的「假门」：manifest 写 2x、代码是 1x，门却全绿）
+  { name: 'defaults', title: '代码默认值 = manifest/help 的断言（改一个数字就会红）', args: ['scripts/check-defaults.mjs'] },
   // 文档里的参数必须真存在：`live-matrix` 只管子命令，不管 --flag
   { name: 'doc-flags', title: '文档里的命令行参数都真实存在', args: ['scripts/verify-doc-flags.mjs'] },
   // A 档宿主只读 tools/list：每个 MCP 工具的描述都得写清「什么时候别用」

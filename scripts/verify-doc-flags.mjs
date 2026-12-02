@@ -22,7 +22,46 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const AS_JSON = process.argv.includes('--json');
 
 const CLI = path.join(ROOT, 'src', 'cli.mjs');
-const DOCS = ['QUICKSTART.md', 'README.md', 'AGENT-CONTRACT.md', 'docs/AI-安装引导.md', 'docs/TROUBLESHOOTING.md'];
+
+/**
+ * 扫哪些文档：仓库根的 `.md` + `docs/` 下的 `.md`，**排除历史记录类**。
+ *
+ * 为什么要排除：`docs/DELIVERY-2026-12-01.md`、`HANDOFF.md` 这类记录「某天跑了什么」，
+ * 里面的命令是**当时的事实**；参数后来改名了也不该回头改记录（改了等于篡改）。
+ * 这和 `scan-local-paths.mjs` 里 HISTORICAL 的判据是同一个道理。
+ */
+const HISTORICAL = [
+  'HANDOFF.md',
+  'docs/HANDOFF.md',
+  'docs/LIVE-',
+  'docs/DELIVERY-',
+  'docs/ROADMAP.md',
+  'docs/STUDENT-NEEDS.md',
+  'docs/STATUS-SNAPSHOT.md',
+  'docs/STATUS.md',
+];
+const isHistorical = (rel) => HISTORICAL.some((p) => rel === p || rel.startsWith(p));
+
+function docFiles() {
+  const out = [];
+  for (const e of fs.readdirSync(ROOT, { withFileTypes: true })) {
+    if (e.isFile() && e.name.endsWith('.md')) out.push(e.name);
+  }
+  const docsDir = path.join(ROOT, 'docs');
+  if (fs.existsSync(docsDir)) {
+    const walk = (dir) => {
+      for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
+        const abs = path.join(dir, e.name);
+        if (e.isDirectory()) walk(abs);
+        else if (e.name.endsWith('.md')) out.push(path.relative(ROOT, abs).replace(/\\/g, '/'));
+      }
+    };
+    walk(docsDir);
+  }
+  return out.filter((rel) => !isHistorical(rel)).sort();
+}
+
+const DOCS = docFiles();
 
 const cliText = fs.readFileSync(CLI, 'utf8');
 

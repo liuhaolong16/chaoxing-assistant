@@ -188,7 +188,7 @@ const USAGE = `
   cxa courses [--json]                    列出课程（--json 出机器可读）
   cxa chapters --cid <id> --clz <id>       列出章节与知识点（含进度）
   cxa stats --cid <id> --clz <id>           课程进度统计：我的排名/任务完成数/讨论数/学习次数/学习天数
-  cxa discuss --cid <id> --clz <id>         课程讨论区（只读）：判空 / 取条目区原文（不解析字段）
+  cxa discuss --cid <id> --clz <id> [--json]        课程讨论区（只读）：判空 / 取条目区原文（不解析字段）
   cxa discuss ... --post <标题> --content <正文>   发帖：**默认只预演**，加 --yes 才真发（不可撤回）
   cxa signin --cid <id> --clz <id> [--watch [--push]]  签到/活动状态（只读）；--watch 轮询，--push 有新活动推手机
 cxa signin --next [--before 15] [--after 15]         按课表算「今天哪些时段值得查签到」（不开浏览器）
@@ -282,6 +282,7 @@ cxa handout --dir <_text 目录> [--course 课名] [--out 文件] [--max-chars N
       where --class TP242                 这本书在几楼哪个区（纯查表，永不联网）
       discover --school <名> / set --file / zones / search --title / rediscover
   cxa quiz --url <入口> --dump            取题（截图 + 题号 + 选项字母，答案交给 AI 答）
+  cxa quiz --cid <id> --clz <id> --kid <kid> --resolve   打印签名入口 URL（只读；拿不到入口时用这条）
   cxa quiz --url <入口> --submit '{...}' --yes   提交答案（不可逆，必须 --yes）
   cxa mcp                                 以 MCP server 方式运行（stdio）
 

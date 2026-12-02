@@ -49,22 +49,75 @@ const files = SCAN_DIRS.flatMap((d) => walk(path.join(ROOT, d)));
 const hits = [];
 const SELF = path.basename(fileURLToPath(import.meta.url));
 
+/**
+ * 把注释抹成等长空白（保留换行与字符偏移），这样：
+ *   ① 注释里出现的 `new URL(...).pathname` 不会误报；
+ *   ② 行号还能按偏移算回来。
+ */
+function blankComments(src) {
+  let out = '';
+  let i = 0;
+  const n = src.length;
+  while (i < n) {
+    const two = src.slice(i, i + 2);
+    if (two === '//') {
+      while (i < n && src[i] !== '\n') { out += ' '; i += 1; }
+      continue;
+    }
+    if (two === '/*') {
+      out += '  ';
+      i += 2;
+      while (i < n && !(src[i] === '*' && src[i + 1] === '/')) {
+        out += src[i] === '\n' ? '\n' : ' ';
+        i += 1;
+      }
+      if (i < n) { out += '  '; i += 2; }
+      continue;
+    }
+    out += src[i];
+    i += 1;
+  }
+  return out;
+}
+
+/**
+ * 判据不能只按行看。
+ *
+ * 实测踩过（2026-12-02，本门自己的假绿）：写成
+ *     const R = new URL('..', import.meta.url)
+ *       .pathname.replace(...)
+ * （URL 与 .pathname 分两行）时，逐行版判据判绿 —— 而它在 Windows 上照样 ENOENT。
+ * 所以改成在**整份源码**上做正则：允许两者之间最多 80 个字符（跨行/跨括号）。
+ */
+const BAD = [
+  { re: /new URL\([^)]{0,200}\)[\s\S]{0,80}?\.pathname/g, why: 'new URL(...) 取 .pathname' },
+  { re: /import\.meta\.url[\s\S]{0,80}?\.pathname/g, why: 'import.meta.url 取 .pathname' },
+];
+
 for (const f of files) {
-  // 不扫自己：本文件里必然出现 '.pathname' 这个字面量（判据文本本身）
+  // 不扫自己：本文件里必然出现这些字面量（判据文本本身）
   if (path.basename(f) === SELF) continue;
-  const lines = fs.readFileSync(f, 'utf8').split('\n');
-  for (let i = 0; i < lines.length; i += 1) {
-    const raw = lines[i];
-    const t = raw.trim();
-    // 跳过注释行（含 JSDoc 的 ` * ` 行）——本门管的是代码，不是说明文字
-    if (t.startsWith('//') || t.startsWith('*') || t.startsWith('/*')) continue;
-    if (!t.includes('.pathname')) continue;
-    // 只有「把一个 URL 对象直接当路径用」才算违规：
-    // 必须是同一行里既构造了 URL（new URL( 或 import.meta.url）又在取 .pathname。
-    if (!t.includes('new URL(') && !t.includes('import.meta.url')) continue;
-    // 同一行已经在用 fileURLToPath 的，属于合法用法
-    if (t.includes('fileURLToPath')) continue;
-    hits.push({ file: path.relative(ROOT, f), line: i + 1, code: t.slice(0, 120) });
+  const src = blankComments(fs.readFileSync(f, 'utf8'));
+  const found = new Set();
+  for (const { re, why } of BAD) {
+    re.lastIndex = 0;
+    let m;
+    while ((m = re.exec(src)) !== null) {
+      // 用的是 fileURLToPath(...) 的合法写法不算
+      const start = Math.max(0, m.index - 120);
+      const ctx = src.slice(start, m.index + m[0].length + 40);
+      if (ctx.includes('fileURLToPath')) continue;
+      const line = src.slice(0, m.index).split('\n').length;
+      const key = String(line); // 同一行被两个正则同时命中时只报一次，避免刷屏
+      if (found.has(key)) continue;
+      found.add(key);
+      hits.push({
+        file: path.relative(ROOT, f),
+        line,
+        why,
+        code: src.slice(m.index, m.index + m[0].length).trim().replace(/\s+/g, ' ').slice(0, 120),
+      });
+    }
   }
 }
 

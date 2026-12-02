@@ -1,0 +1,95 @@
+#!/usr/bin/env node
+/**
+ * 发版前置检查（离线可跑）。
+ *
+ * 为什么要有它：这个项目**上一次 publish 失败过，而且没人发现** ——
+ * npm 上停在 0.13.0，本地已经 0.23.0；CI 因为体积门一直红，publish job 从没走到 OIDC 那步。
+ * 发版是一串「差一步就白做」的动作，所以把能离线判的部分先钉死，再把联网那几步原样打出来。
+ *
+ * 判据（任何一条红就不该发）：
+ *   1. 三处版本号一致（package.json / manifest.json / AGENT-CONTRACT.md）
+ *   2. CHANGELOG 里有当前版本的段落（没写进 changelog 的版本不发）
+ *   3. 当前版本还没有 git tag（有 tag 说明发过了，重复发会报错）
+ *   4. 离线包与 npm 包都能构建（复用 pack-check / make-offline-zip --check）
+ *   5. 工作区没有未提交改动（发出去的东西必须等于仓库里的东西）
+ *
+ * 联网的步骤（打印出来，人执行）：
+ *   git push → 看 CI 绿 → git tag → git push --tags → npm publish → 发 Release
+ */
+import fs from 'node:fs';
+import path from 'node:path';
+import { execSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const AS_JSON = process.argv.includes('--json');
+
+const run = (cmd, opts = {}) => {
+  try {
+    return { ok: true, out: execSync(cmd, { cwd: ROOT, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], ...opts }).trim() };
+  } catch (e) {
+    return { ok: false, out: `${e.stdout || ''}${e.stderr || ''}`.trim() };
+  }
+};
+
+const checks = [];
+const add = (name, ok, detail) => checks.push({ name, ok, detail });
+
+// 1) 三处版本一致
+const bump = run('node scripts/bump-version.mjs --check');
+add('三处版本号一致', bump.ok, bump.ok ? bump.out.split('\n').pop() : bump.out.slice(-300));
+
+const version = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8')).version;
+
+// 2) CHANGELOG 有该版本段落
+const changelog = fs.readFileSync(path.join(ROOT, 'CHANGELOG.md'), 'utf8');
+const hasEntry = changelog.includes(`## [${version}]`);
+add('CHANGELOG 有当前版本段落', hasEntry, hasEntry ? `## [${version}] 已写` : `CHANGELOG.md 里没有 ## [${version}]`);
+
+// 3) tag 还没打过
+const tag = run(`git rev-parse -q --verify refs/tags/v${version}`);
+add(`tag v${version} 尚未存在`, !tag.ok, tag.ok ? `已存在 tag v${version}（可能已经发过）` : '未打 tag，可以发');
+
+// 4) 两个包都能构建
+const pack = run('node scripts/pack-check.mjs');
+add('npm 包预检通过', pack.ok, pack.ok ? pack.out.split('\n').filter(Boolean).pop() : pack.out.slice(-400));
+const zip = run('node scripts/make-offline-zip.mjs --check');
+add('离线包可构建', zip.ok, zip.ok ? (zip.out.match(/\{.*\}/) || [zip.out.split('\n').filter(Boolean).pop()])[0] : zip.out.slice(-400));
+
+// 5) 工作区干净
+const st = run('git status --porcelain');
+const dirty = st.out ? st.out.split('\n').filter(Boolean) : [];
+add('工作区没有未提交改动', dirty.length === 0, dirty.length ? dirty.slice(0, 5).join(' / ') : '干净');
+
+const ahead = (() => {
+  const s = run('git rev-list --count @{u}..HEAD');
+  return s.ok ? Number(s.out) : null;
+})();
+
+const steps = [
+  'git push                       # 先推，让 CI 跑一遍（CI 就是 npm run verify:all）',
+  'gh run watch                   # 或去网页看；红了别发',
+  `git tag v${version} && git push --tags`,
+  `npm publish                    # 走 Trusted Publisher（OIDC），不需要本地 token`,
+  `gh release create v${version} dist/chaoxing-assistant-${version}-offline.zip dist/cxstudy-setup-${version}.exe --notes-file <说明>`,
+  `npm view cxstudy-toolkit version   # 跨边界核对：registry 上的号必须变成 ${version}`,
+];
+
+const failed = checks.filter((c) => !c.ok);
+
+if (AS_JSON) {
+  console.log(JSON.stringify({ ok: failed.length === 0, version, ahead, checks, steps }, null, 2));
+} else {
+  console.log(`# 发版前置检查 · ${version}\n`);
+  for (const c of checks) console.log(`${c.ok ? '✓' : '✗'} ${c.name}  — ${c.detail}`);
+  if (ahead !== null && ahead > 0) console.log(`\n· 本地领先远端 ${ahead} 个提交（联网后第一件事就是 push）。`);
+  console.log('\n## 联网后按这个顺序做（前置全绿才有意义）\n');
+  steps.forEach((s, i) => console.log(`  ${i + 1}. ${s}`));
+  if (failed.length) {
+    console.log(`\n✗ 有 ${failed.length} 项前置没过，先修再发：${failed.map((f) => f.name).join('、')}`);
+  } else {
+    console.log('\n✓ 前置全绿。最后一步是**跨边界核对**：npm view 的号要真的变成 ' + version + '。');
+  }
+}
+
+process.exit(failed.length ? 1 : 0);

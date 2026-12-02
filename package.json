@@ -63,6 +63,7 @@
     "smoke": "node scripts/smoke.mjs",
     "check:repo-url": "node scripts/check-repo-url.mjs",
     "check:layering": "node scripts/layering-check.mjs",
+    "release:preflight": "node scripts/release-preflight.mjs",
     "pack:check": "node scripts/pack-check.mjs",
     "uninstall": "node scripts/uninstall.mjs"
   },

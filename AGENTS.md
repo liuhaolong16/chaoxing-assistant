@@ -119,8 +119,10 @@ dsh/skills/cxstudy/SKILL.md            DSH 技能（操作手册）
 4. `manifest.pkgVersion` **==** `package.json` 的 `version`
 5. **交付面审计**（调 `src/audit/rules.mjs` 的 `auditAll`）：文档数字 vs 实际、
    清单一致性、版本一致性、过时结论
-6. **MCP 层反向约束**（0.9.0 加）：`cx_play` / `cx_materials` 的 description
-   必须写「什么时候别用」—— **A 档宿主只看得到这个，看不到 SKILL.md**
+6. **MCP 层反向约束**（0.9.0 加，2026-12 扩到全部）：**29 个** `cx_*` 工具的 description
+   必须写「什么时候别用」—— **A 档宿主只看得到这个，看不到 SKILL.md**。
+   机器判据是 `scripts/check-mcp-boundary.mjs`（verify:all 的一步）；它只保证「没漏」，
+   边界写得准不准仍要人看。
 7. **Skill 层反例**（0.9.0 加）：`SKILL.md` 的 **frontmatter** 必须含「不用于」
    （router 只看 frontmatter，正文里的反例对它无效）
 8. **接口层完备**（0.9.0 加）：`manifest.capabilities[]` 每条必须有 `inputs` 与 `returns`

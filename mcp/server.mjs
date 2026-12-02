@@ -13,6 +13,8 @@
  * 注意：本 server 不提供任何"伪造完成状态"的能力，也不打算提供。
  */
 import { loadCookies } from '../src/auth/cookies.mjs';
+import { launcherInfo, versionDrift } from '../src/api/launcher-info.mjs';
+import { launcherDataDir } from '../src/launcher-paths.mjs';
 import { listCourses } from '../src/api/courses.mjs';
 import { listChapters, rankDash } from '../src/api/chapters.mjs';
 import { request } from '../src/api/client.mjs';
@@ -578,6 +580,19 @@ const tools = {
         for (const g of gates) add(g.id, g.status, g.message);
       } catch (e) {
         add('env', 'fail', '运行环境门异常: ' + e.message);
+      }
+
+      // 与 CLI 的 `cxa doctor` 保持一致：桌面客户端与引擎是两个独立产物，
+      // 版本不一致会表现成「你说有这功能，我这没有」。AI 只调这个工具，也得看得到。
+      try {
+        const engineVersion = JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version;
+        const li = await launcherInfo({ dir: launcherDataDir() });
+        const drift = versionDrift(li && li.version, engineVersion);
+        if (drift.state === 'same') add('versions', 'pass', `引擎 ${engineVersion} · 客户端 ${li.version}（一致）`);
+        else if (drift.state === 'unknown') add('versions', 'skip', `引擎 ${engineVersion} · 客户端版本取不到（客户端没开）—— 判不了，不是没问题`);
+        else add('versions', 'fail', drift.hint);
+      } catch (e) {
+        add('versions', 'skip', '版本对齐检查失败: ' + e.message);
       }
 
       if (hasCookie) {

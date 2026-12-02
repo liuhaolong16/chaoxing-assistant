@@ -3301,7 +3301,15 @@ async function cmdHeal() {
       log('');
       log('  想连文档数字一起修：加 --with-tests（跑单测 + 自检，约 60 秒）');
     } else {
-      log('✓ 没有需要自动修的问题');
+      // 有配方因「缺实际值」没判定时，不能说「没有问题」—— 那是假绿。
+      const unavailable = result.skipped.filter((s) => /缺少实际值/.test(s.detail || ''));
+      if (unavailable.length) {
+        log('△ 没有可自动修的问题，但有配方没能判定（见上面的 ⚠，不等于没问题）。');
+        log('');
+        log('  想让它真判一次：cxa audit --with-tests（跑单测 + 自检，约 60 秒）');
+      } else {
+        log('✓ 没有需要自动修的问题');
+      }
     }
     return 0;
   }

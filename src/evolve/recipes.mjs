@@ -119,13 +119,18 @@ export const RECIPE_DOC_NUMBERS = {
     const docs = ctx.docs || [];
     if (!Object.keys(actual).length) return null;
     const drift = [];
+    const missing = [];
     for (const doc of docs) {
       for (const rule of NUMBER_RULES) {
         rule.pattern.lastIndex = 0;
         let m;
         while ((m = rule.pattern.exec(doc.text)) !== null) {
           const expected = actual[rule.actualKey];
-          if (typeof expected !== 'number') continue;
+          if (typeof expected !== 'number') {
+            // 记下来：这条规则**没法判**。不记的话调用方会以为「检查过了，没问题」。
+            if (!missing.includes(rule.actualKey)) missing.push(rule.actualKey);
+            break;
+          }
           if (Number(m[1]) !== expected) {
             drift.push({ file: doc.file, raw: m[0], from: Number(m[1]), to: expected, ruleId: rule.id });
           }
@@ -133,8 +138,9 @@ export const RECIPE_DOC_NUMBERS = {
         }
       }
     }
-    if (!drift.length) return null;
-    return { detail: `${drift.length} 处数字过期`, drift };
+    if (!drift.length && !missing.length) return null;
+    if (!drift.length) return { detail: `有 ${missing.length} 条规则无法判定（缺实际值）`, drift, missing };
+    return { detail: `${drift.length} 处数字过期`, drift, missing };
   },
 
   plan(ctx) {
@@ -314,6 +320,18 @@ export function runRecipes(ctx, opts) {
       result.skipped.push({ id: recipe.id, title: recipe.title, detail: '没有匹配到这个问题' });
       continue;
     }
+    // 「跳过」必须说清为什么跳过。实测踩过：文档里把单测数改成 999，
+    // `cxa heal` 仍打印「✓ 没有需要自动修的问题」—— 因为 unitTests 这个实际值
+    // 只有跑了单测才有，检测里 `typeof expected !== 'number'` 直接 continue，
+    // 于是**判据悄悄失效，输出却是绿的**。现在把它显形为 skipped + 缺哪个值。
+    if (detected.missing && detected.missing.length && !(detected.drift && detected.drift.length)) {
+      result.skipped.push({
+        id: recipe.id,
+        title: recipe.title,
+        detail: `缺少实际值：${detected.missing.join('、')}（跑 cxa audit --with-tests 才会补上）`,
+      });
+      continue;
+    }
 
     // 规划（纯计算）
     let edits = [];
@@ -400,8 +418,20 @@ export function renderHealReport(result, opts) {
   }
 
   if (result.skipped.length && !result.planned.length && !result.applied.length) {
-    lines.push(`没有发现可自动修的问题（检查了 ${result.skipped.length} 个配方）。`);
-    lines.push('');
+    // 只有「确实检查过、确实没问题」才可以说「没有发现」。
+    // 因为缺少实际值而跳过的，必须把原因打出来 —— 否则就是一句假的绿。
+    const unavailable = result.skipped.filter((s) => /缺少实际值/.test(s.detail || ''));
+    const clean = result.skipped.filter((s) => !/缺少实际值/.test(s.detail || ''));
+    if (clean.length) {
+      lines.push(`没有发现可自动修的问题（检查了 ${clean.length} 个配方）。`);
+      lines.push('');
+    }
+    if (unavailable.length) {
+      lines.push(`⚠ 有 ${unavailable.length} 个配方**没能判定**（不是「没问题」）：`);
+      lines.push('');
+      for (const s of unavailable) lines.push(`- ${s.title}：${s.detail}`);
+      lines.push('');
+    }
   }
 
   return lines.join('\n');

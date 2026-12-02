@@ -43,6 +43,13 @@ const STRICT = [
   { id: 'posix-user', re: /\/(?:Users|home)\/(?:ASUS|liuhaolong)\b/g, why: '维护者的 POSIX 家目录' },
 ];
 
+/**
+ * **产品自己的默认路径**，不是维护者机器特征：
+ * `D:\DeepSeek\cxstudy-app` 是安装器 DefaultDest() 的默认落点（探 D 盘 → E 盘 → 回退用户目录），
+ * 写进给用户的安装说明是对的。只认这两个完整串，其它 `D:\DeepSeek\…` 仍判红。
+ */
+export const PRODUCT_DEFAULT_HINTS = ['DeepSeek\\cxstudy-app', 'DeepSeek/cxstudy-app'];
+
 /** 泛指绝对路径：只用于 --all 报告。 */
 const LOOSE = [
   { id: 'win-abs', re: /[A-Za-z]:[\\/]{1,2}[^\\/\s'"`|)]{2,}/g, why: 'Windows 绝对路径（两种分隔符都认）' },
@@ -123,6 +130,13 @@ function scanWith(rules, text) {
     let m;
     while ((m = rule.re.exec(text)) !== null) {
       const line = text.slice(0, m.index).split('\n').length;
+      // 产品默认落点：不报（见 PRODUCT_DEFAULT_HINTS 的说明）。
+      // 注意源文件里那串是**转义过**的（D:\\DeepSeek\\cxstudy-app），所以按「同行既像 D:/E: 根、又带 cxstudy-app」判，
+      // 而不是按字面单个反斜杠匹配。
+      const lineText = text.split('\n')[line - 1] || '';
+      const looksLikeInstallDefault =
+        /cxstudy-app/.test(lineText) && /[DE]:[\\]{1,4}DeepSeek/.test(lineText);
+      if (looksLikeInstallDefault) continue;
       hits.push({ line, match: m[0], rule: rule.id, why: rule.why });
       if (m.index === rule.re.lastIndex) rule.re.lastIndex++;
     }

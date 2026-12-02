@@ -24,10 +24,14 @@
  */
 import fs from 'node:fs';
 import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import { verdict } from './lib/gate-verdict.mjs';
 
 const AS_JSON = process.argv.includes('--json');
-const ROOT = new URL('..', import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1');
+// 不要用 `new URL(...).pathname`：它保留百分号编码，路径里有空格或中文就变成
+// `D:\deep%20seek%E5%B7%A5...`，读 package.json 直接 ENOENT（2026-12-02 在中文+空格目录实测）。
+// 必须用 fileURLToPath 把 URL 真正解码成本地路径。
+const ROOT = fileURLToPath(new URL('..', import.meta.url));
 
 function run(cmd, args, timeout = 20000, shell = false) {
   const r = spawnSync(cmd, args, {

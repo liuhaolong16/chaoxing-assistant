@@ -21,6 +21,7 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
+import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { SHIP_DOCS } from './lib/ship-docs.mjs';
 
@@ -67,6 +68,8 @@ function resolveRef(raw) {
 
 const problems = [];
 const seen = new Set();
+const shippedClaims = []; // 「包内」声明，第二层要拿 npm 包实际文件清单核
+let packEvidence = '';
 let checked = 0;
 
 for (const [i, line] of lines.entries()) {
@@ -87,15 +90,67 @@ for (const [i, line] of lines.entries()) {
     if (claimsShipped && /^docs\/.+\.md$/.test(r.hit) && !SHIP_DOCS.includes(r.hit)) {
       problems.push(`llms.txt:${i + 1} 说「包内」，但「${r.hit}」不在 npm 包白名单里（见 scripts/lib/ship-docs.mjs）`);
     }
+    if (claimsShipped) shippedClaims.push({ line: i + 1, token: t, hit: r.hit });
+  }
+}
+
+/**
+ * 「包内」的**真证据**：跑一次 `npm pack --dry-run --json`，拿用户实际下载到的文件清单，
+ * 逐个核对这些声明。
+ *
+ * 为什么非要多这一层：白名单（SHIP_DOCS）与 package.json 的 `files` 是两份手写清单，
+ * 它们一致 ≠ 包里真有这个文件 —— 2026-12-02 外部评审的原话是「门与被检对象同源，
+ * 绿的是内部一致，不是对外正确」。所以这里不信任何清单，只信 tarball 里实际有什么。
+ */
+function realPackFileList() {
+  // 用与仓库一致的 npm（Node 自带的那份），避免 `spawnSync('npm')` 在 Windows 上拿不到
+  const candidates = [
+    path.join(path.dirname(process.execPath), 'node_modules', 'npm', 'bin', 'npm-cli.js'),
+    path.join(path.dirname(process.execPath), '..', 'lib', 'node_modules', 'npm', 'bin', 'npm-cli.js'),
+  ];
+  const npmCli = candidates.find((p) => fs.existsSync(p));
+  if (!npmCli) throw new Error('找不到 npm-cli.js（不猜路径）');
+  const r = spawnSync(process.execPath, [npmCli, 'pack', '--dry-run', '--json', '--ignore-scripts'], {
+    cwd: ROOT,
+    encoding: 'utf8',
+    timeout: 120000,
+  });
+  if (r.status !== 0) throw new Error(`npm pack --dry-run 失败（exit ${r.status}）：${(r.stderr || r.stdout || '').slice(-300)}`);
+  const json = JSON.parse(r.stdout);
+  const entry = Array.isArray(json) ? json[0] : json;
+  const files = (entry.files || []).map((f) => String(f.path).replace(/\\/g, '/'));
+  if (!files.length) throw new Error('npm pack 返回的文件清单是空的（空清单不能当成「都对」）');
+  return new Set(files);
+}
+
+// ---- 第二层：「包内」的声明，拿 tarball 里实际有的文件当期望值 ----
+if (shippedClaims.length) {
+  let packSet;
+  try {
+    packSet = realPackFileList();
+  } catch (e) {
+    // 判不了就显形 —— 不能因为「白名单说它在」就当通过
+    problems.push(`「包内」声明共 ${shippedClaims.length} 条，但拿不到 npm 包文件清单，无法验证：${e.message}`);
+    shippedClaims.length = 0;
+  }
+  if (packSet) {
+    let verified = 0;
+    for (const c of shippedClaims) {
+      if (packSet.has(c.hit)) verified += 1;
+      else problems.push(`llms.txt:${c.line} 说「${c.token}」是包内，但 npm 包里没有这个文件`);
+    }
+    packEvidence = `${verified}/${shippedClaims.length} 条已用 npm pack 实际清单核对（tarball 共 ${packSet.size} 个文件）`;
+    if (AS_JSON) console.log(JSON.stringify({ packFileCount: packSet.size, shippedClaims: shippedClaims.length, verified }));
   }
 }
 
 const ok = problems.length === 0;
 if (AS_JSON) {
-  console.log(JSON.stringify({ ok, checked, unique: seen.size, problems }, null, 2));
+  console.log(JSON.stringify({ ok, checked, unique: seen.size, packEvidence, problems }, null, 2));
 } else {
   console.log(`llms.txt 里的路径：${checked} 处引用 / ${seen.size} 个不同路径`);
-  if (ok) console.log('✓ 全部存在，且「包内」的说法与 npm 包白名单一致');
+  if (packEvidence) console.log(`  包内声明：${packEvidence}`);
+  if (ok) console.log('✓ 全部存在；「包内」的说法与 npm 包白名单一致，且逐条在 tarball 里找到');
   else {
     console.log(`\n✗ ${problems.length} 处有问题：`);
     for (const p of problems) console.log(`  ${p}`);

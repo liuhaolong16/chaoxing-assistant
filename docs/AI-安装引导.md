@@ -17,6 +17,10 @@
   它报「本机浏览器」✓ 才继续；报云/沙箱就停。
 - 装完以后才用 `cxa doctor`。
 
+> **一键安装不会把 `cxa` 加到 PATH**。如果用户是双击 `cxstudy-setup-*.exe` 装的，
+> 下面所有 `cxa` 都替换成：`"<安装目录>\runtime\node.exe" "<安装目录>\toolkit\src\cli.mjs"`。
+> 安装目录默认 `D:\DeepSeek\cxstudy-app`；找不到就问用户，不要猜。
+
 | 结果 | 含义 | 你该做什么 |
 |---|---|---|
 | 本机浏览器 ✓ | 你在用户自己的电脑上 | 继续 |
@@ -98,6 +102,25 @@ cxa check           # 判据门；红项一定带 evidence，别自己猜原因
 - `setup` → 可以直接跑，但要说清在装什么
 
 **装计划任务/开机自启属持久副作用，只能用户拍板**；`scripts/install-remind.mjs` 不加 `--yes` 就是预演。
+
+---
+
+## 4.1 可选：提醒 / 手机推送（装完再问用户）
+
+默认 `notify` 通道是 `file`：只写本机 `~/.cxstudy-toolkit/outbox.jsonl`，**不会弹手机**。
+用户要“上课前手机响”时，按这个顺序，不要跳步：
+
+1. 先让用户选通道：iPhone → Bark；Android / 微信 → PushPlus；企业微信 / 飞书 / 钉钉 → 对应 webhook；只要 AI 读 → 保持 `file`。
+2. 让用户读 `docs/PUSH-GUIDE.md`，自己扫码/拿 key。
+3. 保存并当场真发一条：`cxa notify setup --channel <通道> --key <key>`。
+4. 复验：`cxa notify test`。判据是**用户手机真的收到**，不是 HTTP 200。
+5. 手动看提醒内容：`cxa remind --tick --window 70`。
+6. 装计划任务前必须用户同意：`cxa remind --schedule windows` 只打印命令，不执行；
+   `scripts/install-remind.mjs` 先预演，`--yes` 才真装。
+7. 不想装后台任务就导日历：`cxa schedule --ics <目录> --alarm 20`（离线也响）。
+
+电脑关机/睡眠期间计划任务不跑；token 只存本机，不能共用作者 token，也不能写进仓库/截图。
+完整步骤见 `PUSH-GUIDE.md`，两条路对比见 `REMIND-DELIVERY.md`，调度配方见 `REMIND-SCHEDULE.md`。
 
 ---
 

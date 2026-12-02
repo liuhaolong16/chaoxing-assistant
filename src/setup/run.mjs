@@ -132,7 +132,7 @@ export async function runSetupWizard(argv = []) {
       say('  登录通了，下面这些现在就能用（提醒/推送都是**可选**的，不做也不影响它们）：');
       say('');
       say('   ① 刷课过任务点 —— 本项目最主要的功能');
-      say('      有头真实浏览器、静默连播、可用 --rate 2 二倍速');
+      say('      有头真实浏览器、静默连播；默认 1x，要快可加 --rate 2（平台会记倍率，自己权衡）');
       say('        cxa play --cid <id> --clz <id>            （要 cid/clz 就先跑 cxa courses）');
       say('        cxa play --cid <id> --clz <id> --rate 2   （2 倍速；平台可能记录倍率，自己权衡）');
       say('      ⚠ 它只替你播，**不伪造任何任务点/时长**；播了没涨进度先跑 cxa check 看缺哪条。');
@@ -277,11 +277,19 @@ export async function runSetupWizard(argv = []) {
   if (OPT.json) {
     console.log(JSON.stringify({ ...toJson(state), elapsedMs: Date.now() - startedAt, dryRun: OPT.dryRun }, null, 2));
   } else {
-    say(progressLine(state));
+    // 「本次跑了什么」与「整个向导到哪了」是两件事：
+    // 用 --step 只跑一步时，不能把整体进度（例如 7/7）当成本次结果报出来。
+    if (OPT.onlyStep) {
+      say('本次只跑了第「' + stepById(OPT.onlyStep).title + '」这一步。整个向导：' + progressLine(state));
+    } else {
+      say(progressLine(state));
+    }
     say(
       nextStepId(state)
         ? '还没走完：按上面的提示处理，然后重跑本向导即可（已完成的步骤会自动跳过）。'
-        : '全部完成 ✓',
+        : OPT.onlyStep
+          ? '这一步做完了 ✓'
+          : '全部完成 ✓',
     );
   }
   if (rl) rl.close();

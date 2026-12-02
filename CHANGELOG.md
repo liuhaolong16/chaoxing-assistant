@@ -5,6 +5,40 @@
 
 ---
 
+## [0.23.7] - 2026-12-02
+
+> 这一版只补「分发出去以后，别人的 AI 会不会带用户装推送」，不改提醒引擎。
+
+### Added
+- `docs/AI-START-HERE.md`：给用户 AI 的一页入口；含一键安装后的 CLI 真实路径、
+  推送决策树、装计划任务前的用户同意边界。
+- Windows 一键包顶层带 `AI-START-HERE.md`、`docs/PUSH-GUIDE.md`、`docs/AI-安装引导.md`，
+  不用等装完再翻 `toolkit\docs`。
+
+### Changed
+- `README-FIRST.txt` / `INSTALL.md` 加「可选：手机提醒 / 推送」段：
+  默认 `file` 不弹手机；要手机响必须用户自己配 Bark / PushPlus / webhook。
+- `README-FIRST.txt` 不再写「这个包不含 CLI」——一键安装后 `toolkit` 里有 CLI/MCP，
+  并给出 `runtime\\node.exe + toolkit\\src\\cli.mjs` 的真实调用方式。
+- `docs/AI-安装引导.md` 加 4.1 节；`dsh/skills/cxstudy/SKILL.md` 加第十一节：
+  选通道 → 配 token → `notify test` → `remind --tick` → 用户同意再装调度。
+
+### Fixed
+- **GUI「装浏览器扩展」按钮点了没反应**（第六位评审 P0）：路径拼成 `appDir\extension`，
+  真实位置是 `appDir\toolkit\extension`；文案与动作还指向没装的「豆包浏览器」
+  （`doubao://extensions` / `Process.Start("Doubao.exe")`），两个失败都被 `catch {}` 吞掉。
+  现在：扩展目录两套布局都认（校验 `manifest.json`）、浏览器从注册表 App Paths + 常见路径 + PATH 里找
+  Chrome/Edge、找不到就**明确告诉用户**，打开失败会弹出原因与手动装法。
+- **倍速默认 2x 与帮助相反**：help 写「默认 1.0」，代码 `num('rate', 2.0)`、GUI 默认填 `2` →
+  学生以为在 1x 播，平台记的是 2x。现在默认 **1x**，要快得显式 `--rate 2`。
+- `setup --step <一步>` 收尾却打「7/7 步完成 · 全部完成 ✓」→ 改成「本次只跑了第「X」这一步」。
+- `CXA_LAUNCHER_HOME` 文档承诺可改数据目录、桌面端根本没读（硬编码 `%LOCALAPPDATA%`）→ 现在真读，
+  且窗口、报告、事件、状态四类文件都从同一个根派生。
+- README 的 `git checkout "$(git describe …)"` 只有 bash 认（cmd.exe 报 `pathspec did not match`）→
+  改成先给 Releases 下载 exe 那条路；命令行只留三行通用命令，检出写法改成 `git fetch --tags && git checkout v0.23.6`。
+
+---
+
 ## [0.23.6] - 2026-12-02
 
 > 这一版只做「普通人/AI 小白能不能真的用起来」，不加快功能。

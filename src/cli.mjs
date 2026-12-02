@@ -2590,7 +2590,7 @@ async function cmdPlay() {
   const classId = num('clz');
   if (!courseId || !classId) fail('需要 --cid 与 --clz');
 
-  const rate = num('rate', 2.0);
+  const rate = num('rate', 1.0);
   const limit = num('limit', 0);
   const onlyKid = num('kid', 0);
   const dryRun = has('dry-run');
@@ -2610,7 +2610,10 @@ async function cmdPlay() {
   // 所以提示改成「看这两个数」，而不是一句无条件的「不记账」。
   log('播放方式：CDP 驱动本机 Chrome/Edge 打开 cards 页并播到底（实测可记账）。');
   log('  判据看两个数：①videoWidth > 0（=0 说明只有封面没解码）②播完 currentTime ≥ duration-1；再看平台计数是否 +1。');
-  log(`倍率 ${rate}x —— 平台会记录播放倍率，是否可接受由你判断（--rate 1 可改回）`);
+  log(
+        `倍率 ${rate}x —— 平台会记录播放倍率，是否可接受由你判断` +
+          (rate > 1 ? '（要稳就加 --rate 1，默认就是 1）' : '（要快可加 --rate 2，自己权衡）'),
+      );
 
   const session = await ChromeSession.launch({ headless: !has('headed'), cookies: loadCookies() });
   try {

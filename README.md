@@ -49,21 +49,26 @@
 
 ## 30 秒开始
 
+**最省事的一条路**：去 [Releases](https://github.com/liuhaolong16/chaoxing-assistant/releases) 下载
+`cxstudy-setup-<版本>.exe`，双击装完比走命令行少一半步骤（装完桌面会有 `Launcher.exe`）。
+
+想用命令行的话（三行，Windows / macOS / Linux 都一样）：
+
 ```bash
 git clone https://github.com/liuhaolong16/chaoxing-assistant.git
 cd chaoxing-assistant
-git checkout "$(git describe --tags --abbrev=0)"   # 切到最新发布 tag（main 可能落后）
 node src/cli.mjs setup        # 环境 → 登录 → 验证 →（可选）提醒/推送
 ```
 
-> **为什么多一行 checkout**：`main` 是开发线，可能落后于最新发布。切到最新 tag
-> 才是「本文档描述的那个版本」。切完可以 `node src/cli.mjs --version` 核对一眼。
+> **注意 `main` 是开发线**，可能落后于最新发布。装完先看一眼版本：
+> `node src/cli.mjs --version`。想跟发布版一致，就在 Releases 页面照版本号检出，
+> 例如 `git fetch --tags && git checkout v0.23.7`（把版本号换成页面上最新的那个）。
 
 登录后立刻能用的最主要功能是**后台播放过任务点**（真实播放，不是刷课）：
 
 ```bash
 node src/cli.mjs courses                              # 拿 cid / clz
-node src/cli.mjs play --cid <id> --clz <id> --rate 2  # 默认后台 headless（屏幕看不见）；加 --headed 才把窗口显示出来
+node src/cli.mjs play --cid <id> --clz <id>            # 默认 1x、后台 headless（屏幕看不见）；加 --rate 2 提速，加 --headed 把窗口显示出来
 ```
 
 **新人只需读 [QUICKSTART.md](QUICKSTART.md)（70 行内）**；**完全不想碰命令行的人读 [docs/新手三步.md](docs/新手三步.md)**（双击装 → 窗口里点登录 → 装一次扩展，全程不开黑窗口）；提醒/推送都是可选项，不要也能用。

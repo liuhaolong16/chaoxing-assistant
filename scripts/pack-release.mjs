@@ -157,6 +157,7 @@ const install = `# 超星小助手 ${version} · 安装说明
 
 > 一个桌面客户端 + 一套本地 CLI/MCP。**只在你自己的电脑上跑**，用你自己的 Chrome/Edge 和登录态。
 > 不做代签到、不代写作业、不代考；能做的只有「读」和「真实播放」。
+> 如果接手的是 AI，先读同目录的 \`AI-START-HERE.md\`。
 
 ## 〇、先选对包（发错会装不上）
 
@@ -198,10 +199,29 @@ const install = `# 超星小助手 ${version} · 安装说明
 - **MCP**：宿主里注册 \`<安装目录>\\toolkit\\mcp\\server.mjs\`（stdio），会多出 \`cx_*\` 工具
 - **客户端状态**：\`cxa agent --json\` 能看到版本 / pid / 已选课 / cli 路径
 
+> 一键安装不会把 \`cxa\` 加到 PATH。没配 PATH 就用
+> \`"<安装目录>\\runtime\\node.exe" "<安装目录>\\toolkit\\src\\cli.mjs"\` 替换下面所有 \`cxa\`。
+> 安装目录默认 \`D:\\DeepSeek\\cxstudy-app\`；找不到就看桌面快捷方式的「属性 → 起始位置」。
+
 ### 回传（可选，默认关）
 默认只写本地 \`%LOCALAPPDATA%\\cxstudy-assistant\\launcher-events.jsonl\`，不联网。
 想推到自己的端点：\`cxa push set https://你的地址/hook\`，或让 AI 自己配（\`cxa agent --json\` 里有 \`pushCli\` 字段）。
 **地址只存本机，不内置、不进报告。**
+
+### 手机提醒 / 推送（可选，默认关）
+
+默认 \`notify\` 通道是 \`file\`：只写本机 \`%USERPROFILE%\\.cxstudy-toolkit\\outbox.jsonl\`，**不会弹手机**。
+要让上课/作业到点弹到手机，按这四步：
+
+1. 先看 \`toolkit\\docs\\PUSH-GUIDE.md\`：iPhone 用 Bark，Android / 微信用 PushPlus。
+2. 配自己的通道并当场真发一条：\`cxa notify setup --channel pushplus --key <你的token>\`。
+3. 复验：\`cxa notify test\`。**手机真的收到才算通**，HTTP 2xx 不算。
+4. 先手动跑 \`cxa remind --tick --window 70\` 看内容；装计划任务前必须你同意：
+   \`cxa remind --schedule windows\` 只打印命令，不执行。不想后台就导手机日历：
+   \`cxa schedule --ics <目录> --alarm 20\`。
+
+token 只存本机，不随包分发；每个用户用自己的通道，不能共用作者的 token。
+完整步骤见 \`toolkit\\docs\\PUSH-GUIDE.md\`，两条路对比见 \`REMIND-DELIVERY.md\`。
 
 ## 四、校验
 
@@ -255,6 +275,22 @@ const winReadme = `超星小助手 ${version} · Windows 一键安装包
 
 不需要装 Node，安装器自带运行环境。
 
+## 可选：手机提醒 / 推送
+
+装完先打开客户端登录。默认**不推送**，只写本机 outbox；要让上课/作业到点弹到手机：
+
+1. 先看 \`toolkit\\docs\\PUSH-GUIDE.md\`（iPhone 用 Bark，Android / 微信用 PushPlus）。
+2. 用自己的 token 配通道：\`cxa notify setup --channel pushplus --key <你的token>\`。
+3. \`cxa notify test\`，手机真的收到才算通。
+4. \`cxa remind --tick --window 70\` 看内容；装计划任务前先问你的 AI，不要时用手机日历：
+   \`cxa schedule --ics <目录> --alarm 20\`。
+
+一键安装不会把 \`cxa\` 加到 PATH。没配 PATH 就用
+\`"<安装目录>\\runtime\\node.exe" "<安装目录>\\toolkit\\src\\cli.mjs"\` 替换上面的 \`cxa\`。
+安装目录默认 \`D:\\DeepSeek\\cxstudy-app\`。
+
+让 AI 接手：先读 \`AI-START-HERE.md\`；装完后也可以读 \`toolkit\\docs\\AI-安装引导.md\`。
+
 ## 授权
 
 个人自用免费。对外分发、机构部署、商业售卖、SaaS、白标/OEM，必须先取得作者书面授权，
@@ -267,8 +303,9 @@ const winReadme = `超星小助手 ${version} · Windows 一键安装包
 
 - Windows 可能弹 SmartScreen「未知发布者」→ 更多信息 → 仍要运行（没有代码签名）。
 - 装之前先关掉正在运行的「超星小助手」，否则 exe 不会被替换。
-- 这个包不含源码/CLI；要给 AI 或 macOS/Linux 用，拿
-  chaoxing-assistant-${version}-offline.zip。
+- 这个包是安装器；装完后 \`<安装目录>\\toolkit\` 里有 CLI / MCP，AI 可用
+  \`"<安装目录>\\runtime\\node.exe" "<安装目录>\\toolkit\\src\\cli.mjs"\` 调用。
+  要给 macOS/Linux 或不想安装，拿 \`chaoxing-assistant-${version}-offline.zip\`。
 
 SHA256 见同目录 SHA256SUMS.txt。
 `;
@@ -276,6 +313,9 @@ SHA256 见同目录 SHA256SUMS.txt。
 writeZip(path.join(OUT, winName), [
   { name: `${winDir}/README-FIRST.txt`, data: `\uFEFF${winReadme}` },
   { name: `${winDir}/INSTALL.md`, data: install },
+  { name: `${winDir}/AI-START-HERE.md`, data: fs.readFileSync(path.join(ROOT, 'docs', 'AI-START-HERE.md')) },
+  { name: `${winDir}/docs/PUSH-GUIDE.md`, data: fs.readFileSync(path.join(ROOT, 'docs', 'PUSH-GUIDE.md')) },
+  { name: `${winDir}/docs/AI-安装引导.md`, data: fs.readFileSync(path.join(ROOT, 'docs', 'AI-安装引导.md')) },
   { name: `${winDir}/LICENSE`, data: fs.readFileSync(path.join(ROOT, 'LICENSE')) },
   { name: `${winDir}/COMMERCIAL.md`, data: fs.readFileSync(path.join(ROOT, 'COMMERCIAL.md')) },
   { name: `${winDir}/NOTICE.md`, data: fs.readFileSync(path.join(ROOT, 'NOTICE.md')) },

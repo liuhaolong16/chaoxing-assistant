@@ -27,27 +27,26 @@ description: 超星学习通小助手。读课程/章节进度、后台静默播
 
 ## 一、先做这一步（永远）
 
-**W0 登录**：允许 `cxa auth login` / `auth save`（DPAPI）/ `auth keepalive`；禁止云端虚拟桌面起浏览器、用宿主浏览器登录、贴 cookie 当证据。判为云/沙箱即拒启动（`CXA_ALLOW_CLOUD=1` 放行）。
+**W0 登录**：用 `cxa auth login` / `auth save`（DPAPI）/ `auth keepalive`。禁止云端虚拟桌面起浏览器、用宿主浏览器登录、贴 cookie 当证据；判为云/沙箱即拒（`CXA_ALLOW_CLOUD=1` 放行）。
 
 ```bash
-cxa setup                 # 环境→登录→验证→（可选）提醒/推送；七步，每步说清要用户做什么
+cxa setup                 # 环境→登录→验证→（可选）提醒/推送；七步
 cxa setup --dry-run       # 只看计划，不动系统
 cxa auth status           # 任何异常的**第一站**：90% 的「没数据」是登录态失效
 cxa courses               # 拿 courseId / clazzId / cpi，后面几乎每个命令都要
 ```
 
-用途是**真播过任务点**：`watch start/status` 走 studentstudy 真播记账，`cxa play` 走 cards 直链不记账。
-**不要瞎猜课程名**，重名课用 `--cid --clz`。
+**真播记账**走 `watch start/status`（studentstudy）；`cxa play` 走 cards 直链、不记账。重名课必须用 `--cid --clz`。
 
 ### 七条硬约束（实测踩出来的，别绕）
 
 1. **登录只认 `cxa auth login` 的返回值。** 不许拿用户贴的网址/截图当证据；判不了就等超时。
-2. **技能装 `.user_skills\`**，不装 `.skills\`（内置目录，宿主升级会被清）。
+2. **技能装 `.user_skills\`**，不装 `.skills\`（宿主升级会清）。
 3. **装技能只需 5 个文件**（`SKILL.md` + 它引用的 4 个），别塞整个 `docs\`——技能槽有上限，塞满下次装不上。
 4. **用户说「看不见 / 屏幕是空的」→ 加 `--headed`**，别答「这是正常的」；`play` 默认 headless。
 5. **扩展与 CLI 是两条不通的路**：扩展用浏览器登录态；CLI 用临时 profile + `cookies.json`，扫码用不上。
-6. **进度只认 `cxa chapters` 的平台计数**，不许用浮窗/页面数字或自己算（浮窗是本地 currentTime）。
-7. **改宿主/浏览器设置属持久副作用**（白名单、关休眠、改默认项…）：先说清改了什么、怎么撤、要同意。
+6. **进度只认 `cxa chapters` 平台计数**，不许用浮窗/自算（浮窗是本地 currentTime）。
+7. **改宿主/浏览器设置属持久副作用**：先说清改什么、怎么撤、要同意。
 
 ---
 
@@ -60,30 +59,22 @@ cxa courses               # 拿 courseId / clazzId / cpi，后面几乎每个命
 | 我有哪几门课 | `cxa courses` |
 | 这门课还差多少 / 有哪些章 | `cxa chapters --cid --clz` |
 | 错题复习：今天该看哪几道 | cxa wrongs due / cx_wrongs |
-| 客户端状态 | cxa agent / cx_launcher |
 | 全部课进度一屏（剩余多的在前） | `cxa dash [--limit N] [--all]` / MCP `cx_dash` |
-| 我的排名 / 完成数 / 学习天数 | `cxa stats --cid --clz` |
-| 这门课有没有讨论 | `cxa discuss --cid --clz`（只读） |
 | 今天有没有签到 | `cxa signin --cid --clz`（只读，不代签）；`--watch --push` 持续轮询并推手机 |
 | 今天要做什么 | `cxa today [--cid --clz]`（课表 + 最近考试 + 待办 + 可选签到） |
 | 有哪些作业 / 多少分 | `cxa work --cid --clz`（只读）；`--all --limit N` 跨课；`--ics <目录>` 导日历 |
 | 有哪些考试 | `cxa examlist --cid --clz`（只读，不代考）；`--all`；`--ics <目录>` |
 | 我多少分 / 平均分 | `cxa score --cid --clz`（作业+考试汇总，不编绩点）；`--all` 跨课 |
-| 有没有分组任务 | `cxa pbl --cid --clz`（只读；给页面原文） |
-| 有没有老师私信 | `cxa inbox`（只读，不代发） |
 | 有什么通知 / 没交的作业 | `cxa notices` / `cxa notices --work` |
-| 有什么考试（简版） | `cxa exams`（默认只要未结束的） |
 | 各入口现在通不通 | `cxa doctor [--cid --clz]`（逐项真实请求，skip≠失败） |
-| 找课件 / 下载资料 | `cxa materials --course <名> --find <词>`（**搜完整路径**，只列根目录会漏子目录） |
-| 云盘根目录 | `cxa pan` |
+| 找课件 / 下载资料 | `cxa materials --course <名> --find <词>`（**搜完整路径**，只列根目录会漏） |
 | 查一本书在哪个借阅区 | `cxa library where --class TP242` |
-| 第一次配图书馆 | `cxa library discover --school <校名>`（输出搜索计划，**它不搜索**） |
-| 图书馆地址变了 | `cxa library rediscover`（带上次记录对比） |
-| 本周课表 / 指定周 | `cxa schedule` / `cxa schedule --week 13` |
-| 今天 / 明天 + 空闲时段 | `cxa schedule --today` / `--tomorrow` |
+| 第一次配图书馆 | `cxa library discover --school <校名>`（只出搜索计划，不搜） |
+| 图书馆地址变了 | `cxa library rediscover`（与上次记录对比） |
 | 未来 N 天：课+考试+空闲 | `cxa plan --days 14` |
-| 一段粘给 AI 的简报 | `cxa brief --days 7` |
-| 四六级 / 考研考什么 | `cxa info`（给官方入口和一般规律；**不猜院校政策**） |
+| 粘给 AI 的简报 | `cxa brief --days 7` |
+| 四六级 / 考研 | `cxa info`（官方入口；**不猜院校政策**） |
+| 其它只读（细节看 `--help`） | `cxa agent`、`cxa stats --cid --clz`、`cxa discuss --cid --clz`、`cxa pbl --cid --clz`、`cxa inbox`、`cxa exams`、`cxa pan`、`cxa schedule [--week N]` |
 | 还剩哪些任务点 / 哪些要我自己答 | `cxa jobs --cid --clz [--json]`（只读；三态：可自动过 / 需作答 / 需人工） |
 
 ### 会写盘 / 会改平台状态（**必须先问用户**）
@@ -95,14 +86,14 @@ cxa courses               # 拿 courseId / clazzId / cpi，后面几乎每个命
 | `cxa mcp` | 启动 MCP server | 起一个常驻进程 |
 | `cxa quiz ... --submit` | 交作业答案 | 会改平台记录（`--dump` 只取题，安全） |
 
-`manifest.json` 里这些标 `kind=write`。**用户没说「帮我播」，就不要自己跑 `cxa play`。**
+这些在 `manifest.json` 里标 `kind=write`；用户没说「帮我播」就别自己跑 `cxa play`。
 
 ### 自检与资讯
 
 | 命令 | 做什么 |
 |---|---|
-| `cxa check` | **6 道判据门**，红项带 `evidence`。查**运行时环境** |
-| `cxa audit` | **交付面审计**：文档数字/清单 vs 实现 + Skill 健康。查**仓库自洽性** |
+| `cxa check` | **6 道判据门**（红项带 evidence）；查运行时环境 |
+| `cxa audit` | **交付面审计**：文档 vs 实现 + Skill 健康 |
 | `cxa heal` | **自愈**：按配方改自己代码（默认预演；`--apply --yes` 才真改，验证不过自动回滚） |
 | `cxa feedback ok\|bad [理由]` | 标记这次用得对不对。**Skill 健康的唯一半自动数据源** |
 | `cxa ext` | status·alive·id·doctor：装没装/在跑/目录 ID/修悬空 |
@@ -253,3 +244,11 @@ cxa quiz ... --answers .cxstudy-questions/quiz-<kid>/ANSWERS.json --save-only
 - `cxa ai-card`：把「该跟 AI 说什么」打出来（含真实本机路径+版本），给 AI 小白。
 - **`cxa assets`（`cx_assets`）** 存学分表/绩点；**`cxa mcp-config`** 出接 AI 配置。
 - `cx_notes` 笔记（只读）
+
+---
+
+## 十一、提醒 / 推送（要“手机响”才做）
+
+默认 `file`。先问：iPhone→Bark；安卓/微信→PushPlus；企微/飞书/钉钉→webhook。
+`cxa notify setup --channel <通道> --key <key>` → `cxa notify test` → `cxa remind --tick`。
+装计划任务前必须用户同意：`cxa remind --schedule windows` 只打印；`install-remind.mjs --yes` 才真装。token 只存本机。一键安装无 `cxa`，见 `docs/AI-START-HERE.md`。

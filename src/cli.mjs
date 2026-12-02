@@ -225,11 +225,14 @@ cxa signin --watch --windowed [--wait]               只在上述时段里轮询
   cxa materials --course <名> [--cid <id> --clz <id>] [--json]  课程资料区
       --find <关键词>                      递归搜（配合 --download 一起下载）
       --download <目录>
-  cxa play --cid <id> --clz <id> [--rate 2] [--limit N] [--test-seconds N] [--no-quiz] [--skip-video]
+  cxa play --cid <id> --clz <id> [--rate N] [--limit N] [--test-seconds N] [--no-quiz] [--skip-video]
+                                            [--sound] [--headed]
+                                          默认 1x、**静音**、后台无头（屏幕看不见）；
+                                          --sound 出声，--headed 把窗口显示出来
                                           后台连播视频（题目/文档跳过）；
                                           --test-seconds 播 N 秒就停（试播用，最小代价验证能不能播）
 cxa watch start --cid <id> --clz <id> --cpi <id> [--rate 2] [--ratio 1] [--limit N] [--kid ID] [--headed] [--sound]
-                                        真记账长时观看：studentstudy+enc 里真播，后台守护（默认静音，--sound 才出声）
+                                        真记账长时观看：studentstudy+enc 里真播，后台守护；默认 1x/静音/无头，--sound 出声、--headed 显示窗口
 cxa watch status [--json]               读守护进度（播到哪、完成/失败/跳过几个）
 cxa watch stop                          停守护
       --limit <n>                         本次最多处理 n 个**有待办任务点**的知识点

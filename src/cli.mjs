@@ -137,6 +137,12 @@ function fail(message, code = 1) {
       recordUsage(__usageCmd || '', code, Date.now() - __usageT0, String(message || ''));
     }
   } catch { /* 记录失败不影响主流程 */ }
+  // `--json` 的**失败态也必须是 JSON**：第三次评审实测，未登录时 `exams --json` 打的是人话、
+  // `stats/chapters --json` 一个字都不打 —— 调用方按 JSON 解析会得到「空成功」。
+  // 失败一律回 `{ok:false, error, ...}` 到 **stdout**（管道只拿 stdout），人话版仍走 stderr。
+  if (typeof has === 'function' && has('json')) {
+    log(JSON.stringify({ ok: false, error: String(message || '') }, null, 2));
+  }
   console.error('✖ ' + message);
   process.exit(code);
 }
@@ -3176,7 +3182,7 @@ async function cmdAudit() {
 
   /* ---- 3. 可选：跑测试拿真实条数 ---- */
   if (has('with-tests')) {
-    log('  跑单测 + 自检拿真实条数（约 60 秒）…');
+    console.error('  跑单测 + 自检拿真实条数（约 60 秒）…'); // 走 stderr：--json 时 stdout 只能是 JSON
     Object.assign(actual, await collectActualFromTests(cwd));
   }
 
@@ -3207,8 +3213,34 @@ async function cmdAudit() {
 
   /* ---- 6. 输出 ---- */
   if (has('json')) {
-    log(JSON.stringify({ ok: audit.fail === 0, ...audit }, null, 2));
-  } else {
+    // `ok` 的语义必须与**退出码**一致，否则脚本按 ok 判断会放过有红项的审计。
+    // 第三次评审实测：7 项 skip 时 `ok:true` + exit 0 —— 而 skip 表示「判不了」，
+    // 不是「通过」。现在三态显形：ok 只在「无 fail 且无 skip」时为 true。
+    const clean = audit.fail === 0 && audit.skip === 0;
+    log(
+      JSON.stringify(
+        {
+          ok: clean,
+          green: audit.fail === 0,
+          fail: audit.fail,
+          skip: audit.skip,
+          pass: audit.pass,
+          note:
+            audit.skip > 0
+              ? `${audit.skip} 项判不了（skip 不等于通过）；要真判一次跑 cxa audit --with-tests`
+              : undefined,
+          ...audit,
+        },
+        null,
+        2,
+      ),
+    );
+    // 与文本模式同一套三态（0 全过 / 1 有红 / 3 有 skip），别让两个模式给两种退出码。
+    if (audit.fail > 0) return 1;
+    if (audit.skip > 0) return 3;
+    return 0;
+  }
+  {
     log('');
     log(renderAuditReport(audit, { title: '交付面审计 · 超星学习通小助手' }));
 
@@ -3272,7 +3304,12 @@ async function cmdAudit() {
     }
   }
 
-  return audit.fail === 0 ? 0 : 1;
+  // 退出码三态，与 `cxa check` 同一套约定（第三次评审 P1：旧版有 skip 也 exit 0）：
+  //   0 = 全判过；1 = 有 fail（文档和实现对不上）；3 = 无 fail 但有 skip（判不了，不算通过）
+  // 只判 fail 会把「7 项判不了」当成绿灯 —— 那是「skip 冒充通过」的另一种形态。
+  if (audit.fail > 0) return 1;
+  if (audit.skip > 0) return 3;
+  return 0;
 }
 
 /**
@@ -3350,7 +3387,7 @@ async function cmdHeal() {
 
   // 文档数字要修，必须先知道真实条数 —— 只有 --with-tests 才跑（约 60 秒）
   if (has('with-tests')) {
-    log('  跑单测 + 自检拿真实条数（约 60 秒）…');
+    console.error('  跑单测 + 自检拿真实条数（约 60 秒）…'); // 走 stderr：--json 时 stdout 只能是 JSON
     Object.assign(actual, await collectActualFromTests(cwd));
   }
 

@@ -133,3 +133,53 @@ export async function launcherInfo({ dir, port = null, now = Date.now() } = {}) 
   if (http && hit) merged.probedPort = hit.port;
   return merged;
 }
+
+/**
+ * 客户端版本 vs 引擎版本（纯函数）。
+ *
+ * 为什么需要：桌面客户端和 CLI 是**两个独立产物**，各自有版本号。
+ * 用户升级了 CLI（`git pull`）但没重装客户端时，会出现「新命令能用、客户端面板还是旧行为」——
+ * 表现成「你说有这个功能，我这没有」。而 `cxa agent` 当时只报客户端版本，不做比较。
+ *
+ * 必须**按数字段比**，不能按字符串比：字符串比会得出 `0.9.0 > 0.10.0`（错）。
+ *
+ * @returns {{state:'same'|'launcher-older'|'launcher-newer'|'unknown', launcher:string|null, engine:string|null, hint:string}}
+ */
+export function versionDrift(launcherVersion, engineVersion) {
+  const norm = (v) => (typeof v === 'string' ? v.trim().replace(/^v/i, '') : '');
+  const a = norm(launcherVersion);
+  const b = norm(engineVersion);
+  if (!a || !b) {
+    return { state: 'unknown', launcher: a || null, engine: b || null, hint: '版本号取不到，无法比较' };
+  }
+  const pa = a.split('.').map((n) => Number.parseInt(n, 10));
+  const pb = b.split('.').map((n) => Number.parseInt(n, 10));
+  if (pa.some(Number.isNaN) || pb.some(Number.isNaN)) {
+    return { state: 'unknown', launcher: a, engine: b, hint: '版本号不是 x.y.z 形式，无法比较' };
+  }
+  const len = Math.max(pa.length, pb.length);
+  let cmp = 0;
+  for (let i = 0; i < len; i += 1) {
+    const x = pa[i] ?? 0;
+    const y = pb[i] ?? 0;
+    if (x !== y) {
+      cmp = x > y ? 1 : -1;
+      break;
+    }
+  }
+  if (cmp === 0) return { state: 'same', launcher: a, engine: b, hint: '' };
+  if (cmp < 0) {
+    return {
+      state: 'launcher-older',
+      launcher: a,
+      engine: b,
+      hint: `桌面客户端 ${a} 比引擎 ${b} 旧：新命令能用，但客户端面板可能还是旧行为。重装 setup.exe 即可。`,
+    };
+  }
+  return {
+    state: 'launcher-newer',
+    launcher: a,
+    engine: b,
+    hint: `桌面客户端 ${a} 比引擎 ${b} 新：CLI 可能落后，git pull 一下。`,
+  };
+}

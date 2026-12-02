@@ -58,7 +58,7 @@ import {
   submitPrecheck,
 } from './api/quiz.mjs';
 import { locateWorkFrame, quizByKid, quizByKidSubmit, resolveWorkEntry, workUrlFromFrame } from './api/quiz-flow.mjs';
-import { launcherInfo, readHttpLog, DEFAULT_PORT } from './api/launcher-info.mjs';
+import { launcherInfo, readHttpLog, DEFAULT_PORT, versionDrift } from './api/launcher-info.mjs';
 import { pushStatus, setPushUrl, clearPushUrl, testPush, launcherDataDir } from './api/launcher-push.mjs';
 import { makeBackup as makeQuizBackup, writeBackup as writeQuizBackup, readBackup, answersFromDoc } from './api/quiz-backup.mjs';
 import { recordPlayEvidence } from './evidence/play.mjs';
@@ -4395,6 +4395,15 @@ async function cmdAgent() {
   if (info) {
     info.dataDir = launcherDataDir();
     info.dataDirLegacy = path.join(localApp, 'cxstudy');
+    // 客户端与引擎是两个独立产物，各自有版本号：升级 CLI 但没重装客户端时，
+    // 表现成「你说有这个功能，我这没有」。这里把差异显形，别让用户自己猜。
+    try {
+      const pkgVersion = JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version;
+      info.engineVersion = pkgVersion;
+      info.versionDrift = versionDrift(info.version, pkgVersion);
+    } catch {
+      // 读不到 package.json 就跳过比较，不影响 agent 本身
+    }
   }
   if (has('json')) {
     log(JSON.stringify(info, null, 2));
@@ -4406,6 +4415,10 @@ async function cmdAgent() {
     return 1;
   }
   log(`客户端：${info.name || info.app} ${info.version || '?'}（${info.source === 'http' ? '在线接口' : '状态文件'}）`);
+  // 版本不一致要说出来：这一类「用户以为是一套东西、其实是两个产物」的困惑最难自查
+  if (info.versionDrift && info.versionDrift.state !== 'same' && info.versionDrift.hint) {
+    log(`  ⚠ ${info.versionDrift.hint}`);
+  }
   if (info.pid) log(`  pid ${info.pid} · 机器 ${info.machine || '?'}`);
   if (info.updatedAt) {
     const age = info.ageMs == null ? '?' : Math.round(info.ageMs / 1000) + ' 秒前';

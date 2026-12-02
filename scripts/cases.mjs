@@ -42,8 +42,9 @@ export const CASES = [
   ['check', ['--cid', COURSE_HY.cid, '--clz', COURSE_HY.clz, '--json'], { arrays: ['gates'], allowedExits: [0, 4] }],
   // audit 的 3 = 「有门判不了」（跳过不算通过），与 check 的 4 同族；不放行会把诚实退出码判成失败。
 // audit 是三态命令：有门判不了时它诚实给 ok=false + status=unjudged + fail=0（退出码 3）。
-// 所以断言不是 ok:true，而是「没有 fail 且 status 落在 ok|unjudged」。
-['audit', ['--json'], { zeroFields: ['fail'], oneOf: { status: ['ok', 'unjudged'] }, allowedExits: [0, 3] }],
+// 所以断言不是 ok:true，而是「没有 fail 且 status 落在 clean|unjudged」。
+// 注意 status 的真实枚举是 clean/red/unjudged（cli.mjs:3292）——写 ok 是死值、漏 clean 会在全判绿时误报。
+['audit', ['--json'], { zeroFields: ['fail'], oneOf: { status: ['clean', 'unjudged'] }, allowedExits: [0, 3] }],
   ['library', ['--json'], null],
 ];
 

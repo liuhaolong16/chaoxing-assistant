@@ -52,11 +52,10 @@ const TOOLS = [
  * 预期的「业务性无数据」错误：isError=true 但**不是**调用失败。
  * 命中这里写的正则才算过；任何其它错误照旧判红（不做无条件放行）。
  *
- * · cx_library   需要 action 参数；不缺参数时应正常返回
+ * （cx_library 已改成正确传 action=show，它正常返回，不应再有预期错误条目）
  * · cx_handout   这门课确实没搜到课件（换课可能有，属数据状态不是代码坏）
  */
 const EXPECTED_BIZ_ERROR = {
-  cx_library: /说明书|Markdown|未提供 --json/,
   cx_handout: /没搜到课件|没有课件/,
 };
 

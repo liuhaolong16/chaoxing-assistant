@@ -135,8 +135,8 @@ export function schedulerRecipes({ kind, nodePath, cliPath, batPath, from, to, e
         `   ${weekdayTask(bat)}`,
         `   ↑ /DU 已按 ${F}→${T} 算成 ${durArg}（最后一次 ${T}——` +
           `注意 /RI 是「每隔」，不是「到几点停」）`,
-        '   **实测坑**：/TR 里的路径若含空格（如 D:\\deep seek工作区3\\…），schtasks 会把',
-        '   Command 截成 D:\\deep、Arguments 截成剩下的——任务建成功但永不执行。',
+        '   **实测坑**：/TR 里的路径若含空格（如 D:\\my project\\…），schtasks 会把',
+        '   Command 截成 D:\\my、Arguments 截成剩下的——任务建成功但永不执行。',
         '   所以 .bat 要放在**纯 ASCII、无空格**的目录里；代码目录有空格就建个 junction 指过去。',
       ];
       if (isWeekdayHours) {

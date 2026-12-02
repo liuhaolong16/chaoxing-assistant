@@ -67,72 +67,9 @@ function walk(dir, out = []) {
   return out;
 }
 
-/**
- * 去掉注释，但**保留换行**（行号必须与原文对齐）。
- *
- * 为什么必须去注释：`src/api/chapters.mjs` 里有一行
- *   ` * @param {import('../browser/cdp.mjs').ChromeSession} session`
- * 它只是 JSDoc 类型标注，运行时一个字节都不加载，却被正则当成了真 import —— 第一版
- * 分层门因此报了一条假违例。判据必须只看**真代码**，否则会逼人去删有用的类型注释。
- */
-function stripComments(src) {
-  let out = '';
-  let i = 0;
-  let state = 'code'; // code | line | block | sq | dq | tpl
-  while (i < src.length) {
-    const c = src[i];
-    const d = src[i + 1];
-    if (state === 'code') {
-      if (c === '/' && d === '/') {
-        state = 'line';
-        out += '  ';
-        i += 2;
-        continue;
-      }
-      if (c === '/' && d === '*') {
-        state = 'block';
-        out += '  ';
-        i += 2;
-        continue;
-      }
-      if (c === "'") state = 'sq';
-      else if (c === '"') state = 'dq';
-      else if (c === '`') state = 'tpl';
-      out += c;
-      i++;
-      continue;
-    }
-    if (state === 'line') {
-      out += c === '\n' ? '\n' : ' ';
-      if (c === '\n') state = 'code';
-      i++;
-      continue;
-    }
-    if (state === 'block') {
-      if (c === '*' && d === '/') {
-        out += '  ';
-        i += 2;
-        state = 'code';
-        continue;
-      }
-      out += c === '\n' ? '\n' : ' ';
-      i++;
-      continue;
-    }
-    // 字符串内部：原样保留，处理转义
-    if (c === '\\') {
-      out += c + (d ?? '');
-      i += 2;
-      continue;
-    }
-    if ((state === 'sq' && c === "'") || (state === 'dq' && c === '"') || (state === 'tpl' && c === '`')) {
-      state = 'code';
-    }
-    out += c;
-    i++;
-  }
-  return out;
-}
+// 去注释的实现在 scripts/lib/strip-comments.mjs —— 扫本机路径的判据也要用同一份。
+// 两边各写一份迟早漂（一处改了另一处没改，判据就一半灵一半不灵）。
+import { stripComments } from './lib/strip-comments.mjs';
 
 /** 抽出所有静态 import / export-from / 动态 import() 的相对目标（带行号）。 */
 function importsOf(file) {

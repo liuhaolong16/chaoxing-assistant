@@ -130,7 +130,7 @@ const install = `# 超星小助手 ${version} · 安装说明
 ### A. 安装包（推荐）
 1. 双击 \`cxstudy-setup-${version}.exe\`
 2. 安装目录默认探测 **D 盘 → E 盘**；都没有才回退 C 盘并在界面提示
-3. 要指定目录：\`cxstudy-setup-${version}.exe --silent --dest D:\\DeepSeek\\cxstudy-app\\cxstudy-assistant\`
+3. 要指定目录：\`cxstudy-setup-${version}.exe --silent --dest <你的目录>\`
 4. 装完桌面会有「超星小助手」快捷方式
 
 ### B. 绿色包（不写注册表）

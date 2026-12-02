@@ -12,11 +12,15 @@
  *   node scripts/sync-skill.mjs --check  只比对，不一致退出码 1
  */
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import crypto from 'node:crypto';
 
 const SRC = path.join(process.cwd(), 'dsh', 'skills', 'cxstudy', 'SKILL.md');
-const DEST_DIR = process.env.CXA_SKILL_DIR || 'D:\\DeepSeek\\skills\\cxstudy-toolkit';
+// 这里原先是写死的维护者目录（D:\DeepSeek\skills\...）—— 别人克隆下来一跑就报 ENOENT，
+// 而且报错点离家很远（先算 sha、再 copy，错在 copy 才炸）。
+// 改成：显式环境变量 > 家目录下的约定位置；两个都能在别人的机器上成立。
+const DEST_DIR = process.env.CXA_SKILL_DIR || path.join(os.homedir(), '.cxstudy-toolkit', 'skills', 'cxstudy-toolkit');
 const DEST = path.join(DEST_DIR, 'SKILL.md');
 
 const sha = (file) => crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex');

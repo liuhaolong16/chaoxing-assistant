@@ -13,7 +13,9 @@ on:
         default: true
 
 permissions:
-  contents: read
+  # 发版后要用 GITHUB_TOKEN 建 Release（上传离线包），所以要 write。
+  # 只在 publish workflow 里给，ci.yml 仍是只读。
+  contents: write
   # OIDC Trusted Publishing 必需：让 npm 相信「这次发布确实来自这个仓库的这个 workflow」
   id-token: write
 
@@ -97,3 +99,27 @@ jobs:
           done
           echo "::error::registry 上没有 $PKG——发布会话可能仍在 staged 队列，去 npmjs.com 看是否需要批准"
           exit 1
+
+      # ---- GitHub Release：npm 有了之后，给不装 npm 的人一个 zip ----
+      # 为什么放在 CI 而不是本地：本地 `gh` 的 token 可能过期（实测已过期），
+      # 而 workflow 自带的 GITHUB_TOKEN 一定有效。离线包在 Linux 上就能构建
+      # （自写 ZIP 写入器，不依赖 PowerShell）。Windows 安装包 .exe 需要在 Windows 上
+      # 编译，这里不产出——需要时单独上传。
+      - name: 构建离线包
+        if: ${{ github.event_name == 'push' }}
+        run: node scripts/make-offline-zip.mjs
+
+      - name: 建 Release（附离线包 + 发版说明）
+        if: ${{ github.event_name == 'push' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="${GITHUB_REF#refs/tags/}"
+          NOTES="docs/RELEASE-NOTES-${TAG#v}.md"
+          [ -f "$NOTES" ] || NOTES=$(ls docs/RELEASE-NOTES-*.md 2>/dev/null | tail -1)
+          ZIP=$(ls dist/*offline*.zip | tail -1)
+          echo "tag=$TAG  notes=$NOTES  zip=$ZIP"
+          gh release create "$TAG" "$ZIP" \
+            --title "超星小助手 $TAG" \
+            --notes-file "$NOTES" \
+            --verify-tag

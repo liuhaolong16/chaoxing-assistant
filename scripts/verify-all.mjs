@@ -41,6 +41,8 @@ const STEPS = [
   { name: 'doc-flags', title: '文档里的命令行参数都真实存在', args: ['scripts/verify-doc-flags.mjs'] },
   // A 档宿主只读 tools/list：每个 MCP 工具的描述都得写清「什么时候别用」
   { name: 'mcp-boundary', title: '每个 MCP 工具都写了「什么时候别用」', args: ['scripts/check-mcp-boundary.mjs'] },
+  // 同一件事两个入口（CLI / MCP）各写一份行清单，已经漏过两次 → 让机器比
+  { name: 'doctor-parity', title: 'CLI 与 MCP 的能力自检行一致', args: ['scripts/check-doctor-parity.mjs'] },
 ];
 
 const argv = process.argv.slice(2);

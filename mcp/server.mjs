@@ -557,7 +557,8 @@ const tools = {
     description: '能力自检：登录/课程/章节/统计/签到各跑一次真实请求，返回 pass/skip/fail 三态表。 **不用于**：当业务数据源——它跑探针、返回三态，不做业务查询。' +
       'skip = 判不了/没给参数，不是失败；fail 才是入口坏了。给 courseId/classId 时连浏览器类入口一起跑。' +
       '与 CLI `cxa doctor` 同一套行（env/auth/versions/host/extension/courses/chapters/stats/signin）；' +
-      '唯一差别：扩展心跳（extalive）只在 CLI 那一侧，本工具不报。',
+      'CLI 那侧还多探 extalive / today / pbl / inbox —— 前一个要读本机心跳证据，后三个在本服务里是独立工具' +
+      '（cx_today / cx_pbl / cx_inbox），doctor 不重复开浏览器。**没这一行不等于这一项没问题**。',
     inputSchema: {
       type: 'object',
       properties: {

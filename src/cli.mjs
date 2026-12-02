@@ -4557,6 +4557,15 @@ async function cmdAiCard() {
 async function cmdMcpConfig() {
   const opts = { serverPath: arg('server') };
   const clientId = arg('client');
+
+  // generic 那一档带上「一段话」：不会配 MCP 的人拿这段话就能用（与 `cxa ai-card` 同源）。
+  // 只加 generic（和显式 --with-card）：结构化客户端不认这个字段，塞进去会让配置变脏。
+  if (clientId === 'generic' || has('with-card')) {
+    const { buildAiCard } = await import('./ai-card.mjs');
+    const root = fileURLToPath(new URL('..', import.meta.url)).replace(/[\\/]+$/, '');
+    opts.cardText = buildAiCard({ root }).text;
+  }
+
   if (has('all') || !clientId) {
     const all = buildAll(opts);
     const ok = all.every((c) => c.ok);

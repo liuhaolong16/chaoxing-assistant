@@ -8,7 +8,7 @@
 |---|---|---|
 | CLI 命令 | **45** | `node src/cli.mjs` / `manifest.json` |
 | MCP 工具 | **29** | `scripts/selftest.mjs` 第 5 项 |
-| 单元测试 | **866 条** | `npm test` |
+| 单元测试 | **872 条** | `npm test` |
 | 自检 | **29 项** | `npm run selftest` |
 | 测试覆盖率 | **72.45% 行 / 81.86% 分支 / 87.33% 函数**（0.12 时实测，**此后未复测**） | `node --test --experimental-test-coverage test/*.test.mjs` |
 
@@ -22,7 +22,7 @@
 
 | 命令 | 查什么 | 耗时 | 什么时候跑 |
 |---|---|---|---|
-| `npm test` | 866 条单测 | ~30s | 每次改动 |
+| `npm test` | 872 条单测 | ~30s | 每次改动 |
 | `npm run selftest` | 28 项（语法/单测/密钥/命令表/MCP/文档/路径/交付层/**USAGE 参数接线**） | ~40s | 每次提交前 |
 | `npm run smoke` | 6 个高频命令的**关键段齐全**（专治「跑通但缺段」） | ~45s | 改了命令输出后 |
 | `npm run live:matrix` | 21 条只读命令真跑 + 形态校验 | ~3.5min | 改了 API 层 |

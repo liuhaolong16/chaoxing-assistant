@@ -81,11 +81,18 @@ export function buildMcpConfig(id, opts = {}) {
     };
   }
 
+  // 通用 stdio：额外带一段**人能直接粘进聊天框**的话（= `cxa ai-card` 的同一份内容）。
+  // 用户提的要求原话：「cxa mcp-config --client generic 输出同一份」——
+  // 同源的理由：会配 MCP 的人要 JSON，不会配的人要一段话；两份文案分头维护必然漂移。
+  const card = opts.cardText || null;
   return {
     client,
     shape: client.shape,
-    config: { ...base, transport: 'stdio', name },
-    note: `${client.where}。这是**通用 stdio 描述符**：字段名以该客户端为准，command/args 照填即可。`,
+    config: { ...base, transport: 'stdio', name, ...(card ? { agentCard: card } : {}) },
+    note:
+      `${client.where}。这是**通用 stdio 描述符**：字段名以该客户端为准，command/args 照填即可。` +
+      (card ? `\n若对方只支持聊天、不支持 MCP：把 \`agentCard\` 那段话整段粘进对话框即可。` : ''),
+    ...(card ? { cardText: card } : {}),
   };
 }
 

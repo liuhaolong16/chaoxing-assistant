@@ -20,7 +20,7 @@ node src/cli.mjs setup
 
 ```bash
 cxa doctor                     # 能力自检：环境/登录/客户端版本/扩展/课程…
-node scripts/selftest.mjs      # 29 项自检（含 866 条单测）
+node scripts/selftest.mjs      # 29 项自检（含 872 条单测）
 ```
 
 `doctor` 的每一行只有三种状态：`pass` / `skip` / `fail`。
@@ -70,7 +70,7 @@ node scripts/selftest.mjs    # 29 项，绿了再信
 | 项 | 值 |
 |---|---|
 | 命令 / MCP 工具 | 45 / 29 |
-| 单测 / 自检 | 866 条 / 29 项 |
+| 单测 / 自检 | 872 条 / 29 项 |
 | 发版门 | 17 步（`npm run verify:all`） |
 | npm 包 | 200 文件 / tarball ≈612KB |
 | 离线包 | 365 条目 / ≈1.6MB |

@@ -79,5 +79,58 @@
 
 ---
 
+## 八、其余文档（索引补全 · 2026-12-02）
+
+> 上面七节是「按你想知道什么」的主路径。下面是**剩下的全部文档**，
+> 按用途分组补进索引——此前有 22 份文档在索引里找不到，陌生人只能靠翻目录。
+
+### 上手与状态
+
+| 文档 | 一句话 |
+|---|---|
+| [`AI-START-HERE.md`](AI-START-HERE.md) | **给 AI 的第一站**：它能做什么、怎么调 |
+| [`AI-安装引导.md`](AI-安装引导.md) | 给 AI 照着装的步骤（含**必须带版本号**的坑） |
+| [`STATUS-SNAPSHOT.md`](STATUS-SNAPSHOT.md) | 某一时刻的整体状态快照（会过期，看日期） |
+| [`BACKLOG.md`](BACKLOG.md) | 欠账清单（唯一真源） |
+
+### 产品与需求
+
+| 文档 | 一句话 |
+|---|---|
+| [`FEATURE-MATRIX.md`](FEATURE-MATRIX.md) | 功能矩阵：已做 / 半做 / 没做 |
+| [`FEATURE-IDEAS.md`](FEATURE-IDEAS.md) | 候选想法（未排期） |
+| [`STUDENT-VOICES.md`](STUDENT-VOICES.md) | 学生真实诉求汇总 |
+| [`COMPETITORS-2026-12.md`](COMPETITORS-2026-12.md) | 竞品对照（2026-12 口径） |
+| [`COMMAND-COVERAGE-2026-12.md`](COMMAND-COVERAGE-2026-12.md) | 命令覆盖度盘点 |
+| [`ROADMAP-STUDENT-COVERAGE-2026-12.md`](ROADMAP-STUDENT-COVERAGE-2026-12.md) | 面向学生的覆盖路线 |
+| [`GOAL-AUDIT.md`](GOAL-AUDIT.md) | 目标与现状的差距审计 |
+
+### 交付与验证记录
+
+| 文档 | 一句话 |
+|---|---|
+| [`LIVE-VERIFIED-2026-12-01.md`](LIVE-VERIFIED-2026-12-01.md) | 真账号跑通的实测记录 |
+| [`COURSE-COMPLETE-20261201.md`](COURSE-COMPLETE-20261201.md) | 一次完整课程的实测 |
+| [`DELIVERY-2026-12-01.md`](DELIVERY-2026-12-01.md) | 某次交付的清单与结论 |
+| [`DISCUSS-SCAN-RESULT.md`](DISCUSS-SCAN-RESULT.md) | 一次扫描/讨论的结果 |
+| [`RELEASE-NOTES-0.23.0.md`](RELEASE-NOTES-0.23.0.md) | 0.23.0 的发布说明 |
+
+### 排错与策略
+
+| 文档 | 一句话 |
+|---|---|
+| [`TROUBLESHOOTING.md`](TROUBLESHOOTING.md) | **遇到问题先看这份** |
+| [`LOCAL-BROWSER-POLICY.md`](LOCAL-BROWSER-POLICY.md) | 只用本机真实浏览器：为什么、怎么判 |
+| [`WORKID-ENTRY.md`](WORKID-ENTRY.md) | 知识点/workid 的入口规则 |
+| [`MULTI-VIDEO.md`](MULTI-VIDEO.md) | 一门课多个视频时的处理 |
+
+### 历史快照（不再更新，别照抄）
+
+| 文档 | 一句话 |
+|---|---|
+| [`HANDOFF.md`](HANDOFF.md) | 0.22.55 的交接快照（冻结；不进包） |
+| [`MARKET-WATCH-2025-12.md`](MARKET-WATCH-2025-12.md) | 2025-12 的市场观察（一年前，结论可能已变） |
+---
+
 **维护约定**：同一事实只写在**一份**文档里，其他文档引用它（`[名字](文件.md)`）。
 2026-11-29 的教训：评教结论曾同时写在 `LIVE-COVERAGE` 与 `ITERATION-REPORT`，结论被推翻后两份都过期。

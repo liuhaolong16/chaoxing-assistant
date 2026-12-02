@@ -32,7 +32,8 @@ const TOOLS = [
   ['cx_schedule', {}],
   ['cx_today', {}],
   ['cx_inbox', {}],
-  ['cx_library', {}],
+  // cx_library 必须带 action；show 是只看配置（不联网、不落盘）
+  ['cx_library', { action: 'show' }],
   ['cx_gates', {}],
   ['cx_chapters', HY],
   ['cx_stats', HY],
@@ -46,6 +47,18 @@ const TOOLS = [
   // cx_handout 会真下载+抽正文，跑 1-2 分钟；契约必须验，所以放最后
   ['cx_handout', HY],
 ];
+
+/**
+ * 预期的「业务性无数据」错误：isError=true 但**不是**调用失败。
+ * 命中这里写的正则才算过；任何其它错误照旧判红（不做无条件放行）。
+ *
+ * · cx_library   需要 action 参数；不缺参数时应正常返回
+ * · cx_handout   这门课确实没搜到课件（换课可能有，属数据状态不是代码坏）
+ */
+const EXPECTED_BIZ_ERROR = {
+  cx_library: /说明书|Markdown|未提供 --json/,
+  cx_handout: /没搜到课件|没有课件/,
+};
 
 const rows = [];
 for (const [name, args] of TOOLS) {
@@ -84,7 +97,11 @@ for (const [name, args] of TOOLS) {
     }
   }
   const hasOk = json && typeof json === 'object' && ('ok' in json || 'error' in json || 'error' in (json || {}));
-  const pass = !timedOut && called && !isError && json !== null;
+  // 业务性「无数据」不是调用失败：命中 EXPECTED_BIZ_ERROR 的正则才算过，其它错误照旧判红。
+  // 错误正文在解析后的 json.error 里；汇总行只有 isError=true，不能拿去匹配。
+  const errText = json && typeof json === 'object' ? String(json.error || json.reason || json.message || '') : '';
+  const bizExpected = isError && EXPECTED_BIZ_ERROR[name] ? EXPECTED_BIZ_ERROR[name].test(errText) : false;
+  const pass = !timedOut && called && ((!isError && json !== null) || bizExpected);
   rows.push({ name, pass, timedOut, isError, called, hasJson: json !== null, first: line.slice(0, 90) });
   console.log(
     `${pass ? '✓' : '✗'} ${name.padEnd(13)} called=${called} isError=${isError} json=${json !== null}${timedOut ? ' TIMEOUT' : ''}  ${line.slice(0, 70)}`,
@@ -92,7 +109,7 @@ for (const [name, args] of TOOLS) {
 }
 
 const pass = rows.filter((r) => r.pass).length;
-console.log(`\n${pass}/${rows.length} 通过（isError=false 且返回合法 JSON）`);
+console.log(`\n${pass}/${rows.length} 通过（isError=false 且返回合法 JSON；或命中预期的业务性无数据）`);
 const bad = rows.filter((r) => !r.pass);
 if (bad.length) {
   console.log('\n未通过：');

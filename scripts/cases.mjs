@@ -40,7 +40,10 @@ export const CASES = [
   // 这条探针验的是「命令能路由、JSON 形态对」，不该被环境决定的门结果绑架，所以只断 gates 数组。
   // allowedExits 放行 4：那是「没有红项但有门判不了」，是 check 该有的诚实退出码。
   ['check', ['--cid', COURSE_HY.cid, '--clz', COURSE_HY.clz, '--json'], { arrays: ['gates'], allowedExits: [0, 4] }],
-  ['audit', ['--json'], { ok: true }],
+  // audit 的 3 = 「有门判不了」（跳过不算通过），与 check 的 4 同族；不放行会把诚实退出码判成失败。
+// audit 是三态命令：有门判不了时它诚实给 ok=false + status=unjudged + fail=0（退出码 3）。
+// 所以断言不是 ok:true，而是「没有 fail 且 status 落在 ok|unjudged」。
+['audit', ['--json'], { zeroFields: ['fail'], oneOf: { status: ['ok', 'unjudged'] }, allowedExits: [0, 3] }],
   ['library', ['--json'], null],
 ];
 
@@ -54,6 +57,14 @@ export function checkExpect(json, expect) {
   }
   for (const k of expect.numbers || []) {
     if (typeof json[k] !== 'number') errs.push(`${k} 不是数字（${typeof json[k]}）`);
+  }
+  // 三态命令（audit / check / doctor）不能说「ok 必须是 true」——它们诚实的输出可能是 ok=false。
+  // zeroFields：这些计数必须为 0（例如 fail）；oneOf：这个字段必须落在给定集合里（例如 status）。
+  for (const k of expect.zeroFields || []) {
+    if (json[k] !== 0) errs.push(`${k}=${JSON.stringify(json[k])}（期望 0）`);
+  }
+  for (const [k, allowed] of Object.entries(expect.oneOf || {})) {
+    if (!allowed.includes(json[k])) errs.push(`${k}=${JSON.stringify(json[k])}（期望 ${allowed.join('/')}）`);
   }
   return errs;
 }

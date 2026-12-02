@@ -35,6 +35,9 @@ const STEPS = [
   { name: 'layering', title: '分层门（4 条依赖规则，0 违例）', args: ['scripts/layering-check.mjs'] },
   // 客户端接入文档必须是**代码生成的**：手写会漂，漂了用户照着贴就不生效
   { name: 'client-docs', title: 'AI 客户端文档与 mcp-config 一致（无本机路径）', args: ['scripts/gen-client-docs.mjs', '--check'] },
+  // llms.txt 是 AI 的索引页：它指的文件必须存在，「包内」的说法必须与 ship-docs 一致。
+  // 这四份死链（docs/功能清单.md 等）存在了很久没被发现，因为反引号里的路径不受断链门管。
+  { name: 'llms-refs', title: 'llms.txt 指向的路径都存在，且「包内」说法与发货白名单一致', args: ['scripts/check-llms-refs.mjs'] },
   // 「别人拿到就能用」的前提：代码里没有写死维护者的机器路径
   { name: 'local-paths', title: '代码里没有写死本机路径（注释不算）', args: ['scripts/scan-local-paths.mjs'] },
   // 文档里的参数必须真存在：`live-matrix` 只管子命令，不管 --flag

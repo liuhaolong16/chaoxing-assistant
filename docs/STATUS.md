@@ -29,9 +29,9 @@
 | `npm run json:contract` | 21 条 `--json` 输出合法 | ~3.5min | 改了 `--json` |
 | `npm run mcp:contract` | 18 个只读 MCP 工具契约 | ~3min | 改了 MCP |
 | **`npm run verify`** | 上面四项合并 + 写 `docs/VERIFY-STATUS.json` 凭证 | **~10.5min** | 交付/发版前 |
-| **`npm run verify:all`** | **CI 的全部判据**（selftest + 断链 + 凭据 + 仓库地址 + npm 打包 + 离线包），与 `.github/workflows/ci.yml` 逐条等价 | ~1min | **推送前 / 发版前（新增）** |
+| **`npm run verify:all`** | **CI 的全部判据**（自检 / 断链 / 本地路径 / 分层 / 文档参数 / 打包 / 陌生人安装 / 双入口对账 / help 不执行动作 …）。**步骤清单以 `npm run verify:all -- --list` 为准**（不在文档里抄一份） | ~45s | **推送前 / 发版前** |
 
-**最近一次凭证**：`docs/VERIFY-STATUS.json`——commit `9caf8af` · 2026-11-29 21:02 · **四项全过**（命令矩阵 22/22 + JSON 契约 22/22 + MCP 契约 18/18 + 输出完整性 6/6）。
+**凭证**：重的四项（命令矩阵 / JSON 契约 / MCP 契约 / 输出完整性）跑完会写 `docs/VERIFY-STATUS.json`，**里面记着那次的 commit 与时间**——要看「最近一次」就读那个文件，不要在这张表里看。
 （凭证只代表跑的时刻；之后再有提交就过期，发版前重跑一次 `verify`。）
 
 ## 三、能跑通的功能（按场景）

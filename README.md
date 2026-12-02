@@ -133,7 +133,7 @@ node src/cli.mjs play --cid <id> --clz <id>            # 默认 1x、后台 head
 ```bash
 # 方式 A：全局装（推荐）
 # 装「某个已发布的版本」而不是默认分支（默认分支可能落后）：
-npm install -g github:liuhaolong16/chaoxing-assistant#v0.23.6
+npm install -g github:liuhaolong16/chaoxing-assistant#v0.23.7
 
 # 方式 B：clone 后直接用
 git clone https://github.com/liuhaolong16/chaoxing-assistant.git
@@ -472,7 +472,7 @@ node scripts/selftest.mjs    # 全量自检（语法/单测/密钥/命令/MCP/�
 
 - **不做考试中的实时答题**（那是作弊；考前复习档案才是本工具做的事）
 - **不伪造**任务点完成状态或学习时长
-- **不绕过**验证码、设备指纹、行为风控
+- **不绕过**验证码、设备指纹、行为风控（**交付面**如此：`cxa` 与 MCP 工具都不含；随包保留的早期脚本含相关代码但默认关闭，见 [DISCLAIMER.md](DISCLAIMER.md)）
 - 不做多账号批处理
 - 不维护题库服务器、不分发盗版教材
 - **不编造"复习重点"**——没有考纲时只能编，编出来的会把复习方向带偏。给**分级证据**是另一回事（那是可核对的）
@@ -551,7 +551,7 @@ src/
     schedule.mjs    课表（日期推算 + .ics 导出）
     quiz.mjs        章节测验
     job.mjs         任务点（含 enc 签名）
-    heartbeat.mjs   真人属性心跳
+    heartbeat.mjs   真人属性心跳（**只有历史脚本用，cxa 与 MCP 都不 import**）
   auth/       凭据（cookie 落盘、交互登录）
   browser/    CDP、播放器、Chrome 定位
   gates/      判据门
@@ -572,7 +572,7 @@ llms.txt            索引：想做什么 → 读哪份
 CLAUDE.md / .cursorrules / GEMINI.md   三个客户端导流（各一行）
 dsh/skills/cxstudy/SKILL.md            DSH 技能
 extension/      浏览器扩展（另一条记账路径）
-workbuddy/      跨客户端协作模板（验证码/答题）
+workbuddy/      跨客户端协作模板（含验证码/答题模板，需自填 API key，默认不工作）
 ```
 
 **零第三方依赖**——只用 Node 22 自带能力。

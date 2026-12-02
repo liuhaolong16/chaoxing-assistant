@@ -26,6 +26,7 @@ const REQUIRED_VERDICT = new Set([
   'links',
   'doc-flags',
   'mcp-boundary',
+  'doc-pins',
   'defaults',
   'remind-defaults',
   'local-paths',
@@ -53,6 +54,8 @@ const STEPS = [
   // 「别人拿到就能用」的前提：代码里没有写死维护者的机器路径
   { name: 'local-paths', title: '代码里没有写死本机路径（注释不算）', args: ['scripts/scan-local-paths.mjs'] },
   // 默认值一致性（2026-12-02 第九位评审点名的「假门」：manifest 写 2x、代码是 1x，门却全绿）
+  // 文档里钉死的版本 == package.json（用户照抄的第一条命令，装错版本=装错产品）
+  { name: 'doc-pins', title: '文档里的版本 pin 与 package.json 一致', args: ['scripts/check-doc-pins.mjs'] },
   { name: 'defaults', title: '代码默认值 = manifest/help 的断言（改一个数字就会红）', args: ['scripts/check-defaults.mjs'] },
   // 提醒默认值（0.23.6 的 07:30/每小时/窗口30 让 14:00 的课 13:30 才推）：
   // 从三处代码取值，反查 15 份用户可见文档与 --schedule 配方，带负控单测

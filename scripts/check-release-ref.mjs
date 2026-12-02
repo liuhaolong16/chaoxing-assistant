@@ -29,8 +29,14 @@ import { verdict } from './lib/gate-verdict.mjs';
 const AS_JSON = process.argv.includes('--json');
 const ROOT = new URL('..', import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1');
 
-function run(cmd, args, timeout = 20000) {
-  const r = spawnSync(cmd, args, { encoding: 'utf8', timeout, windowsHide: true, cwd: ROOT });
+function run(cmd, args, timeout = 20000, shell = false) {
+  const r = spawnSync(cmd, args, {
+    encoding: 'utf8',
+    timeout,
+    windowsHide: true,
+    cwd: ROOT,
+    shell,
+  });
   return { ok: r.status === 0, out: `${r.stdout || ''}`, err: `${r.stderr || ''}`, status: r.status };
 }
 
@@ -95,9 +101,19 @@ add(
 );
 
 // —— 4. npm registry 版本（可选）——
-const npmView = run('npm', ['view', 'cxa', 'version'], 25000);
+// 包名必须从 package.json 取：npm 上的 `cxa` 是**别人的包**（@0.0.3），
+// 写死 `cxa` 会让这项永远「判不了」，修好后又会拿 0.0.3 比 0.23.7 → 永久假红。
+const pkgName = JSON.parse(fs.readFileSync(`${ROOT}/package.json`, 'utf8')).name;
+// Windows 上 npm 是 npm.cmd：shell:false 会 ENOENT，导致这项永远「判不了」（假信号）。
+const npmView = run('npm', ['view', pkgName, 'version'], 25000, true);
 if (!npmView.ok) {
-  add('npm-version', 'npm 上的版本', false, 'npm view 失败（无网/包名不对）', true);
+  add(
+    'npm-version',
+    'npm 上的版本',
+    false,
+    `npm view ${pkgName} 失败：${(npmView.err || npmView.out || '').trim().slice(0, 160) || '(无输出)'}`,
+    true,
+  );
 } else {
   const pub = npmView.out.trim();
   add('npm-version', 'npm 上的版本 == 本地', pub === version, `npm ${pub || '(空)'} / 本地 ${version}`);

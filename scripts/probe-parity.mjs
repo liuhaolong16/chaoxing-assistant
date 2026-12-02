@@ -23,6 +23,14 @@ const pairs = [
     mcpPick: (j) => (Array.isArray(j.exams) ? j.exams.length : null),
   },
   {
+    name: '课程条数',
+    kind: 'count',
+    cli: ['src/cli.mjs', 'courses', '--json'],
+    cliPick: (j) => (Array.isArray(j.courses) ? j.courses.length : null),
+    mcp: 'cx_courses',
+    mcpPick: (j) => (Array.isArray(j.courses) ? j.courses.length : null),
+  },
+  {
     name: '判据门状态',
     kind: 'gates',
     cli: ['src/cli.mjs', 'check', '--json'],

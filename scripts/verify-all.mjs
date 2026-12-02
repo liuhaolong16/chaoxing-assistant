@@ -39,6 +39,8 @@ const STEPS = [
   { name: 'local-paths', title: '代码里没有写死本机路径（注释不算）', args: ['scripts/scan-local-paths.mjs'] },
   // 文档里的参数必须真存在：`live-matrix` 只管子命令，不管 --flag
   { name: 'doc-flags', title: '文档里的命令行参数都真实存在', args: ['scripts/verify-doc-flags.mjs'] },
+  // A 档宿主只读 tools/list：每个 MCP 工具的描述都得写清「什么时候别用」
+  { name: 'mcp-boundary', title: '每个 MCP 工具都写了「什么时候别用」', args: ['scripts/check-mcp-boundary.mjs'] },
 ];
 
 const argv = process.argv.slice(2);

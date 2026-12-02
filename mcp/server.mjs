@@ -111,7 +111,7 @@ const tools = {
     },
   },
   cx_status: {
-    description: '检查登录态：本地 cookie 数量 + 一个鉴权接口的真实返回。出问题先跑它。',
+    description: '检查登录态：本地 cookie 数量 + 一个鉴权接口的真实返回。出问题先跑它。 **不用于**：答业务数据（课程/成绩/进度）——它只回答「登没登」。',
     inputSchema: { type: 'object', properties: {}, additionalProperties: false },
     async run() {
       const cookies = loadCookies();
@@ -126,8 +126,7 @@ const tools = {
   },
 
   cx_ext: {
-    description:
-      '查浏览器扩展到底装没装、装在哪台机器的哪个 profile、路径还在不在。' +
+    description: '查浏览器扩展到底装没装、装在哪台机器的哪个 profile、路径还在不在。 **不用于**：判断能否播放——路径在 ≠ 已注入，看 `cx_doctor` 的 extalive 行。' +
       '直接读 Chrome/Edge profile 的 Preferences 与 Secure Preferences，不弹 chrome://extensions。' +
       '用户问「扩展装好了吗」「为什么没反应」时先跑它：verdict=ready 才说明扩展真在生效。',
     inputSchema: {
@@ -160,7 +159,7 @@ const tools = {
   },
 
   cx_courses: {
-    description: '列出课程（courseId / classId / personId / 课程名 / 教师）。',
+    description: '列出课程（courseId / classId / personId / 课程名 / 教师）。 **不用于**：当进度用——进度走 `cx_chapters` / `cx_stats`（要浏览器、慢）。',
     inputSchema: { type: 'object', properties: {}, additionalProperties: false },
     async run() {
       const { authenticated, courses } = await listCourses();
@@ -169,8 +168,7 @@ const tools = {
   },
 
   cx_exams: {
-    description:
-      '考试安排（全校）。默认只返回**还没结束**的考试（未开始 + 进行中），按开始时间升序——' +
+    description: '考试安排（全校）。默认只返回**还没结束**的考试（未开始 + 进行中），按开始时间升序—— **不用于**：判断「今天要不要上课」——那是 `cx_schedule`，本工具只给考试。' +
       '用户说「我要考试了」时先跑这个。传 all=true 看全部历史考试。',
     inputSchema: {
       type: 'object',
@@ -288,7 +286,8 @@ const tools = {
       '（含「怎么答」的指令 + 「没依据就说没写」的边界 + 题目与答案）。' +
       '**用户说「帮我准备 XX 课的材料 / 这门课我该怎么复习」时直接调它**——不要让用户复制粘贴，也不要自己配 AI。' +
       '跑完把返回的 markdown **当作你已经读过的材料**来回答用户的问题。' +
-      '⚠️ 会写磁盘（下到系统临时目录）且可能跑 1-2 分钟；抽不出正文的文件列在 skipped 里，不静默吞。',
+      '⚠️ 会写磁盘（下到系统临时目录）且可能跑 1-2 分钟；抽不出正文的文件列在 skipped 里，不静默吞。' +
+      '**不用于**：只要一份文件或只要目录清单时（那是 `cx_materials`）；也不用于跨课批量——一次一门课，否则时间和磁盘都爆。',
     inputSchema: {
       type: 'object',
       properties: {
@@ -345,8 +344,7 @@ const tools = {
   },
 
   cx_schedule: {
-    description:
-      '课表。默认返回当前周的安排（含真实日期、节次时间、教室、教师）。' +
+    description: '课表。默认返回当前周的安排（含真实日期、节次时间、教室、教师）。 **不用于**：查作业截止或考试——作业走 `cx_notices(onlyWork)`，考试走 `cx_exams`。' +
       '传 week 看某一周；传 icsDir 则把全学期导出成 .ics 日历文件（可在手机日历里导入）。',
     inputSchema: {
       type: 'object',
@@ -398,8 +396,7 @@ const tools = {
   },
 
   cx_notices: {
-    description:
-      '学习通通知中心。传 onlyWork=true 只返回**作业/考试入口**（含可直接打开的 url）——' +
+    description: '学习通通知中心。传 onlyWork=true 只返回**作业/考试入口**（含可直接打开的 url）—— **不用于**：查分数——通知只有文案与入口，成绩走 `cx_score`。' +
       '作业列表接口需要动态签名很难调，但通知的附件里已经带了作业入口，这是拿作业清单的兜底通路。' +
       '传 all=true 翻页拉更多（默认只拉第一页 20 条）。',
     inputSchema: {
@@ -456,7 +453,7 @@ const tools = {
   },
 
   cx_chapters: {
-    description: '列出某门课的章节知识点与「已完成任务点」进度。需要浏览器，约 10 秒。',
+    description: '列出某门课的章节知识点与「已完成任务点」进度。需要浏览器，约 10 秒。 **不用于**：只要课程名时——它要开浏览器约 10 秒；课程清单用 `cx_courses`。',
     inputSchema: {
       type: 'object',
       properties: {
@@ -494,8 +491,7 @@ const tools = {
   },
 
   cx_stats: {
-    description:
-      '课程进度统计：我的排名 / 任务完成数 / 讨论数 / 章节学习次数 / 学习天数 + 全班总人数（只读）。' +
+    description: '课程进度统计：我的排名 / 任务完成数 / 讨论数 / 章节学习次数 / 学习天数 + 全班总人数（只读）。 **不用于**：替代逐章进度——它给聚合数字，具体哪节没看完要走 `cx_chapters`。' +
       '这是**进度统计，不是分数/绩点**——分数要老师发布成绩后才看得到。需要浏览器，约 10 秒。',
     inputSchema: {
       type: 'object',
@@ -555,8 +551,7 @@ const tools = {
   },
 
   cx_doctor: {
-    description:
-      '能力自检：登录/课程/章节/统计/签到各跑一次真实请求，返回 pass/skip/fail 三态表。' +
+    description: '能力自检：登录/课程/章节/统计/签到各跑一次真实请求，返回 pass/skip/fail 三态表。 **不用于**：当业务数据源——它跑探针、返回三态，不做业务查询。' +
       'skip = 判不了/没给参数，不是失败；fail 才是入口坏了。给 courseId/classId 时连浏览器类入口一起跑。',
     inputSchema: {
       type: 'object',
@@ -664,7 +659,8 @@ const tools = {
   cx_today: {
     description:
       '今日聚合：今天课表 + 最近考试 + 待办/作业（通知附件）+（可选 courseId/classId 时）签到状态。' +
-      '每个来源失败只进 warnings，不会让整条失败。',
+      '每个来源失败只进 warnings，不会让整条失败。' +
+      '**不用于**：逐章学习进度与资料清单——它只答「今天要做什么」；进度走 `cx_chapters`，资料走 `cx_materials`。',
     inputSchema: {
       type: 'object',
       properties: {
@@ -774,8 +770,7 @@ const tools = {
   },
 
   cx_push: {
-    description:
-      '「超星小助手」的回传通道（AI 可自己配，不用人点界面）。action=status/set/off/test。' +
+    description: '「超星小助手」的回传通道（AI 可自己配，不用人点界面）。action=status/set/off/test。 **不用于**：给同学发消息——这是推给你自己的简报通道，不是群发/私信。' +
       'set 需要 url（http/https）；off 清空；test 让客户端立刻发一条测试事件。' +
       '地址只写本机 launcher.json，不进报告/事件；返回里只给 host，不回显完整地址。' +
       '客户端没开时 set/off 仍会改配置文件，下次启动生效；test 必须先开客户端。',
@@ -798,8 +793,7 @@ const tools = {
   },
 
   cx_wrongs: {
-    description:
-      '错题本（本地 JSONL）：action=add/due/list/review/stats。Leitner 1-3-7-15-30 天排期。' +
+    description: '错题本（本地 JSONL）：action=add/due/list/review/stats。Leitner 1-3-7-15-30 天排期。 **不用于**：自动收题——题目要用 `cx_quiz` dump 取出后再 add，它只做排期。' +
       '**不自动抓题**——学习通只给总分不给逐题对错，所以错题靠调用方记录，不编数据。',
     inputSchema: {
       type: 'object',
@@ -935,8 +929,7 @@ const tools = {
   },
 
   cx_score: {
-    description:
-      '成绩汇总（只读）：作业分 + 考试分（条数/有分/均值/最高/最低 + 待做·待批·过期）。' +
+    description: '成绩汇总（只读）：作业分 + 考试分（条数/有分/均值/最高/最低 + 待做·待批·过期）。 **不用于**：算绩点——学分表/绩点公式各校不同，走 `cx_assets` 由用户提供。' +
       '只含已发布到学生会话的分数；**加权/绩点不在页面里，不编**。需要浏览器，约 20 秒。',
     inputSchema: {
       type: 'object',
@@ -999,8 +992,7 @@ const tools = {
     },
   },
   cx_inbox: {
-    description:
-      '收件箱 / 站内信（只读）：标题 / 时间 / 发件人 / 群发已读统计。需要浏览器，约 10 秒。' +
+    description: '收件箱 / 站内信（只读）：标题 / 时间 / 发件人 / 群发已读统计。需要浏览器，约 10 秒。 **不用于**：替代 `cx_notices`——inbox 是站内信（人发的），notices 是通知中心（系统/老师）。' +
       '**不代发、不标已读、不删信**。默认只读首屏；传 pages>1 会点「加载更多」继续翻' +
       '（有界：点了没新消息就停，不会无限点）。pagesRead=实际翻了几页，hasMore=还有没有。',
     inputSchema: {
@@ -1026,8 +1018,7 @@ const tools = {
   },
 
   cx_pbl: {
-    description:
-      '分组任务(PBL)列表（只读）：无任务返回 hasTasks=false；有任务返回页面原文（**结构未验证，不假解析**）。' +
+    description: '分组任务(PBL)列表（只读）：无任务返回 hasTasks=false；有任务返回页面原文（**结构未验证，不假解析**）。 **不用于**：指望它解析任务内容——结构未验证，只回原文，结论要人看原文。' +
       '约 10 秒。',
     inputSchema: {
       type: 'object',
@@ -1235,7 +1226,7 @@ const tools = {
   },
 
   cx_gates: {
-    description: '跑判据门（env / auth / target / progress），返回逐条红绿与证据。',
+    description: '跑判据门（env / auth / target / progress），返回逐条红绿与证据。 **不用于**：当业务查询——它只判「能不能播 / 是不是我们播的」。',
     inputSchema: {
       type: 'object',
       properties: {
@@ -1406,8 +1397,7 @@ const tools = {
   },
 
   cx_install: {
-    description:
-      '安装/修复本助手的三部分（CLI 入口 / 浏览器扩展 / 宿主技能）。' +
+    description: '安装/修复本助手的三部分（CLI 入口 / 浏览器扩展 / 宿主技能）。 **不用于**：在读操作里顺手调——它会写文件/改环境；先 `cx_status` 判断是否真缺。' +
       '**需要一个解压后的安装包**：用 pkg 指向那个目录（含 install.cmd / install.sh / install.ps1 之一）。' +
       '会修改本机（npm link 会写全局 bin）——跑之前先告诉用户在装什么。' +
       '找不到包会如实报错并列出试过的路径 —— 不会假装装好。' +

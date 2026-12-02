@@ -83,6 +83,52 @@ export const NUMBER_RULES = [
     label: 'MCP 工具数',
   },
   {
+    id: 'mcp-tools-plain',
+    // 「配好后的 23 个工具：」—— 省略了「MCP」二字，是文档里最常见的写法，
+    // 而 mcp-tools 只认紧邻的「N 个 MCP 工具」，于是这类写法长期免检。
+    // 2026-12-02 外部评审实证：README 三处、AI-CLIENT-INTEGRATION 一处全写成 23/21，
+    // 交付面审计照样绿。
+    // 只扫「当前对外文档」，避免把历史报告（写着 11 / 6 个工具那些）判红。
+    pattern: /(\d{1,3})\s*个\s*工具/g,
+    actualKey: 'mcpTools',
+    label: 'MCP 工具数（省略 MCP 的写法）',
+    onlyFiles: [
+      'llms.txt',
+      'README.md',
+      'AGENTS.md',
+      'QUICKSTART.md',
+      'CONTRIBUTING.md',
+      'docs/STATUS.md',
+      'docs/AI-安装引导.md',
+      'docs/AI-CLIENT-INTEGRATION.md',
+      'docs/AI-NATIVE.md',
+      'docs/FEATURE-MATRIX.md',
+      'docs/TROUBLESHOOTING.md',
+      'docs/RELEASE.md',
+    ],
+  },
+  {
+    id: 'selftest-items-comma',
+    // 「（21 项，cwd=toolkit…）」—— 括号里跟逗号，省略了「自检」二字。
+    // selftest-items 要求「N 项自检」紧邻，这种写法同样长期免检。
+    pattern: /(\d{1,3})\s*项[，,]/g,
+    actualKey: 'selftestItems',
+    label: '自检项数（省略「自检」的写法）',
+    onlyFiles: [
+      'llms.txt',
+      'README.md',
+      'AGENTS.md',
+      'QUICKSTART.md',
+      'CONTRIBUTING.md',
+      'docs/STATUS.md',
+      'docs/AI-安装引导.md',
+      'docs/AI-CLIENT-INTEGRATION.md',
+      'docs/FEATURE-MATRIX.md',
+      'docs/TROUBLESHOOTING.md',
+      'docs/RELEASE.md',
+    ],
+  },
+  {
     id: 'unit-tests',
     // 「248 条单测」「248 条测试」
     pattern: /(\d{1,4})\s*(?:条|个)\s*(?:单测|单元测试|测试)/g,
@@ -139,6 +185,8 @@ export function extractNumbers(docs) {
   for (const doc of docs || []) {
     const text = String(doc.text || '');
     for (const rule of NUMBER_RULES) {
+      // onlyFiles：只对「当前对外文档」生效，历史报告里的旧数字不参与判定
+      if (rule.onlyFiles && !rule.onlyFiles.includes(doc.file)) continue;
       // 每次调用都重置 lastIndex（正则带 g，复用要先清零）
       rule.pattern.lastIndex = 0;
       let m;

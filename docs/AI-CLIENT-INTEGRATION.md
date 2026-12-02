@@ -61,8 +61,9 @@ WorkBuddy 的连接器面板在对话输入框的 `+` 里。配 stdio MCP：
 }
 ```
 
-配好后能用 **21 个工具**（与 `manifest.json` 的 `capabilities[].mcp` 一致，
-`npm run selftest` 会校验这个数不会漂）：
+配好后能用 **29 个工具**（与 `manifest.json` 的 `capabilities[].mcp` 一致，
+`npm run selftest` 校验的是「manifest 与 MCP 运行时 `tools/list` 双向一致」——
+它**不检查这段文字里写的数字**，数字对不对以 `tools/list` 实际返回为准）：
 
 `cx_status` `cx_courses` `cx_chapters` `cx_exams` `cx_notices` `cx_materials`
 `cx_schedule` `cx_play` `cx_quiz` `cx_library` `cx_gates` `cx_stats` `cx_signin`

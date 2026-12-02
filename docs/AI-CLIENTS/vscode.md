@@ -4,16 +4,17 @@
 > 改了配置形状就重新生成：`node scripts/gen-client-docs.mjs`
 
 - 客户端 id：`vscode`
-- 配置形状：`mcpServers`
+- 配置形状：`servers`
 - 配置文件：.vscode/mcp.json
-- 位置：项目根 .vscode/mcp.json
+- 位置：项目根 .vscode/mcp.json（或用户级 ~/.config/Code/User/mcp.json）
 
 ## 配置片段
 
 ```json
 {
-  "mcpServers": {
+  "servers": {
     "cxstudy": {
+      "type": "stdio",
       "command": "node",
       "args": [
         "<安装目录>/mcp/server.mjs"
@@ -23,7 +24,7 @@
 }
 ```
 
-> 写进 .vscode/mcp.json（项目根 .vscode/mcp.json）；改完重启客户端。
+> 写进 .vscode/mcp.json（项目根 .vscode/mcp.json（或用户级 ~/.config/Code/User/mcp.json））；改完在 Copilot 的 MCP 列表里重启这个 server。
 
 ## 怎么验证
 

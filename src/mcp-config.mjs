@@ -22,7 +22,10 @@ export const CLIENTS = [
     where: 'Windows: %APPDATA%\\Claude\\claude_desktop_config.json · macOS: ~/Library/Application Support/Claude/',
   },
   { id: 'cursor', label: 'Cursor', shape: 'mcpServers', file: '.cursor/mcp.json', where: '项目根 .cursor/mcp.json（全局在 Cursor 设置 → MCP）' },
-  { id: 'vscode', label: 'VS Code (Copilot)', shape: 'mcpServers', file: '.vscode/mcp.json', where: '项目根 .vscode/mcp.json' },
+  // VS Code 的 `.vscode/mcp.json` 用 **servers**（每项必带 `type:"stdio"`），不是 `mcpServers`。
+  // 顶层 `mcpServers` 属于 Copilot portable 格式（`.mcp.json` / `~/.copilot/mcp-config.json`）。
+  // 2026-12-02 外部评审核对 VS Code 官方文档后指出这一点：按旧的 `mcpServers` 贴上去接不上。
+  { id: 'vscode', label: 'VS Code (Copilot)', shape: 'servers', file: '.vscode/mcp.json', where: '项目根 .vscode/mcp.json（或用户级 ~/.config/Code/User/mcp.json）' },
   { id: 'workbuddy', label: 'WorkBuddy', shape: 'stdio', file: '客户端设置 → MCP', where: '免费/付费都支持挂本地 MCP server，字段名以客户端为准' },
   { id: 'qwen', label: '千问 Qwen Chat', shape: 'stdio', file: '客户端设置 → MCP', where: '桌面客户端支持一键唤起 MCP，字段名以客户端为准' },
   { id: 'doubao', label: '豆包（远程操控本机）', shape: 'stdio', file: '无需配置 MCP', where: '用「工作任务 → 云电脑 → 添加本地电脑」，让它在电脑上直接跑 cxa 命令' },
@@ -65,6 +68,16 @@ export function buildMcpConfig(id, opts = {}) {
       shape: client.shape,
       config: { mcpServers: { [name]: base } },
       note: `写进 ${client.file}（${client.where}）；改完重启客户端。`,
+    };
+  }
+
+  if (client.shape === 'servers') {
+    // VS Code 形状：顶层 servers + 每项必须声明 type
+    return {
+      client,
+      shape: client.shape,
+      config: { servers: { [name]: { type: 'stdio', ...base } } },
+      note: `写进 ${client.file}（${client.where}）；改完在 Copilot 的 MCP 列表里重启这个 server。`,
     };
   }
 

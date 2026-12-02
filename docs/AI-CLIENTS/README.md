@@ -16,7 +16,7 @@
 |---|---|---|---|
 | Claude Desktop | `claude-desktop` | `mcpServers` | [claude-desktop.md](claude-desktop.md) |
 | Cursor | `cursor` | `mcpServers` | [cursor.md](cursor.md) |
-| VS Code (Copilot) | `vscode` | `mcpServers` | [vscode.md](vscode.md) |
+| VS Code (Copilot) | `vscode` | `servers` | [vscode.md](vscode.md) |
 | WorkBuddy | `workbuddy` | `stdio` | [workbuddy.md](workbuddy.md) |
 | 千问 Qwen Chat | `qwen` | `stdio` | [qwen.md](qwen.md) |
 | 豆包（远程操控本机） | `doubao` | `stdio` | [doubao.md](doubao.md) |

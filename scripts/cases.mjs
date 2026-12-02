@@ -33,7 +33,9 @@ export const CASES = [
   ['brief', ['--json'], { ok: true }],
   ['pan', ['--json'], null],
   ['doctor', ['--cid', COURSE_HY.cid, '--clz', COURSE_HY.clz, '--json'], { ok: true, arrays: ['rows'] }],
-  ['check', ['--cid', COURSE_HY.cid, '--clz', COURSE_HY.clz, '--json'], { ok: true }],
+  // check 的 `ok` 现在是「全部判据都真判过且全绿」——没登录时必然 false。
+  // 这条探针验的是「命令能路由、JSON 形态对」，不该被环境决定的门结果绑架，所以只断 gates 数组。
+  ['check', ['--cid', COURSE_HY.cid, '--clz', COURSE_HY.clz, '--json'], { arrays: ['gates'] }],
   ['audit', ['--json'], { ok: true }],
   ['library', ['--json'], null],
 ];

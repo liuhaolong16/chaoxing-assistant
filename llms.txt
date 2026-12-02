@@ -17,7 +17,7 @@
 ## 这是什么
 
 超星学习通小助手。命令行 `cxa`（旧别名 `cxstudy`），**零第三方依赖**，Node ≥ 22。
-三种接入形态：CLI（`cxa <子命令> --json`）、MCP server（`node mcp/server.mjs`，23 个工具）、
+三种接入形态：CLI（`cxa <子命令> --json`）、MCP server（`node mcp/server.mjs`，29 个工具）、
 文件协议（`.captcha-tmp/`、`.cxstudy-questions/` 里读写 JSON）。
 装/修走 `cx_install`（MCP，需先解压安装包并用 pkg 指向它）。
 
@@ -27,7 +27,7 @@
 cxa setup                     # 新人向导：环境 → 登录 → 验证 → （可选）提醒/推送
 cxa auth status               # 任何异常先跑这个（90% 是登录态过期）
 cxa check                     # 现在能不能用（5 道判据门，红项带 evidence）
-node scripts/selftest.mjs     # 怀疑项目坏了（21 项，cwd=toolkit，空输出算失败）
+node scripts/selftest.mjs     # 怀疑项目坏了（28 项，cwd=toolkit，空输出算失败）
 ```
 
 ## 想做什么 → 读哪份
@@ -35,7 +35,7 @@ node scripts/selftest.mjs     # 怀疑项目坏了（21 项，cwd=toolkit，空�
 | 目的 | 文件 |
 |---|---|
 | 装 / 登录 / 第一次跑通 | `docs/AI-安装引导.md`（包内） |
-| 每条命令什么时候用、坏了怎么查 | `SKILL.md`（包根；仓库里在 `dsh/skills/cxstudy/`） |
+| 每条命令什么时候用、坏了怎么查 | `dsh/skills/cxstudy/SKILL.md`（包内路径与仓库一致） |
 | 能力边界 / 决策树 / 必踩的坑 / 演进规则 | `AGENT-CONTRACT.md`（`toolkit/`） |
 | 机器可读能力清单（改命令必须同步） | `manifest.json`（`toolkit/`） |
 | 功能分组 / 排障症状表 / 架构（均包内） | `docs/FEATURE-MATRIX.md`、`docs/TROUBLESHOOTING.md`、`docs/ARCHITECTURE.md` |

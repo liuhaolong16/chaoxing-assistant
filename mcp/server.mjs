@@ -1293,7 +1293,12 @@ const tools = {
   },
 
   cx_gates: {
-    description: '跑判据门（env / auth / target / progress），返回逐条红绿与证据。 **不用于**：当业务查询——它只判「能不能播 / 是不是我们播的」。',
+    description:
+      '跑 4 道判据门（env / auth / target / progress），返回逐条红绿与证据。' +
+      ' **不含** reachable（课程页能不能连上）与 authentic（是不是本机 `cxa play` 播的）——' +
+      '这两门要 `--before/--after/--total` 与播放证据，只有 CLI `cxa check` 有；' +
+      '所以别把这个结果当成「能不能播 / 是不是我们播的」的答案。' +
+      ' **不用于**：当业务查询——它只回答这 4 门的状态。',
     inputSchema: {
       type: 'object',
       properties: {

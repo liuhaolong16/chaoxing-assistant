@@ -35,12 +35,17 @@ cxa doctor        # 看「本机浏览器」那一项
 
 ## 2. 装（三条路，选一条；装完都要过第 3 节）
 
-### A. npm（有 Node 的人最省事）
+### A. 从 GitHub 直接装（**现在最省事的一条**）
 
 ```bash
-npm i -g cxstudy-toolkit   # 注意：registry 上的版本可能落后于仓库，装完必须核版本
-cxa --version
+npm i -g github:liuhaolong16/chaoxing-assistant   # 跟着仓库走，不受 registry 版本落后影响
+cxa --version                                      # 应当看到较新的版本号
 ```
+
+> **为什么不写 `npm i -g cxstudy-toolkit`**：2026-12-02 实测 registry 上还是 **0.13.0**，
+> 而仓库已到 0.23.0。npm 正式发布在等 Trusted Publisher 配置（见 `docs/RELEASE.md`）；
+> 在那之前走这条 GitHub 路线，或直接用下面的离线包。装完**一定要核版本**，
+> 版本对不上就换路，别继续往下走。
 
 ### B. 离线包（拉不下 GitHub / 没 npm）
 

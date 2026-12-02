@@ -5550,7 +5550,13 @@ async function cmdCheck() {
       log(
         JSON.stringify(
           {
-            ok: summary.fail === 0,
+            // `ok` = **全部判据都真判过且全绿**（与 summary.green 同义）。
+            // 2026-12-02 外部评审指出：旧实现是 `fail === 0`，于是 5 门里 3 门 skip 时也 ok:true，
+            // AI 客户端读 ok:true 会当成「可用」—— 正是本项目自己禁止的「判不了当通过」。
+            // 只要旧语义（没有红项）时读 `noFail`。
+            ok: summary.fail === 0 && summary.skip === 0,
+            noFail: summary.fail === 0,
+            judged: summary.total - summary.skip,
             gates: results.map((r) => ({ id: r.id, status: r.status, message: r.message, evidence: r.evidence || {} })),
             summary,
           },

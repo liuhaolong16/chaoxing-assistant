@@ -1,4 +1,4 @@
-# 项目状态 · 2026-11-29（第 67 轮）
+# 项目状态 · 2026-12-02（0.23.0）
 
 > 一页看清：能干什么、验到什么程度、什么没做、哪件事等你拍板。
 
@@ -6,17 +6,17 @@
 
 | 项 | 值 | 复核方式 |
 |---|---|---|
-| CLI 命令 | **33** | `node src/cli.mjs` / `manifest.json` |
-| MCP 工具 | **20** | `scripts/selftest.mjs` 第 5 项 |
-| 单元测试 | **558 条** | `npm test` |
-| 自检 | **21 项** | `npm run selftest` |
-| 测试覆盖率 | **72.45% 行 / 81.86% 分支 / 87.33% 函数** | `node --test --experimental-test-coverage test/*.test.mjs` |
+| CLI 命令 | **45** | `node src/cli.mjs` / `manifest.json` |
+| MCP 工具 | **29** | `scripts/selftest.mjs` 第 5 项 |
+| 单元测试 | **837 条** | `npm test` |
+| 自检 | **28 项** | `npm run selftest` |
+| 测试覆盖率 | **72.45% 行 / 81.86% 分支 / 87.33% 函数**（0.12 时实测，**此后未复测**） | `node --test --experimental-test-coverage test/*.test.mjs` |
 
 > **低覆盖集中在「网络 / 浏览器 / 安装」类，是有意为之**，不是漏测：
 > `today.mjs` 18%（要真实课表/作业页）、`quiz-flow.mjs` 15%（要真实做题页）、`login.mjs` 28%（要扫码登录）、
 > `install-remind.mjs` 35%（注册计划任务有副作用）、`cli.mjs` 14%（命令分发层，逻辑在 `api/*` 里已被覆盖）。
 > 给这些写单测只能靠 mock 造页面，**测的是 mock 不是平台**——所以宁可留低覆盖，也不产假测试。
-| 版本 | 0.12.0 | `package.json` |
+| 版本 | 0.23.0 | `package.json` |
 
 ## 二、验证链（什么时候跑哪个）
 

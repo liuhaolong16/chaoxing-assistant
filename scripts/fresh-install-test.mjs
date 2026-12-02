@@ -111,7 +111,17 @@ check('npm-install', () => {
   if (!tarball) throw new Error('上一步没产出 tarball，跳过验证（按失败算）');
   const prefix = path.join(TMP, 'prefix');
   fs.mkdirSync(prefix, { recursive: true });
-  const r = run('npm', ['i', '-g', '--prefix', prefix, '--no-audit', '--no-fund', tarball]);
+  // 装一次。**只在瞬时错误上重试一次**，并且把重试打出来 ——
+  // 2026-12-02 实测：紧跟在 `pack` 之后跑完整 verify:all 时，这一步偶发失败一次，
+  // 单独跑与紧接着再跑都全绿（同一台机器、同一份包），属 npm 自己的锁/网络抖动。
+  // 门在发版链上，偶发红会挡住发布，所以对**可识别的瞬时信号**重试；
+  // 真正的错（files 白名单漏文件、tarball 坏）重试也一样失败，不会把问题掩盖掉。
+  const transient = /EBUSY|EEXIST|EPERM|ENOTEMPTY|ECONNRESET|EAI_AGAIN|ETIMEDOUT|network|socket hang up/i;
+  let r = run('npm', ['i', '-g', '--prefix', prefix, '--no-audit', '--no-fund', tarball]);
+  if (r.code !== 0 && transient.test(r.out)) {
+    console.log('  · npm-install 命中瞬时错误，重试一次：' + r.out.split('\n').filter(Boolean).slice(-2).join(' | '));
+    r = run('npm', ['i', '-g', '--prefix', prefix, '--no-audit', '--no-fund', tarball]);
+  }
   if (r.code !== 0) throw new Error(`npm i -g 失败（exit ${r.code}）：${r.out.slice(-400)}`);
 
   // 入口必须是装好的那一份，不是仓库里的那份。

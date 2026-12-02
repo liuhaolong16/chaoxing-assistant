@@ -325,7 +325,7 @@ cxa notify brief       # 每天推简报
 }
 ```
 
-配好后的 23 个工具：
+配好后的 29 个工具：
 
 | 工具 | 干什么 |
 |---|---|
@@ -532,7 +532,7 @@ src/
   study/      备考档案（聚合 + 章节识别 + 证据分级）
   paths.mjs   配置目录解析（CXA_HOME）
   cli.mjs     CLI 入口（45 个子命令）
-mcp/server.mjs  MCP server（stdio，  23 个工具）
+mcp/server.mjs  MCP server（stdio，  29 个工具）
 scripts/        独立脚本（自检 / 开箱向导 setup / 装提醒 install-remind / 夹具生成 / 播放器 / 探测）
 test/           单测 + fixtures（真实响应裁剪，不是手写理想 HTML）
 docs/           文档
@@ -555,7 +555,7 @@ workbuddy/      跨客户端协作模板（验证码/答题）
 ## 开发
 
 ```bash
-node scripts/selftest.mjs     # 全量自检（21 项，改完代码先跑这个）
+node scripts/selftest.mjs     # 全量自检（28 项，改完代码先跑这个）
 node --test test/*.test.mjs   # 只跑单测
 node scripts/scan-secrets.mjs # 只跑密钥扫描
 ```

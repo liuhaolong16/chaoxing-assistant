@@ -95,6 +95,23 @@ export function judgeRow(row, exists) {
   return { ok: true, why: 'ok' };
 }
 
+/**
+ * 从「已安装扩展的路径」里读出它的版本号（纯函数）。
+ *
+ * Chrome 把扩展装在 `<profile>/Extensions/<id>/<version>/`，所以**目录名就是版本号**。
+ * 开发者模式（解压加载）指向源码目录，目录名是 `extension` 之类，读不出数字 → 返回 null，
+ * 调用方据此显形为「开发模式/未知」，不要猜。
+ *
+ * 为什么要它：扩展和 CLI/客户端一样是**独立产物**。用户只 `git pull` 时，
+ * 扩展还是老的，症状是「播放了但进度没涨」这类——用版本号能一句话定位。
+ */
+export function extensionVersionFromPath(extPath) {
+  if (!extPath || typeof extPath !== 'string') return null;
+  const parts = extPath.replace(/[\\/]+$/, '').split(/[\\/]/);
+  const last = parts[parts.length - 1] || '';
+  return /^\d+(\.\d+){1,3}$/.test(last) ? last : null;
+}
+
 /** 默认会扫的浏览器根目录（Windows 为主，别的平台给空表） */
 export function defaultRoots(env = process.env) {
   const local = env.LOCALAPPDATA || '';

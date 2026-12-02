@@ -69,7 +69,7 @@ import { ChromeSession } from './browser/cdp.mjs';
 import { playKnowledge, inspectKnowledge } from './browser/player.mjs';
 import { playWithRecovery } from './browser/recover.mjs';
 import { describeBrowserEnv } from './browser/chrome.mjs';
-import { scanExtensionStatus, formatStatus as formatExtStatus } from './browser/extstatus.mjs';
+import { scanExtensionStatus, formatStatus as formatExtStatus, extensionVersionFromPath } from './browser/extstatus.mjs';
 import { findIdByPath, oracleIdForPath } from './browser/extid.mjs';
 import { checkExtensionAlive, formatAlive as formatExtAlive, DEFAULT_WITHIN_MS } from './browser/extalive.mjs';
 import { kickReasonText } from './browser/kick.mjs';
@@ -5323,7 +5323,27 @@ async function cmdDoctor() {
     if (!envInfo.likelyCloud) {
       const ext = scanExtensionStatus();
       const ready = (ext.found || []).filter((r) => r.ok).length;
-      add('extension', ready ? 'pass' : 'fail', ready ? `${ready} 个 profile 已挂扩展且路径有效` : '没挂扩展或路径失效：跑 cxa ext status 看，再 cxa ext doctor');
+      // 扩展也是独立产物：只 git pull 不重装扩展，症状是「播放了但进度没涨」。
+      // Chrome 的安装目录名就是版本号（Extensions/<id>/<version>/），所以能读出来比。
+      let extDetail = ready ? `${ready} 个 profile 已挂扩展且路径有效` : '没挂扩展或路径失效：跑 cxa ext status 看，再 cxa ext doctor';
+      let extStatus = ready ? 'pass' : 'fail';
+      if (ready) {
+        try {
+          const bundled = JSON.parse(fs.readFileSync(new URL('../extension/manifest.json', import.meta.url), 'utf8')).version;
+          const installed = [...new Set((ext.found || []).filter((r) => r.ok).map((r) => extensionVersionFromPath(r.extPath)).filter(Boolean))];
+          if (!installed.length) {
+            extDetail += ' · 版本未知（开发者模式加载，目录名不是版本号）';
+          } else if (installed.includes(bundled)) {
+            extDetail += ` · v${bundled}`;
+          } else {
+            extStatus = 'fail';
+            extDetail += ` · 已装 v${installed.join('/')} ≠ 仓库 v${bundled}：在 chrome://extensions 里重载或重装扩展才会更新`;
+          }
+        } catch {
+          // 读不到 extension/manifest.json 就不比版本，不影响扩展可用性判断
+        }
+      }
+      add('extension', extStatus, extDetail);
       if (ready) {
         const alive = checkExtensionAlive({ withinMs: DEFAULT_WITHIN_MS });
         add('extalive', alive.verdict === 'alive' ? 'pass' : 'skip', formatExtAlive(alive).split('\n')[0]);

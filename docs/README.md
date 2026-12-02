@@ -55,7 +55,16 @@
 | [`RELEASE.md`](RELEASE.md) | **怎么发版**：`npm version` → `git push --follow-tags`；发布工作流做哪些门、Trusted Publishing 怎么配 |
 | [`DISCUSS.md`](DISCUSS.md) | **课程讨论区**（`cxa discuss`）：三态返回、为什么先不解析条目字段、2026-11-30 的实测推翻记录 |
 
-## 六、开发向
+## 六、授权与商业
+
+| 文档 | 一句话 |
+|---|---|
+| [`../LICENSE`](../LICENSE) | **授权条款**：个人自用免费；分发/商用需书面授权；0.23.3 前的 MIT 副本继续有效 |
+| [`../COMMERCIAL.md`](../COMMERCIAL.md) | **商业授权说明**：授权类型、报价原则、申请流程、对外署名与商业包装建议 |
+| [`../NOTICE.md`](../NOTICE.md) | 版权、第三方许可证、与超星/学习通无隶属关系 |
+| [`../COMMERCIAL-LICENSE-TEMPLATE.md`](../COMMERCIAL-LICENSE-TEMPLATE.md) | 商业授权书模板（填写并双方签署后生效） |
+
+## 七、开发向
 
 | 文档 | 一句话 |
 |---|---|

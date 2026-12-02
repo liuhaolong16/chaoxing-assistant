@@ -186,6 +186,18 @@ Node.js 需要 22 或更高；没有就去 https://nodejs.org/ 装 LTS 版
 
 macOS/Linux 用 \`bash install.sh\`。
 
+## 授权（先看）
+
+个人自用免费。对外分发、机构内部部署、商业售卖、SaaS、白标/OEM，必须事先取得作者书面授权，
+并展示授权编号和署名声明。读：
+
+- \`LICENSE\` —— 授权条款
+- \`COMMERCIAL.md\` —— 授权类型、申请流程、报价原则
+- \`NOTICE.md\` —— 版权与第三方说明
+- \`COMMERCIAL-LICENSE-TEMPLATE.md\` —— 商业授权书模板
+
+0.23.3 及之前以 MIT 发布的副本继续适用 MIT；MIT 许可证不可撤回。
+
 ## 下一步
 
 - 想让它帮你干什么 → 读 README.md
@@ -292,6 +304,11 @@ macOS/Linux 用 \`bash install.sh\`。
     'mcp/server.mjs',
     'dsh/skills/cxstudy/SKILL.md',
     'docs/ERROR-SOLUTIONS.md',
+    'LICENSE',
+    'COMMERCIAL.md',
+    'NOTICE.md',
+    'COMMERCIAL-LICENSE-TEMPLATE.md',
+    'licenses/NODE-LICENSE.txt',
   ];
   for (const need of REQUIRED_IN_ZIP) {
     if (!listed.includes(`${prefix}/${need}`)) problems.push(`包里缺 ${need}`);

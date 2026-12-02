@@ -3,6 +3,20 @@
 > 把学习通里的「上课、考试、作业、课件、通知」整理出来，后台播放过任务点（**真实播放，不是刷课**），说一句「我要考试了」就出一份备考档案。
 >
 > 命令行 `cxa`（旧别名 `cxstudy`）· 也可作为 MCP server 被任何 AI 客户端调用。
+>
+> **授权**：个人自用免费；对外分发、机构部署、商业售卖、SaaS、白标/OEM 需作者书面授权。见 [`COMMERCIAL.md`](COMMERCIAL.md)。
+
+---
+
+## 版本与授权
+
+| 版本 | 适合谁 | 费用 | 分发 / 商用 |
+|---|---|---|---|
+| 个人版 | 学生本人自用 | 免费 | 不可对外分发、不可商用 |
+| 商业分发版 | 向客户/用户提供安装包或下载 | 按范围报价 | 需书面授权 + 授权编号 |
+| 机构/白标版 | 机构内部、OEM、SaaS | 定制报价 | 需书面授权 + 保留署名 |
+
+0.23.3 及之前以 MIT 发布的副本继续适用 MIT；0.23.4 起适用新的授权条款。
 
 ---
 
@@ -571,6 +585,14 @@ node scripts/scan-secrets.mjs # 只跑密钥扫描
 
 ---
 
-## 许可证
+## 授权与商业使用
 
-MIT。见 [`LICENSE`](LICENSE)。使用前请读 [`DISCLAIMER.md`](DISCLAIMER.md)。
+个人自用免费。对外分发、机构内部部署、收费服务、SaaS、白标/OEM、随商品或服务搭售，必须事先取得作者的书面授权，并展示授权编号和署名声明。
+
+- 授权条款：[`LICENSE`](LICENSE)
+- 商业授权与申请流程：[`COMMERCIAL.md`](COMMERCIAL.md)
+- 版权与第三方说明：[`NOTICE.md`](NOTICE.md)
+- 商业授权书模板：[`COMMERCIAL-LICENSE-TEMPLATE.md`](COMMERCIAL-LICENSE-TEMPLATE.md)
+- 使用前必读：[`DISCLAIMER.md`](DISCLAIMER.md)
+
+0.23.3 及之前以 MIT 发布的副本继续适用 MIT；MIT 许可证不可撤回。

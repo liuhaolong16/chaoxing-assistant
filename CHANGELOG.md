@@ -5,6 +5,44 @@
 
 ---
 
+## [0.23.4] - 2026-12-02
+
+> 这一版只做**授权与商业分发边界**：个人自用继续免费；对外分发、机构部署、商业售卖、
+> SaaS、白标/OEM 必须先拿到作者的书面授权和授权编号。同时把 Node.js 等第三方许可证
+> 真正放进安装包，避免“商用包里缺第三方声明”。
+
+### 变更
+
+- **许可证切换**：`LICENSE` 从 MIT 改为《CXSTUDY TOOLKIT 授权条款 v1.0》；
+  0.23.3 及之前已按 MIT 发布的副本继续适用 MIT，不追溯。
+- **新增商业授权文档**：`COMMERCIAL.md`（授权类型、报价原则、流程、申请模板、对外署名、商业包装建议）、
+  `NOTICE.md`（版权/第三方/无隶属关系）、`COMMERCIAL-LICENSE-TEMPLATE.md`（书面授权书模板）。
+- **第三方许可证补齐**：新增 `licenses/NODE-LICENSE.txt`（Node.js v22.23.2 官方许可证），
+  桌面安装包内嵌 `runtime/node.exe` 时随包携带。
+- **包元数据**：`package.json` 的 `license` 改为 `SEE LICENSE IN LICENSE`，补 `author`，
+  `files` 白名单加入商业文档与 `licenses/`；描述去掉“刷课”表述。
+- **所有分发形态带声明**：源码离线包、绿色包、安装器、Windows 一键包、发布目录都包含
+  `LICENSE` / `COMMERCIAL.md` / `NOTICE.md` / `COMMERCIAL-LICENSE-TEMPLATE.md`。
+- **入口同步**：README 顶部加“版本与授权”表；QUICKSTART、llms.txt、docs 索引加授权入口；
+  INSTALL.md 与 Windows 一键包 README 加授权段。
+
+### 兼容
+
+- 0.23.3 及之前的 MIT 副本继续按 MIT 使用；MIT 许可证不可撤回。
+- 0.23.4 起的新版本适用新条款；商业合作以签署的书面授权书为准。
+
+### 验证
+
+- `node scripts/selftest.mjs`：28 项全绿（851 单测 / 45 命令 / 29 MCP 工具 / 全部 md 断链 0）。
+- `node scripts/verify-all.mjs`：15/15 步全绿；fresh-install 4/4（npm 与离线包都装出 0.23.4）。
+- npm 包 666KB / 206 个文件 / 14 项打包检查全过；离线包 380 条 / 1.63 MB / 0 个 exe。
+- Windows 一键包 8 条（setup + README + INSTALL + LICENSE + COMMERCIAL + NOTICE + 授权模板 + Node 许可证）；
+  发布目录 10 项 SHA256 全部对上。
+- 本机安装 0.23.4：setup exit 0，`/status` 0.23.4，`cxa doctor` 引擎/客户端版本一致；
+  `toolkit` 下落盘 LICENSE、COMMERCIAL、NOTICE、授权模板和 `licenses/NODE-LICENSE.txt`。
+
+---
+
 ## [0.23.3] - 2026-12-02
 
 > 这一版按**陌生人冷启动实测**收口：不让 AI 读错安装指令、不让 PATH 旧 shim 造成“装好了”的假绿、

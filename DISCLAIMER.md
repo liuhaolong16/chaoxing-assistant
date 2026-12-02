@@ -46,7 +46,7 @@
 
 ### 许可证意义上的
 
-本项目以 MIT 协议发布，作者不对使用后果提供任何担保。
+本项目自 0.23.4 起适用 [`LICENSE`](LICENSE) 中的《CXSTUDY TOOLKIT 授权条款 v1.0》：个人自用免费；对外分发和商业使用需作者书面授权。0.23.3 及之前以 MIT 发布的副本继续适用 MIT。作者不对使用后果提供任何担保。
 
 ---
 
@@ -71,4 +71,4 @@ Out of scope (no code is provided for these):
 
 You are responsible for complying with your institution's academic-integrity policy and the platform's terms of service. Credentials are stored locally at `~/.cxstudy-toolkit/` and are the user's responsibility to protect.
 
-Released under the MIT License, without warranty of any kind.
+Starting with 0.23.4, this project is governed by the CXSTUDY TOOLKIT License v1.0 in [`LICENSE`](LICENSE): personal use is free; redistribution and commercial use require prior written permission from the author. Copies released under the MIT License up to 0.23.3 remain under MIT. No warranty of any kind is provided.

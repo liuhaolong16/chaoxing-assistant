@@ -66,4 +66,4 @@ node scripts/install-remind.mjs --yes       # 真装（工作日 07:30–19:30 �
 | 推送通道怎么接 | `docs/PUSH-GUIDE.md` |
 | 想升级 / 卸载 | 升级：`git pull`（或 `npm i -g github:liuhaolong16/chaoxing-assistant`）后 `cxa --version`，配置在 repo 外不受影响；卸载：`node scripts/uninstall.mjs` 预演（不删），`--yes` 才真删，细节见 [`docs/UNINSTALL.md`](docs/UNINSTALL.md) |
 
-**六条硬边界**：不伪造任务点、不做考试中答题、不绕过验证码、不做多账号、不分发盗版、不编造复习重点。
+**六条硬边界**：不伪造任务点、不做考试中答题、不绕过验证码、不做多账号、不分发盗版、不编造复习重点。**授权**：个人自用免费；对外分发、机构部署、商业使用需作者书面授权，见 [`COMMERCIAL.md`](COMMERCIAL.md)；0.23.3 及之前的 MIT 副本继续有效。

@@ -43,6 +43,9 @@ if (!fs.existsSync(zip)) {
 if (!fs.existsSync(offline)) {
   fail(`dist 里没有 chaoxing-assistant-${version}-offline.zip —— 先跑 node scripts/make-offline-zip.mjs`);
 }
+for (const f of ['LICENSE', 'COMMERCIAL.md', 'NOTICE.md', 'COMMERCIAL-LICENSE-TEMPLATE.md', 'licenses/NODE-LICENSE.txt']) {
+  if (!fs.existsSync(path.join(ROOT, f))) fail(`仓库里缺授权文件 ${f}`);
+}
 
 const mb = (f) => `${(fs.statSync(f).size / 1024 / 1024).toFixed(1)} MB`;
 const sha256 = (f) => crypto.createHash('sha256').update(fs.readFileSync(f)).digest('hex');
@@ -121,6 +124,13 @@ for (const f of [setup, zip, offline]) {
   fs.copyFileSync(f, path.join(OUT, path.basename(f)));
 }
 
+// 授权文件随发布目录一起发；否则下载者只拿到 exe，看不到条款。
+for (const f of ['LICENSE', 'COMMERCIAL.md', 'NOTICE.md', 'COMMERCIAL-LICENSE-TEMPLATE.md']) {
+  fs.copyFileSync(path.join(ROOT, f), path.join(OUT, f));
+}
+fs.mkdirSync(path.join(OUT, 'licenses'), { recursive: true });
+fs.copyFileSync(path.join(ROOT, 'licenses', 'NODE-LICENSE.txt'), path.join(OUT, 'licenses', 'NODE-LICENSE.txt'));
+
 const install = `# 超星小助手 ${version} · 安装说明
 
 > 一个桌面客户端 + 一套本地 CLI/MCP。**只在你自己的电脑上跑**，用你自己的 Chrome/Edge 和登录态。
@@ -186,7 +196,19 @@ certutil -hashfile chaoxing-assistant-${version}-offline.zip SHA256
 - 第一次启动会问「要不要配回传地址」，只问一次；静默场景加 \`--no-firstrun\`。
 - 浏览器动作只用本机真实 Chrome/Edge；虚拟桌面/沙箱/云桌面里会拒绝启动。
 
-## 六、卸载
+## 六、授权（先看）
+
+个人自用免费。对外分发、机构部署、商业售卖、SaaS、白标/OEM，必须先取得作者书面授权，
+并展示授权编号和署名声明。
+
+- “LICENSE”：授权条款
+- “COMMERCIAL.md”：授权类型、申请流程、报价原则
+- “NOTICE.md”：版权、第三方许可证、无隶属关系
+- “COMMERCIAL-LICENSE-TEMPLATE.md”：商业授权书模板
+
+0.23.3 及之前以 MIT 发布的副本继续适用 MIT；MIT 许可证不可撤回。
+
+## 七、卸载
 
 控制面板卸载，或删除安装目录；数据目录 \`%LOCALAPPDATA%\\cxstudy-assistant\` 可保留（挂课进度在里面）。
 `;
@@ -211,6 +233,14 @@ const winReadme = `超星小助手 ${version} · Windows 一键安装包
 
 不需要装 Node，安装器自带运行环境。
 
+## 授权
+
+个人自用免费。对外分发、机构部署、商业售卖、SaaS、白标/OEM，必须先取得作者书面授权，
+并展示授权编号和署名声明。安装后可在安装目录的 “toolkit\\LICENSE”、“toolkit\\COMMERCIAL.md”
+看到完整条款；本 zip 也附了 “LICENSE”、“COMMERCIAL.md”、“NOTICE.md” 和授权书模板。
+
+0.23.3 及之前以 MIT 发布的副本继续适用 MIT；MIT 许可证不可撤回。
+
 ## 注意
 
 - Windows 可能弹 SmartScreen「未知发布者」→ 更多信息 → 仍要运行（没有代码签名）。
@@ -224,10 +254,18 @@ SHA256 见同目录 SHA256SUMS.txt。
 writeZip(path.join(OUT, winName), [
   { name: `${winDir}/README-FIRST.txt`, data: `\uFEFF${winReadme}` },
   { name: `${winDir}/INSTALL.md`, data: install },
+  { name: `${winDir}/LICENSE`, data: fs.readFileSync(path.join(ROOT, 'LICENSE')) },
+  { name: `${winDir}/COMMERCIAL.md`, data: fs.readFileSync(path.join(ROOT, 'COMMERCIAL.md')) },
+  { name: `${winDir}/NOTICE.md`, data: fs.readFileSync(path.join(ROOT, 'NOTICE.md')) },
+  { name: `${winDir}/COMMERCIAL-LICENSE-TEMPLATE.md`, data: fs.readFileSync(path.join(ROOT, 'COMMERCIAL-LICENSE-TEMPLATE.md')) },
+  { name: `${winDir}/licenses/NODE-LICENSE.txt`, data: fs.readFileSync(path.join(ROOT, 'licenses', 'NODE-LICENSE.txt')) },
   { name: `${winDir}/cxstudy-setup-${version}.exe`, data: fs.readFileSync(setup) },
 ]);
 
-const files = fs.readdirSync(OUT).filter((f) => f !== 'SHA256SUMS.txt').sort();
+const files = fs.readdirSync(OUT)
+  .filter((f) => f !== 'SHA256SUMS.txt' && fs.statSync(path.join(OUT, f)).isFile())
+  .sort();
+files.push('licenses/NODE-LICENSE.txt');
 const sums = files.map((f) => `${sha256(path.join(OUT, f))}  ${f}`).join('\n') + '\n';
 fs.writeFileSync(path.join(OUT, 'SHA256SUMS.txt'), sums, 'utf8');
 

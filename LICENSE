@@ -1,21 +1,118 @@
-MIT License
+CXSTUDY TOOLKIT 授权条款 v1.0
 
-Copyright (c) 2026 cxstudy-toolkit contributors
+生效日期：2026-12-02
+版权所有者：liuhaolong16（以下称“作者”）
+项目名称：cxstudy-toolkit（中文功能名：超星学习通小助手）
+项目地址：https://github.com/liuhaolong16/chaoxing-assistant
+适用版本：0.23.4 及之后发布的版本
 
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
+重要提示（先读这一段）
 
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
+1. 个人自用免费：你可以下载、安装、运行、修改本项目，用于你自己的课程学习管理。
+2. 分发和商业使用需要事先取得作者的书面授权：包括免费转发、打包给别人、机构内部部署、收费服务、SaaS、白标/OEM、随商品或服务搭售等。
+3. 0.23.3 及之前已经以 MIT 许可证发布的副本，继续按当时的 MIT 许可证使用；MIT 许可证不可撤回。本条款只适用于 0.23.4 及之后的新版本。
+4. 本条款是项目授权规则，不是法律意见；正式商业合作以作者与对方签署的书面授权文件为准。
 
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+一、定义
+
+1.1 “软件”指本项目的源代码、文档、安装包、桌面客户端、浏览器扩展、CLI、MCP server、示例、素材及随附文件。
+
+1.2 “个人自用”指你本人为了自己的学习管理，在自己的设备上安装、运行、修改软件，且不向任何第三方提供软件副本、不收取费用、不用于经营或机构业务。
+
+1.3 “分发”指向作者以外的任何人提供软件副本，无论免费还是收费，无论通过网盘、聊天工具、邮件、网站、安装包、镜像、代码托管平台还是其他渠道。
+
+1.4 “商业使用”包括但不限于：销售、出租、许可、订阅收费、付费服务、商业部署、机构内部业务使用、与企业产品或服务捆绑、白标/OEM、SaaS/托管服务、以软件为主要卖点的培训或咨询。
+
+1.5 “书面授权”指作者签发的商业授权书、授权邮件或其他可留存、可核验的书面文件，必须包含授权编号、被授权方、授权范围、授权版本、授权期限和署名要求。仅有口头同意、聊天中的一句“可以”或付款记录，不构成书面授权。
+
+二、个人自用许可
+
+在遵守本条款和 DISCLAIMER.md 的前提下，作者授予你一项免费的、非独占的、不可转让的、可撤回的个人自用许可：
+
+- 在你自己的设备上安装和运行软件；
+- 为你自己的课程学习使用软件功能；
+- 为你自己的使用需要修改源代码；
+- 为备份目的保留合理数量的副本。
+
+个人自用许可不包括分发权、商业使用权、再许可权，也不包括以本项目名义对外提供付费或免费服务。
+
+三、分发与商业使用许可
+
+3.1 分发和商业使用原则上允许，但必须事先取得作者的书面授权，并按授权文件的范围执行。
+
+3.2 授权申请方式见 COMMERCIAL.md。作者可以根据授权范围、分发规模、是否收费、是否白标、是否托管、支持期限等因素决定是否授权及授权条件。
+
+3.3 未取得书面授权的分发或商业使用，均视为超出本条款许可范围。作者保留追究法律责任的权利。
+
+3.4 授权不得转授、不得转让、不得再许可，除非授权文件明确写明。
+
+3.5 授权文件可以附加条件，包括但不限于：授权编号、授权地域、授权版本、授权期限、分发数量、收费上限、署名位置、合规要求、支持与更新范围。
+
+四、署名与声明
+
+4.1 任何经授权的分发或商业使用，必须在产品的“关于”页、README、安装说明或用户可见的显著位置，完整展示以下声明（不得删改关键信息）：
+
+“本产品基于 liuhaolong16 的 cxstudy-toolkit（https://github.com/liuhaolong16/chaoxing-assistant）开发/分发，已获得作者书面授权，授权编号：<授权编号>。”
+
+4.2 如果被授权方修改了软件，声明中应写明“基于原项目修改”，不得让用户误以为修改版由作者直接提供或背书。
+
+4.3 必须保留 LICENSE、NOTICE.md、DISCLAIMER.md 及源代码中的版权声明。不得移除、遮挡、改写或规避任何版权、授权或免责声明。
+
+4.4 未经书面授权，不得使用作者的姓名、账号、项目标识作为产品背书，不得宣称作者参与经营、提供担保或对产品结果负责。
+
+4.5 授权不包含商标许可。除非授权文件明确约定，被授权方不得将“cxstudy-toolkit”、作者标识或任何与作者相关的名称注册为商标、商号、域名或应用名称。
+
+五、限制
+
+无论是否取得授权，你不得：
+
+- 伪造学习记录、学习时长、任务点完成状态，或替代他人参加考试、代写作业；
+- 绕过验证码、设备指纹、行为风控、平台技术措施或其他访问控制；
+- 违反所在学校、教育机构的规定或超星学习通/学习通平台的服务条款；
+- 移除、隐藏或规避版权、授权、免责声明；
+- 将软件用于违法、欺诈、侵权、传播恶意代码或其他有害用途；
+- 以“官方”“授权合作方”“超星/学习通指定工具”等名义对外宣传，除非你已取得相应权利人的独立授权。
+
+六、贡献
+
+除非另有书面协议，你向本项目提交代码、文档、素材或其他贡献，即表示你授予作者一项全球范围内、永久、免费、不可撤销、可再许可的权利，允许作者在本项目及商业授权中使用、修改、分发该贡献。你保留其贡献的署名权。你保证提交的贡献不侵犯第三方权利。
+
+七、终止
+
+7.1 如果你违反本条款，作者可以书面通知终止你的许可，包括个人自用许可和商业授权。终止后，你必须立即停止使用、分发和商业部署，并删除或销毁持有的软件副本；已签署的商业授权文件另有约定的，按该文件执行。
+
+7.2 终止不影响作者对已发生违约行为追究责任，也不影响本条款中关于免责、责任限制、知识产权和争议解决的条款继续有效。
+
+八、免责与责任限制
+
+8.1 软件按“现状”提供，作者不保证软件无错误、不中断、满足你的特定目的，也不保证平台接口长期不变。
+
+8.2 在适用法律允许的最大范围内，作者不对因使用或无法使用软件产生的间接损失、附带损失、利润损失、数据丢失、学业或纪律后果承担责任。
+
+8.3 使用者应自行遵守学校规定、平台服务条款和适用法律。商业被授权方应自行向其用户展示充分的免责声明和合规提示。
+
+8.4 本条不排除或限制法律强制规定不得排除或限制的责任。
+
+九、其他
+
+9.1 本条款适用中华人民共和国法律（不含冲突法规则）。争议应先协商；协商不成的，向作者所在地有管辖权的人民法院提起诉讼。
+
+9.2 本条款与商业授权文件不一致的，以双方签署的商业授权文件为准；商业授权文件未约定的，以本条款为准。
+
+9.3 作者可以在后续版本更新本条款，但不会追溯改变你已经合法取得的授权。每个版本以随附的 LICENSE 为准。
+
+9.4 联系方式与授权申请：见 COMMERCIAL.md；项目 Issues：https://github.com/liuhaolong16/chaoxing-assistant/issues
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+English courtesy summary (not the authoritative text)
+
+Copyright (c) 2026 liuhaolong16. All rights reserved.
+
+- Personal, non-commercial use for your own study is free.
+- Redistribution and any commercial use require prior written permission from the author, with an authorization ID and the attribution statement specified above.
+- Versions released under the MIT License before 0.23.4 remain under MIT; those licenses cannot be revoked.
+- This is a project licensing rule, not legal advice. A signed commercial authorization governs commercial use.
+- No warranty; liability is limited to the extent permitted by applicable law.

@@ -1,7 +1,7 @@
 {
   "name": "cxstudy-toolkit",
-  "version": "0.23.3",
-  "description": "超星学习通小助手：刷课过任务点、整理课程资料、生成本学期日历提醒、按考试出备考档案、把上课/作业/考试/老师消息合成一张提醒清单。不伪造任何学习记录。",
+  "version": "0.23.4",
+  "description": "学习通课程管理小助手：读取课程/任务点/资料/考试/通知，真实播放视频，生成学习计划与提醒。不伪造任何学习记录。个人自用免费，分发/商用需授权。",
   "type": "module",
   "bin": {
     "cxa": "./src/cli.mjs",
@@ -39,7 +39,11 @@
     "QUICKSTART.md",
     "README.md",
     "DISCLAIMER.md",
-    "LICENSE"
+    "LICENSE",
+    "COMMERCIAL.md",
+    "COMMERCIAL-LICENSE-TEMPLATE.md",
+    "NOTICE.md",
+    "licenses"
   ],
   "engines": {
     "node": ">=22.0.0"
@@ -82,7 +86,8 @@
     "ics",
     "calendar"
   ],
-  "license": "MIT",
+  "license": "SEE LICENSE IN LICENSE",
+  "author": "liuhaolong16 (https://github.com/liuhaolong16)",
   "repository": {
     "type": "git",
     "url": "https://github.com/liuhaolong16/chaoxing-assistant.git"

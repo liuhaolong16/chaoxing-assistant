@@ -93,6 +93,9 @@ const checks = [
   ['包里有 SKILL（AI 客户端要用）', names.some((n) => n.endsWith('dsh/skills/cxstudy/SKILL.md')), ''],
   // llms.txt 第一条就是「先读 docs/AI-安装引导.md」——包里有这个文件，那句话才成立
   ['包里有 docs/AI-安装引导.md', names.includes('docs/AI-安装引导.md'), ''],
+  // `files` 里写的是**目录** docs/AI-CLIENTS：目录为空时 npm 会一声不响地什么都不带，
+  // 所以必须点名检查里面确实有文件（抽查索引页，它一定在）。
+  ['包里有 docs/AI-CLIENTS/README.md', names.includes('docs/AI-CLIENTS/README.md'), ''],
 ];
 
 let bad = 0;

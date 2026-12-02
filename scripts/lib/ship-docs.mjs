@@ -26,6 +26,12 @@ export const SHIP_DOCS = [
   'docs/INSTALL-WITHOUT-GH.md',
   // 接口层（AI 直连 HTTP 时要用）
   'docs/API.md',
+  // **目录**：8 份逐客户端的接入卡片（由 scripts/gen-client-docs.mjs 生成）。
+  // 为什么整目录进包：npm 用户拿到的就是「装完能直接照着贴配置」的东西，
+  // 只把人指向 GitHub 等于在最关键的接入口上要求联网。
+  // 目录条目靠 pack-check 的「包里有 docs/AI-CLIENTS/README.md」兜住 ——
+  // 只写目录名而目录是空的时候，npm 会一声不响地什么都不带。
+  'docs/AI-CLIENTS',
 ];
 
 /** 给人和脚本看的一句话摘要，避免各处手写「5 份 / 6 份」。 */

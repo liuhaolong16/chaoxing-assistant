@@ -37,7 +37,7 @@
 |---|---|---|
 | 计划任务 | `schtasks /Query /TN cxa-remind` | 存在：Weekly，MON–FRI，07:30，Ready，下次 2026/11/30 07:30 |
 | 执行文件 | `Task To Run` = `E:\DeepSeek\cxstudy\cxa-remind.bat` | 存在（485B，2026-11-29 11:45），内容为 `cd /d "E:\DeepSeek\cxstudy-code"` + `node src\cli.mjs remind --tick --window 70 >> remind.log` |
-| 落点与产物 | `E:\DeepSeek\cxstudy-code` junction + `D:\DeepSeek\_cxstudy\remind.log` | junction 存在；日志有 3 条真实运行记录（「本次没有要提醒的（窗口 70 分钟，已推过 0 条）」） |
+| 落点与产物 | 数据目录下的 `remind.log`（路径见 `cxa doctor`） | 日志有 3 条真实运行记录（「本次没有要提醒的（窗口 70 分钟，已推过 0 条）」） |
 
 **结论**：提醒链**不是「装了没生效」**——三证齐全，任务会真跑，只是今天窗口内没有要提醒的课/考试。
 
@@ -46,7 +46,7 @@
 | 项 | 为什么不能自己决定 | 最小可用形态 |
 |---|---|---|
 | 把提醒扩到**周末 / 全天** | 改计划任务 = 持久副作用，需你同意 | `install-remind.mjs --yes --all-days`（已支持） |
-| 提醒里带**推送**（不只写日志） | 需要确认用哪个通道、是否愿意被推 | 已验证通道 `ggsuper` 已配（`D:\DeepSeek\_cxstudy\notify.json`），加 `--notify` 即可 |
+| 提醒里带**推送**（不只写日志） | 需要确认用哪个通道、是否愿意被推 | 技术上已通（配好 `cxa push set <url>` 后加 `--notify`）；**通道由用户自己选**，本仓库不预设 |
 | **收件箱未读**接入提醒 | 收件箱只有首屏 20 条、无「未读」标记（只有群发已读统计），做不准 | 等学习通给出真实未读状态再议 |
 
 ## 五、结论

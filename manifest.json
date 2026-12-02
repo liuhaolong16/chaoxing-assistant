@@ -2,7 +2,15 @@
   "$comment": "本文件是「机器可读层」：任何 AI 客户端可以不读 Markdown，直接解析这里拿到能力清单。改命令时**必须同步这里**，否则 scripts/selftest.mjs 的一致性门会红。",
   "schemaVersion": "1",
   "contractVersion": "1.5.0",
-  "pkgVersion": "0.23.1",
+  "pkgVersion": "0.23.7",
+  "legal": {
+    "license": "LICENSE",
+    "commercial": "COMMERCIAL.md",
+    "notice": "NOTICE.md",
+    "authorizationTemplate": "COMMERCIAL-LICENSE-TEMPLATE.md",
+    "thirdParty": "licenses/NODE-LICENSE.txt",
+    "model": "个人自用免费；对外分发/机构部署/商业使用需作者书面授权；0.23.3 及之前的 MIT 副本继续有效"
+  },
   "entrypoints": {
     "cli": "cxa",
     "cliAlias": "cxstudy",
@@ -87,8 +95,13 @@
         "onMissing": "报错退出，不猜课程"
       },
       "returns": {
-        "ok": "{ok, chapters:[{knowledgeId,name,jobs:[{jobid,type,status}]}], progress:{done,total}}",
-        "caveat": "需要浏览器，约 5-10 秒"
+        "ok": "boolean — 这份数据能不能直接当结论用（0 个且说不清为什么时为 false）",
+        "count": "number — 知识点个数",
+        "progress": "{ done, total } | null",
+        "chapters": "Array<{ knowledgeId, title }>",
+        "suspicious": "boolean（可选）— count=0 且给出了 reason 时出现",
+        "reason": "string（可选）— 为什么是 0：真没任务点 / 页面结构变了 / 像登录页",
+        "hint": "string（可选）— ok=false 时告诉你下一步怎么查（--headed / auth status）"
       }
     },
     {
@@ -620,7 +633,7 @@
       "kind": "write",
       "since": "0.1.0",
       "stability": "stable",
-      "summary": "任务点全清：文档/阅读用完成接口（一个请求即记账，实测有效），视频真播（倍率默认 2x）。测验不自动答，列出待 AI 处理。**以平台计数变化为准，不以「调用成功」为准**",
+      "summary": "任务点全清：文档/阅读用完成接口（一个请求即记账，实测有效），视频真播（倍率默认 1x，--rate 可调）。测验不自动答，列出待 AI 处理。**以平台计数变化为准，不以「调用成功」为准**",
       "caveat": "真正的记账需要四条件链（studentcourse 跳转 + enc 签名 + 真实浏览器 + 关后台节流），本命令已实现。必须在**本机**跑：云/沙箱环境会被直接拒绝（沙箱会被回收）。",
       "inputs": {
         "required": [
@@ -630,7 +643,7 @@
         "optional": [
           "--kid",
           "--limit",
-          "--rate（默认 2）",
+          "--rate（默认 1）",
           "--skip-video",
           "--no-quiz",
           "--dry-run",
@@ -663,7 +676,7 @@
         ],
         "optional": [
           "start | status | stop",
-          "--rate（默认 2）",
+          "--rate（默认 1）",
           "--ratio（播到 duration 的比例，默认 1）",
           "--limit",
           "--kid",
@@ -708,7 +721,7 @@
       "kind": "read",
       "since": "0.1.0",
       "stability": "stable",
-      "summary": "5 道判据门（env / auth / target / reachable / progress），红项带 evidence。查的是**运行时环境**。",
+      "summary": "6 道判据门（env / auth / target / reachable / progress / authentic），红项带 evidence。查的是**运行时环境**。",
       "inputs": {
         "required": [],
         "optional": [
@@ -716,12 +729,12 @@
           "--clz",
           "--json"
         ],
-        "onMissing": "无必填参数（会尽量自动推断目标）"
+        "onMissing": "无必填参数；不给 --cid/--clz 时 target 门显形 skip（不是通过），reachable/authentic 同样 skip"
       },
       "returns": {
         "ok": "{ok, gates:[{id,status,message,evidence}], summary:{total,pass,fail,skip}}",
-        "fail": "退出码 3（有红门）或 0（全绿）；--json 时只输出 JSON，不混文本",
-        "caveat": "status 三态：pass/fail/skip，skip 不算通过"
+        "fail": "退出码：0 全绿 / 1 有红门 / 3 有门没判 / 4 有门判不了（最常见的「没登录、没给 --cid/--clz」都是 4）。--json 时只输出 JSON，不混文本",
+        "caveat": "status 三态：pass/fail/skip，skip 不算通过；`cx_gates`（MCP）只跑 env/auth/target/progress 四门，不含 reachable/authentic"
       }
     },
     {
@@ -1022,6 +1035,7 @@
       "id": "agent",
       "name": "客户端状态（exe → AI）",
       "cli": "cxa agent",
+      "kind": "read",
       "mcp": "cx_launcher",
       "since": "0.22.11",
       "summary": "把桌面客户端（exe）的现状读给 AI：版本 / pid / 登录方式 / 已选课 / 播放进度 / 最近刷新时间。来源 127.0.0.1:8799/status，取不到再读 launcher-status.json（带 ageMs、stale）。",
@@ -1129,6 +1143,26 @@
       "mcp": "cx_assets"
     },
     {
+      "id": "ai-card",
+      "cli": "cxa ai-card",
+      "kind": "read",
+      "since": "0.23.5",
+      "stability": "beta",
+      "summary": "打印一段**可以直接粘进任何 AI 聊天框**的中文：本机路径、版本、怎么调用、能问什么、以及「连不上时会明说」的预期管理。给「AI 小白」用的那一格——**不用于**已会配 MCP 的人（那种情况用 `cxa mcp-config`，它出的是结构化配置而不是人话）。",
+      "inputs": {
+        "required": [],
+        "optional": [
+          "json（只输出 {ok,text}，便于启动器把它塞进剪贴板）"
+        ],
+        "onMissing": "不带参数直接打印；不接受其它参数"
+      },
+      "returns": {
+        "ok": "boolean",
+        "text": "string — 整段可粘贴的中文（含真实本机路径与版本）",
+        "note": "文案里的路径由运行时现算，不写死在文档里（文档会随安装位置漂移）"
+      }
+    },
+    {
       "id": "mcp-config",
       "cli": "cxa mcp-config",
       "kind": "read",
@@ -1219,7 +1253,7 @@
       {
         "id": "offline-zip",
         "how": "node scripts/make-offline-zip.mjs",
-        "yields": "dist/chaoxing-assistant-<ver>-offline.zip（约 365 KB）",
+        "yields": "dist/chaoxing-assistant-<ver>-offline.zip（约 1.66 MB 的离线包）",
         "needs": "有人能 clone 一次",
         "caveat": "要人传给你；包内自带 README-FIRST.txt"
       },
@@ -1330,7 +1364,7 @@
         "node scripts/selftest.mjs"
       ],
       "forbidden": [],
-      "evidence": "check 5 门 / audit 5 组 / selftest 21 项，红项必须带 evidence",
+      "evidence": "check 6 门 / audit 25 项 / selftest 29 项，红项必须带 evidence",
       "note": "heal 会改文件，但只改确定性数字，且改完必须验证通过、否则自动回滚。"
     }
   ]

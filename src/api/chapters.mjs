@@ -40,12 +40,67 @@ export async function listChapters(session, { courseId, classId, personId, waitM
 
   // 解析失败必须带 reason：否则上层看到 chapters=[] 会以为「这门课没有知识点」
   if (!data) return { progress: null, chapters: [], rawText: '', reason: '页面解析失败（evaluateJson 返回 null，可能页面没加载出来）' };
+  const chapters = data.items || [];
   return {
     progress: parseProgress(data.bodyText),
     chapterTitle: data.chapterTitle,
-    chapters: data.items || [],
+    chapters,
     rawText: data.bodyText,
+    // 0 个知识点时**必须说清是哪一种 0**（2026-12-02 外部评审指出：
+    // 此前「这门课确实没有任务点」与「页面结构变了、解析没命中」都返回 count:0 + ok:true，无法区分）
+    ...(chapters.length === 0 ? { reason: diagnoseEmpty(data) } : {}),
   };
+}
+
+/**
+ * 把 listChapters 的结果折成**对外可用的结论**（CLI 与 MCP 共用，别再各拼一份）。
+ *
+ * `ok` 的语义：这份数据能不能直接当结论用。
+ *  - 有知识点 → ok:true
+ *  - 0 个知识点但**能说清为什么**（例如这门课确实没任务点）→ ok:true, count:0, reason 附上
+ *  - 0 个知识点且**说不清**（页面空/像登录页/正文里没有章节字样）→ **ok:false**
+ *    —— AGENTS.md 的契约就是这么写的：解析失败返回 {ok:false, reason}，
+ *    多给一个 suspicious 字段不算显形（2026-12-02 第二次评审点名 P1）。
+ */
+export function summarizeChapters(data = {}) {
+  const chapters = Array.isArray(data.chapters) ? data.chapters : [];
+  const reason = data.reason || '';
+  // 「说不清」的三种措辞来自 diagnoseEmpty 的前三个分支；「可能确实没有任务点」那个分支算能说清。
+  // 注意：正则要对着 diagnoseEmpty 的真实输出写（第一版漏了「像是登录页」的「是」，导致登录页被当成 ok:true）——
+  // 这类「措辞对不上」在本项目已出现过三次，改完必须用 probe 把四种输入都打一遍。
+  const unknowable = chapters.length === 0 && /正文是空的|登录页|没有任何章节/.test(reason);
+  return {
+    ok: chapters.length > 0 || !unknowable,
+    count: chapters.length,
+    progress: data.progress || null,
+    chapters,
+    ...(chapters.length === 0 && reason ? { suspicious: true, reason } : {}),
+    ...(unknowable ? { hint: '用 `cxa chapters --headed` 复现一次，或先确认登录态（cxa auth status）' } : {}),
+  };
+}
+
+/**
+ * 纯函数：为什么这一页一个知识点都没解析出来？
+ *
+ * 三态，而不是「空数组」：
+ *  - 连进度文本都没有、正文又很短  → 大概率页面没打开（登录失效/被重定向）
+ *  - 有进度文本（如「0/0」）但没有任何 toOld 链接 → 这课可能真没有任务点，也可能选择器失效
+ *  - 有 toOld 链接但没被解析出来…… 这条在调用方已排除（chapters.length===0 才进来）
+ *
+ * 返回一句人话，让上层**显形**而不是静默当成「没有」。
+ */
+export function diagnoseEmpty(data = {}) {
+  const body = String(data.bodyText || '');
+  const title = String(data.title || data.chapterTitle || '');
+  const hasProgressText = /\d+\s*\/\s*\d+|任务点|章节/.test(body);
+  if (!body.trim()) return '页面正文是空的：浏览器可能没打开这一页（先在 cxa chapters --headed 看一次）';
+  if (/登录|login|passport/i.test(title + body.slice(0, 200))) {
+    return '页面像是登录页：先跑 cxa auth status / cxa setup，再重试';
+  }
+  if (!hasProgressText) {
+    return `正文有 ${body.length} 字但没有任何章节/任务点字样：可能课程页结构变了，先 cxa chapters --headed --json 留证`;
+  }
+  return '页面有进度信息但找不到任何章节链接：这门课可能确实没有任务点；若不是，多半是页面结构变了（用 --headed 复现）';
 }
 
 /**

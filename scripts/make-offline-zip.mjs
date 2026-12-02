@@ -38,7 +38,7 @@ import { spawnSync } from 'node:child_process';
 import { writeZip, readZipEntries } from './lib/zip-write.mjs';
 
 // ⚠️ 不能用 new URL(import.meta.url).pathname —— 它会把空格编码成 %20，
-// 这个仓库路径里就有空格（"deep seek工作区3"），会直接 ENOENT。
+// 这个仓库路径里就有空格（作者的目录名带空格），会直接 ENOENT。
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
 /** 目录里永远不打包的东西 */
@@ -62,7 +62,7 @@ const EXCLUDE_DIRS = new Set([
   '.deai-backup',
 ]);
 
-/** 文件名永远不打包（凭据 / 个人记录 / 运行期状态） */
+/** 文件名永远不打包（凭据 / 个人记录 / 运行期状态 / git 指针） */
 const EXCLUDE_FILES = [
   /^cookies\.json$/i,
   /^notify\.json$/i,
@@ -73,10 +73,52 @@ const EXCLUDE_FILES = [
   /^autoplay\.(err\.)?log$/i,
   /\.log$/i,
   /^\.env/i,
+  // `git worktree` 的根上是一个 **文件** `.git`（内容是 `gitdir: D:/作者机器/...`），不是目录。
+  // 旧规则只排 `.git/`，于是作者本机路径被打进公开发布物，而「敏感文件」自检仍报「零敏感文件」
+  // —— 2026-12-02 第四次评审的 P0。
+  /^\.git$/i,
+  /^\.gitignore$/i,
+  /^\.gitattributes$/i,
 ];
 
 /** 相对的排除路径（前缀匹配） */
 const EXCLUDE_PATHS = ['src/browser/profile', 'profiles', '.vscode', '.idea'];
+
+/**
+ * 只给作者/交接用的内部文档，**一律不进包**。
+ * 为什么单列：它们里面有本机路径、账号说明、内部交接内容（第五位评审 P0 就是这么漏出去的），
+ * 而且对用户没有任何用处 —— 用户要的是 README / 新手三步 / CLIENTS 卡片这几类。
+ */
+const INTERNAL_ONLY_PATHS = [
+  // 纯内部记录：没人链接、对用户无用、正文里有作者环境 → 不进包
+  'docs/HANDOFF.md',
+  'dsh/HANDOFF.md',
+  'docs/DELIVERY-2026-12-01.md',
+  'docs/WORKID-ENTRY.md',
+  // 注意：docs/ 索引里被链接的那些（LIVE-COVERAGE / STUDENT-NEEDS / TOOLCHAIN / RUNTIME-DIR /
+  // REMIND-DELIVERY / ROADMAP / CHANGELOG-ARCHIVE）**不能排除** —— 排了就是死链，
+  // 它们的正文已改成中性占位（<项目目录> / <临时目录>）。
+];
+
+/**
+ * 正文内容扫描：这些字串出现在**任何进包文件的正文里**就说明带上了作者环境。
+ * 只按文件名排除是不够的 —— 这条就是上一轮 P0 的教训。
+ */
+const CONTENT_MARKERS = [
+  { re: new RegExp('deep ' + 'seek' + '工作区'), what: '作者工作区名' },
+  { re: new RegExp('_pro' + 'be[\\\\/]'), what: '作者探测目录' },
+  { re: /D:[\\/]DeepSeek[\\/]_tmp/, what: '作者临时目录' },
+  { re: new RegExp('keyr' + 'ing 有效'), what: '作者账号/凭据状态' },
+];
+
+/** 这些文件里出现上面那些字串是**正当的**（它们就是检测器本身） */
+const MARKER_SCANNER_ALLOWLIST = new Set([
+  'scripts/scan-local-paths.mjs',
+  'scripts/make-offline-zip.mjs',
+  'scripts/fresh-install-test.mjs',
+  'scripts/probe-chapter-fields.mjs',
+  'scripts/find-discuss.mjs',
+]);
 
 function shouldSkip(relPath, name, isDir) {
   const posix = relPath.replace(/\\/g, '/');
@@ -89,6 +131,7 @@ function shouldSkip(relPath, name, isDir) {
     return false;
   }
   for (const p of EXCLUDE_PATHS) if (posix.startsWith(p + '/')) return true;
+  if (INTERNAL_ONLY_PATHS.includes(posix)) return true;
   // 产物 zip 本身
   if (/^dist\//.test(posix) || posix.startsWith('_stage/')) return true;
   if (/^chaoxing-assistant-.*\.zip$/i.test(name)) return true;
@@ -115,7 +158,11 @@ const FORBIDDEN_IN_ZIP = [
   { re: /usage\.jsonl/i, what: '使用记录' },
   { re: /notify\.json$/i, what: '推送配置（可能含 webhook）' },
   { re: /^played-.*\.json$/i, what: '播放记录' },
-  { re: /^\.git\//, what: 'git 历史' },
+  // 两种形态都要拦：`.git/` 是普通 clone 的目录；**单个 `.git` 文件**是 worktree 的指针，
+  // 内容就是 `gitdir: D:/作者机器/...`（本机实测就是这样漏出去的）。
+  { re: /(^|\/)\.git(\/|$)/i, what: 'git 历史或 worktree 指针' },
+  { re: /(^|\/)\.gitignore$/i, what: 'git 忽略规则（暴露本机路径线索）' },
+  { re: /(^|\/)\.gitattributes$/i, what: 'git 属性（同上）' },
 ];
 
 function main() {
@@ -142,11 +189,42 @@ function main() {
   }
   console.log(`  ✓ 没有敏感文件（检查了 ${FORBIDDEN_IN_ZIP.length} 条规则）`);
 
+  // 1b. **正文内容扫描**：只查文件名不够（上一轮 P0：HANDOFF.md 名字没问题，正文里全是作者路径）。
+  const scanExt = /\.(md|mjs|js|json|txt|ya?ml|cmd|ps1|sh|html)$/i;
+  const textViolations = [];
+  for (const rel of files) {
+    const posix = rel.replace(/\\/g, '/');
+    if (MARKER_SCANNER_ALLOWLIST.has(posix)) continue;
+    if (!scanExt.test(posix)) continue;
+    let body;
+    try {
+      body = fs.readFileSync(path.join(ROOT, rel), 'utf8');
+    } catch {
+      continue;
+    }
+    for (const m of CONTENT_MARKERS) {
+      if (m.re.test(body)) textViolations.push({ file: posix, what: m.what });
+    }
+  }
+  if (textViolations.length) {
+    console.error('');
+    console.error('✗ 有 ' + textViolations.length + ' 个文件的**正文里带着作者环境**，拒绝打包：');
+    for (const v of textViolations.slice(0, 20)) console.error('    ' + v.file + '  ← ' + v.what);
+    console.error('');
+    console.error('  修法：① 内部文档 → 加进 INTERNAL_ONLY_PATHS；');
+    console.error('        ② 产品文档 → 把本机路径改成 <你的目录> 或环境变量写法。');
+    process.exit(1);
+  }
+  console.log('  ✓ 正文里没有作者环境（扫了 ' + files.length + ' 个文件 / ' + CONTENT_MARKERS.length + ' 类标记）');
+
+
   // 2. 生成解压后第一眼看的说明
   const first = `超星学习通小助手 ${pkg.version} · 离线包
 ========================================
 
-这是一个**不需要联网安装**的完整包。解压后就能用。
+这是一个**源码/CLI 包**，解压后能用命令行；**不含 exe**。
+普通 Windows 用户：拿同目录的 \`chaoxing-assistant-${pkg.version}-windows.zip\`（里面是安装器），
+或直接拿 \`cxstudy-setup-${pkg.version}.exe\`，双击安装，不需要 Node。
 
 ## 第 0 步：先确认你在哪台电脑（30 秒）
 
@@ -173,6 +251,9 @@ Node.js 需要 22 或更高；没有就去 https://nodejs.org/ 装 LTS 版
 
 零依赖，不用 npm install，不会改全局 PATH。
 
+**必须在解压出来的包根目录里跑**（能看到 \`src\\cli.mjs\` 的那一层）。在别的目录里跑会报
+\`MODULE_NOT_FOUND\`；先 \`cd\` 回包目录再试。
+
 ## 要全局命令 cxa 再装
 
     cd 这个文件夹
@@ -181,19 +262,31 @@ Node.js 需要 22 或更高；没有就去 https://nodejs.org/ 装 LTS 版
 
 macOS/Linux 用 \`bash install.sh\`。
 
+## 授权（先看）
+
+个人自用免费。对外分发、机构内部部署、商业售卖、SaaS、白标/OEM，必须事先取得作者书面授权，
+并展示授权编号和署名声明。读：
+
+- \`LICENSE\` —— 授权条款
+- \`COMMERCIAL.md\` —— 授权类型、申请流程、报价原则
+- \`NOTICE.md\` —— 版权与第三方说明
+- \`COMMERCIAL-LICENSE-TEMPLATE.md\` —— 商业授权书模板
+
+0.23.3 及之前以 MIT 发布的副本继续适用 MIT；MIT 许可证不可撤回。
+
 ## 下一步
 
 - 想让它帮你干什么 → 读 README.md
 - 想让 AI 帮你操作 → 把 llms.txt 整个粘给 AI，或读 AGENT-CONTRACT.md
-- 装不上 / 报错 → 读 docs/INSTALL-WITHOUT-GH.md 的「常见错误」一节
+- 装不上 / 报错 → **先读 docs/ERROR-SOLUTIONS.md**（按症状查，含迭代以来的真实坑）；装不上另看 docs/INSTALL-WITHOUT-GH.md 的「常见错误」
 
 ## 包里还有一份「给 AI 的说明书」
 
 \`给AI的-cxstudy-说明书.md\` —— 如果你要把这个项目交给 AI（豆包 / 千问 / ChatGPT / 任意聊天 AI）去用，
 把那份文件**整个上传或粘贴**给它就够了。
 
-它把「每条命令什么时候用」+「能力边界与五个坑」拼成了一份**自包含**文档，
-并专门写清了：AI 能执行命令时要怎么直接干、只能聊天时**不许假装已经查到了**。
+它把「每条命令什么时候用」+「能力边界与五个坑」+「错误解决方案库」拼成了一份**自包含**文档，
+并专门写清了：AI 能执行命令时要怎么直接干、只能聊天时**不许假装已经查到了**、遇到报错先按症状查。
 
 ## 这个包里没有什么
 
@@ -202,6 +295,9 @@ macOS/Linux 用 \`bash install.sh\`。
 - 使用记录 / 推送配置
 
 ## 出问题怎么办
+
+**第一站：\`docs/ERROR-SOLUTIONS.md\`** —— 按“现象”查（装不上 / 登录 / 浏览器 / 进度 / 数据 / 提醒 / 客户端 / MCP），
+每条都带“先跑什么、看哪个字段、怎么判”。里面有「历史坑档案」，别人踩过的这里基本都有。
 
 这个包是 ${new Date().toISOString().slice(0, 10)} 从主仓库打的。
 如果你是从别人那里拿到的，可能不是最新版。
@@ -232,10 +328,20 @@ macOS/Linux 用 \`bash install.sh\`。
   // 实测 0.16.1 的离线包 268/268 个条目都是 `chaoxing-assistant-0.16.1\docs\API.md` 这种形式，
   // 而 ZIP 规范（APPNOTE 4.4.17.1）要求 `/` —— Linux/macOS 上 unzip 出来是一堆平铺的怪名字文件。
   // 自写写入器还顺带去掉了「先复制到临时目录」这一步：条目名由本脚本决定，结构不会丢。
-  const outDir = path.join(ROOT, 'dist');
+  // **唯一落点**：直接写进发布目录 `dist/release/<ver>/`。
+  // 以前写 `dist/` 根，再由 pack-release 复制一份到发布目录 —— 于是同名两个文件、
+  // 谁最后重建谁赢；用户照 SHA256SUMS 校验会算错（第四次评审 P2-4）。
+  // 现在只有一份，`verify:all` 里任何重建也不会在根上留下第二份。
+  const outDir = path.join(ROOT, 'dist', 'release', pkg.version);
   fs.mkdirSync(outDir, { recursive: true });
   const zipName = `chaoxing-assistant-${pkg.version}-offline.zip`;
-  const zipPath = path.join(outDir, zipName);
+  // `--check` 只验证「能不能打出来」，**不碰发布目录里的正式产物**：
+  // 它写临时文件、跑完删掉。否则 verify:all 每次都会重写发布包，
+  // 而 SHA256SUMS 是 pack-release 写的 —— 用户校验必然对不上（第五位评审 P1，本机实测还会把文件弄丢）。
+  const CHECK_ONLY = process.argv.includes('--check');
+  const zipPath = CHECK_ONLY
+    ? path.join(ROOT, 'dist', `.check-${zipName}`)
+    : path.join(outDir, zipName);
   if (fs.existsSync(zipPath)) fs.unlinkSync(zipPath);
 
   const prefix = `chaoxing-assistant-${pkg.version}`;
@@ -283,6 +389,12 @@ macOS/Linux 用 \`bash install.sh\`。
     'src/cli.mjs',
     'mcp/server.mjs',
     'dsh/skills/cxstudy/SKILL.md',
+    'docs/ERROR-SOLUTIONS.md',
+    'LICENSE',
+    'COMMERCIAL.md',
+    'NOTICE.md',
+    'COMMERCIAL-LICENSE-TEMPLATE.md',
+    'licenses/NODE-LICENSE.txt',
   ];
   for (const need of REQUIRED_IN_ZIP) {
     if (!listed.includes(`${prefix}/${need}`)) problems.push(`包里缺 ${need}`);
@@ -295,8 +407,17 @@ macOS/Linux 用 \`bash install.sh\`。
   }
   console.log(`  ✓ ${listed.length} 个条目，零敏感文件，分隔符全为 /`);
 
-  if (process.argv.includes('--check')) {
-    console.log(JSON.stringify({ ok: true, zip: zipPath, entries: listed.length, bytes: size }));
+  if (CHECK_ONLY) {
+    fs.unlinkSync(zipPath); // 只删临时文件；发布目录里那份原样不动
+    console.log(
+      JSON.stringify({
+        ok: true,
+        zip: path.join(outDir, zipName),
+        entries: listed.length,
+        bytes: size,
+        mode: 'check（未写入发布目录）',
+      }),
+    );
   }
 
   console.log(`\n下一步：`);

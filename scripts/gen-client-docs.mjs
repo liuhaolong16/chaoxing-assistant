@@ -104,6 +104,13 @@ function renderClient(c) {
   lines.push('|---|---|');
   for (const [a, b] of TROUBLES) lines.push(`| ${a} | ${b} |`);
   lines.push('');
+  // 「这个客户端压根不支持 MCP」时的退路。与 `cxa ai-card` 同源：这里只给入口，不抄全文——
+  // 抄一份就会随安装位置漂移（本仓已经因为「文档写死本机路径」踩过坑）。
+  lines.push('## 这个客户端不支持 MCP？');
+  lines.push('');
+  lines.push('跑 `cxa ai-card`（或点启动器里的「复制给 AI 的一段话」），把打印出的整段中文');
+  lines.push('粘进它的聊天框。那段话里有本机路径、版本、能问什么，以及「它连不上时会明说」的约定。');
+  lines.push('');
   lines.push('## 这个客户端适合干什么');
   lines.push('');
   lines.push(whatFor(c.id));

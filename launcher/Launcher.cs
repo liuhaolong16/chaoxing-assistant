@@ -12,6 +12,7 @@ using System.Text.RegularExpressions;
 using System.Threading;
 using System.Web.Script.Serialization;
 using System.Windows.Forms;
+using Microsoft.Win32;
 
 [assembly: AssemblyTitle("超星小助手")]
 [assembly: AssemblyProduct("超星小助手")]
@@ -126,6 +127,8 @@ namespace CxStudyLauncher
         TextBox log;
         System.Windows.Forms.Timer timer;
         string appDir, nodeExe, cliPath, cfgPath, statePath, version;
+        // 数据根目录（CXA_LAUNCHER_HOME 或 %LOCALAPPDATA%\cxstudy-assistant）；构造里赋值
+        string DataRoot = "";
         string reportPath;
         string eventsPath;
         string pushUrl = "";
@@ -150,20 +153,35 @@ namespace CxStudyLauncher
         public MainForm()
         {
             appDir = AppDomain.CurrentDomain.BaseDirectory.TrimEnd('\\');
+
+            // 数据根目录：CXA_LAUNCHER_HOME > %LOCALAPPDATA%\cxstudy-assistant。构造里会赋值。
             nodeExe = Path.Combine(appDir, "runtime", "node.exe");
             if (!File.Exists(nodeExe)) nodeExe = "node";
             cliPath = Path.Combine(appDir, "toolkit", "src", "cli.mjs");
             // 0.23.0：数据目录从 %LOCALAPPDATA%\cxstudy 改为 cxstudy-assistant。
             // 旧目录正好是官方「学习通」桌面客户端的目录，升级时先把**属于我们的**文件搬过来：
             // 不删旧文件、不碰别人的文件、新目录已有同名文件就不覆盖。
-            string dataDir = Path.Combine(
-                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "cxstudy-assistant");
+            // 数据目录：**认 CXA_LAUNCHER_HOME**（文档承诺过；以前这条不生效 —— 第六位评审实测）。
+            // 没设就用 %LOCALAPPDATA%\cxstudy-assistant（每个 Windows 账户各一份，互不共用）。
+            string dataRoot = Environment.GetEnvironmentVariable("CXA_LAUNCHER_HOME");
+            if (string.IsNullOrWhiteSpace(dataRoot))
+            {
+                dataRoot = Path.Combine(
+                    Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "cxstudy-assistant");
+            }
+            else
+            {
+                try { dataRoot = Path.GetFullPath(dataRoot.Trim()); } catch { }
+            }
+            Directory.CreateDirectory(dataRoot);
+            string dataDir = dataRoot;
+            DataRoot = dataRoot; // 全文件统一从这里取（别各自再拼一次 LocalApplicationData）
             MigrateLegacyDataDir(dataDir);
 
-            cfgPath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "cxstudy-assistant", "launcher.json");
-            statePath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "cxstudy-assistant", "watch", "state.json");
-            reportPath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "cxstudy-assistant", "launcher-report.json");
-            eventsPath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "cxstudy-assistant", "launcher-events.jsonl");
+            cfgPath = Path.Combine(dataRoot, "launcher.json");
+            statePath = Path.Combine(dataRoot, "watch", "state.json");
+            reportPath = Path.Combine(dataRoot, "launcher-report.json");
+            eventsPath = Path.Combine(dataRoot, "launcher-events.jsonl");
             version = ReadVersion();
 
             Text = "超星小助手 " + version;
@@ -320,7 +338,7 @@ namespace CxStudyLauncher
             txtCpi = Fld(374, 112, 90); txtCpi.Visible = false; cCourse.Controls.Add(txtCpi);
 
             cCourse.Controls.Add(FldLabel("倍速", 16, 86));
-            txtRate = Fld(56, 82, 46); txtRate.Text = "2"; cCourse.Controls.Add(txtRate);
+            txtRate = Fld(56, 82, 46); txtRate.Text = "1"; cCourse.Controls.Add(txtRate);
             cCourse.Controls.Add(FldLabel("达标比例", 112, 86));
             txtRatio = Fld(176, 82, 46); txtRatio.Text = "1"; cCourse.Controls.Add(txtRatio);
 
@@ -1245,7 +1263,7 @@ namespace CxStudyLauncher
             // 出问题时不用反问用户装在哪、跑的是哪份代码。
             d["node"] = nodeExe;
             d["cli"] = cliPath;
-            d["dataDir"] = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "cxstudy-assistant");
+            d["dataDir"] = DataRoot;
             d["eventsPath"] = eventsPath;
             d["pushEnabled"] = pushUrl != "";
             // 只给主机名，不给完整地址（地址里可能带 token）；AI 排障够用
@@ -1270,7 +1288,7 @@ namespace CxStudyLauncher
             try
             {
                 statusJson = new JavaScriptSerializer().Serialize(StatusDict(watch));
-                string path = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "cxstudy-assistant", "launcher-status.json");
+                string path = Path.Combine(DataRoot, "launcher-status.json");
                 Directory.CreateDirectory(Path.GetDirectoryName(path));
                 File.WriteAllText(path, statusJson, Encoding.UTF8);
             }
@@ -1421,29 +1439,108 @@ namespace CxStudyLauncher
             s.Write(bytes, 0, bytes.Length);
         }
 
+        /// <summary>
+        /// 扩真实目录：新布局在 toolkit\extension（cliPath 也带 toolkit 这一层），
+        /// 旧布局在 appDir\extension —— 两个都认，都不在就如实说。
+        /// </summary>
+        string FindExtensionDir()
+        {
+            string a = Path.Combine(appDir, "toolkit", "extension");
+            if (Directory.Exists(a) && File.Exists(Path.Combine(a, "manifest.json"))) return a;
+            string b = Path.Combine(appDir, "extension");
+            if (Directory.Exists(b) && File.Exists(Path.Combine(b, "manifest.json"))) return b;
+            return null;
+        }
+
+        /// <summary>找本机真装的 Chrome / Edge；都没有返回 null（不再假装能启动豆包）。</summary>
+        string FindBrowser()
+        {
+            string[] exeNames = { "chrome.exe", "msedge.exe" };
+            string[] regRoots = {
+                @"SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths\chrome.exe",
+                @"SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths\msedge.exe",
+            };
+            foreach (var sub in regRoots)
+            {
+                foreach (var hive in new[] { RegistryHive.CurrentUser, RegistryHive.LocalMachine })
+                {
+                    try
+                    {
+                        using (var k = RegistryKey.OpenBaseKey(hive, RegistryView.Default).OpenSubKey(sub))
+                        {
+                            var v = k == null ? null : k.GetValue(null) as string;
+                            if (!string.IsNullOrEmpty(v) && File.Exists(v)) return v;
+                        }
+                    }
+                    catch { }
+                }
+            }
+            string[] common = {
+                Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "Google", "Chrome", "Application", "chrome.exe"),
+                Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86), "Google", "Chrome", "Application", "chrome.exe"),
+                Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "Microsoft", "Edge", "Application", "msedge.exe"),
+                Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86), "Microsoft", "Edge", "Application", "msedge.exe"),
+            };
+            foreach (var p in common) if (File.Exists(p)) return p;
+            foreach (var exe in exeNames)
+            {
+                try
+                {
+                    var p = Environment.GetEnvironmentVariable("PATH") ?? "";
+                    foreach (var dir in p.Split(';'))
+                    {
+                        if (string.IsNullOrWhiteSpace(dir)) continue;
+                        var cand = Path.Combine(dir.Trim(), exe);
+                        if (File.Exists(cand)) return cand;
+                    }
+                }
+                catch { }
+            }
+            return null;
+        }
+
         void ShowExtensionHelp()
         {
             SaveConfig();
-            string path = Path.Combine(appDir, "extension");
+            string path = FindExtensionDir();
+            if (path == null)
+            {
+                MessageBox.Show(
+                    "没找到扩展目录（应该在安装目录的 toolkit\\extension 里）。\n\n" +
+                    "安装目录：" + appDir + "\n\n" +
+                    "这通常说明安装不完整：重新跑一次 setup.exe 即可（登录态不会丢）。",
+                    "装浏览器扩展", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
             Clipboard.SetText(path);
+            string browser = FindBrowser();
             var r = MessageBox.Show(
                 "浏览器扩展目录（已复制到剪贴板）：\n" + path + "\n\n" +
-                "装法（豆包浏览器里一次性）：\n" +
-                "1. 地址栏打开 doubao://extensions\n" +
+                "装法（Chrome / Edge 里一次性）：\n" +
+                "1. 地址栏打开 chrome://extensions（Edge 也是这个地址）\n" +
                 "2. 打开右上角“开发者模式”\n" +
-                "3. 点“加载未打包的扩展程序”，粘贴上面的路径\n\n" +
-                "要现在打开豆包浏览器吗？",
-                "装浏览器扩展", MessageBoxButtons.YesNo, MessageBoxIcon.Information);
-            if (r == DialogResult.Yes)
+                "3. 点“加载已解压的扩展程序”，选上面这个目录\n\n" +
+                (browser == null
+                    ? "注意：没在这台机器上找到 Chrome / Edge，请先装其中一个，或手动打开浏览器扩展页。"
+                    : "要现在打开浏览器吗？"),
+                "装浏览器扩展", browser == null ? MessageBoxButtons.OK : MessageBoxButtons.YesNo, MessageBoxIcon.Information);
+            if (browser != null && r == DialogResult.Yes)
             {
-                try { Process.Start("Doubao.exe", "doubao://extensions"); }
-                catch { try { Process.Start("doubao://extensions"); } catch { } }
+                try { Process.Start(browser, "chrome://extensions"); }
+                catch (Exception ex)
+                {
+                    MessageBox.Show(
+                        "打开浏览器失败：" + ex.Message + "\n\n" +
+                        "手动打开也可以：地址栏输入 chrome://extensions，\n" +
+                        "路径已复制，直接粘进“加载已解压的扩展程序”。",
+                        "装浏览器扩展", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                }
             }
         }
 
         void OpenDataDir()
         {
-            string dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "cxstudy-assistant");
+            string dir = DataRoot;
             Directory.CreateDirectory(dir);
             Process.Start("explorer.exe", dir);
         }
@@ -1482,7 +1579,14 @@ namespace CxStudyLauncher
 
             if (uicheck)
             {
-                string outFile = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "cxstudy-assistant", "launcher-uicheck.txt");
+                // 数据根：与主窗口同一规则（CXA_LAUNCHER_HOME > %LOCALAPPDATA%\cxstudy-assistant）
+                string uRoot = Environment.GetEnvironmentVariable("CXA_LAUNCHER_HOME");
+                if (string.IsNullOrWhiteSpace(uRoot))
+                {
+                    uRoot = Path.Combine(
+                        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "cxstudy-assistant");
+                }
+                string outFile = Path.Combine(uRoot, "launcher-uicheck.txt");
                 Directory.CreateDirectory(Path.GetDirectoryName(outFile));
                 var sb = new StringBuilder();
                 int bad = 0;
@@ -1549,12 +1653,19 @@ namespace CxStudyLauncher
             {
                 var sb = new StringBuilder();
                 string dir = AppDomain.CurrentDomain.BaseDirectory;
+                // 数据根：与主窗口同一规则（CXA_LAUNCHER_HOME > %LOCALAPPDATA%\cxstudy-assistant）
+                string selfRoot = Environment.GetEnvironmentVariable("CXA_LAUNCHER_HOME");
+                if (string.IsNullOrWhiteSpace(selfRoot))
+                {
+                    selfRoot = Path.Combine(
+                        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "cxstudy-assistant");
+                }
                 string node = Path.Combine(dir, "runtime", "node.exe");
                 string cli = Path.Combine(dir, "toolkit", "src", "cli.mjs");
                 sb.AppendLine("dir=" + dir);
                 sb.AppendLine("node=" + (File.Exists(node) ? node : "MISSING(use PATH)"));
                 sb.AppendLine("cli=" + (File.Exists(cli) ? cli : "MISSING"));
-                string state = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "cxstudy-assistant", "watch", "state.json");
+                string state = Path.Combine(selfRoot, "watch", "state.json");
                 sb.AppendLine("state=" + (File.Exists(state) ? state : "MISSING"));
                 try
                 {
@@ -1564,7 +1675,7 @@ namespace CxStudyLauncher
                     sb.AppendLine("watch=" + o.Trim());
                 }
                 catch (Exception ex) { sb.AppendLine("watch=ERROR " + ex.Message); }
-                string outFile = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "cxstudy-assistant", "launcher-selftest.txt");
+                string outFile = Path.Combine(selfRoot, "launcher-selftest.txt");
                 Directory.CreateDirectory(Path.GetDirectoryName(outFile));
                 File.WriteAllText(outFile, sb.ToString(), Encoding.UTF8);
                 Environment.Exit(0);

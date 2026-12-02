@@ -36,6 +36,9 @@ if errorlevel 1 (
   echo  [X] Node.js not found.
   echo      Install Node 22 or newer from https://nodejs.org
   echo.
+  echo      Next: close this window, reopen, double-click check-env.cmd,
+  echo      then double-click install.cmd again.
+  echo.
   pause
   exit /b 2
 )

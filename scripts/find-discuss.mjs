@@ -14,6 +14,7 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
+import os from 'node:os';
 import { listCourses } from '../src/api/courses.mjs';
 import { loadCookies } from '../src/auth/cookies.mjs';
 import { ChromeSession } from '../src/browser/cdp.mjs';
@@ -23,7 +24,10 @@ const args = process.argv.slice(2);
 const has = (f) => args.includes(`--${f}`);
 const limitArg = args.find((a) => a.startsWith('--limit'));
 const LIMIT = limitArg ? Number(limitArg.split('=')[1] || 5) : 5;
-const OUT = 'D:/DeepSeek/_tmp/discuss-probe';
+// 产物目录：不再写死某台机器的路径。优先 CXA_PROBE_DIR，其次系统临时目录下的子目录。
+const OUT =
+  process.env.CXA_PROBE_DIR || path.join(os.tmpdir(), 'cxstudy-discuss-probe');
+fs.mkdirSync(OUT, { recursive: true });
 
 const FIND_ENTRY = `(function () {
   var sels = ['a[href*="bbscircle"]', 'a[href*="discussion"]', 'a[href*="grouptopic"]'];

@@ -35,10 +35,13 @@
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 import { AUDIT_DOC_FILES } from '../src/audit/rules.mjs';
 
-const ROOT = process.cwd();
+// 根目录取「脚本所在目录的上一级」，不能用 process.cwd()：
+// 从别的目录跑（`node D:\path\to\repo\scripts\selftest.mjs`）会 ENOENT。
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const results = [];
 
 /**
@@ -51,7 +54,7 @@ const results = [];
  * 现在：常量是唯一真源，运行结束再断言 `results.length === SELFTEST_ITEMS`。
  * 加了一条检查 → 这里会红，逼你同时改常量和文档，而不是悄悄漂。
  */
-const SELFTEST_ITEMS = 28;
+const SELFTEST_ITEMS = 29;
 
 function record(name, ok, detail = '') {
   results.push({ name, ok, detail });
@@ -119,6 +122,7 @@ record('密钥扫描', s.status === 0, s.status === 0 ? '未发现凭据' : (s.s
     const p1 = spawnSync(process.execPath, [path.join(ROOT, 'scripts', 'scan-personal.mjs')], {
       encoding: 'utf8',
       timeout: 60000,
+      cwd: ROOT, // 子脚本有相对路径，必须指定 cwd（否则从别处调用会 ENOENT）
     });
     const o1 = (p1.stdout || '') + (p1.stderr || '');
     const hits = (o1.match(/^\u2717 /gm) || []).length;
@@ -195,13 +199,15 @@ const REQUIRED_DOCS = [
   'llms.txt',
   'AGENTS.md',
   'DISCLAIMER.md',
-  // 交付层：AI 客户端靠这四份接入
+  // 交付层：AI 客户端靠这些接入
   'AGENT-CONTRACT.md',
   'manifest.json',
   'dsh/skills/cxstudy/SKILL.md',
   'docs/ARCHITECTURE.md',
   'docs/API.md',
   'docs/AI-CLIENT-INTEGRATION.md',
+  // 错误库：拿到包的人/AI 按症状查，缺了就是“别人遇到问题只能翻聊天记录”
+  'docs/ERROR-SOLUTIONS.md',
 ];
 const missingDocs = [];
 const emptyDocs = [];
@@ -407,6 +413,19 @@ const manifestCli = [
       ? '缺字段：' + missingIo.map((c) => c.id).join('、')
       : manifestIo.capabilities.length + ' 条都有入参/返回约定',
   );
+
+  // kind：AI 客户端靠它判断「这条会改平台状态吗」——缺了就只能猜。
+  // 2026-12-02 第二次外部评审指出：第 8 阶段只校验 inputs/returns，
+  // 于是 `agent` 一条缺 kind 也没红（其余 45 条都有）。
+  const KINDS = new Set(['setup', 'read', 'write']);
+  const badKind = manifestIo.capabilities.filter((c) => !KINDS.has(c.kind));
+  record(
+    '每个能力都标了 kind（read/write/setup）',
+    badKind.length === 0,
+    badKind.length
+      ? '缺 kind 或不认识的取值：' + badKind.map((c) => `${c.id}${c.kind ? `(${c.kind})` : ''}`).join('、')
+      : manifestIo.capabilities.length + ' 条都有 kind',
+  );
 }
 
 /* ---------------------------------------------------------------- 9. USAGE 参数接线 */
@@ -536,6 +555,26 @@ const manifestCli = [
       unitTests: testsN, // 第 2 阶段真跑出来的**条数**（skip 不影响条数）
       selftestItems: SELFTEST_ITEMS,
       verifySteps,
+      // 离线包体积：拿 dist 里**最新那份**实际字节数当期望值（不是文档里写的数字）。
+      // 没有离线包时给 undefined → 该规则显形为 skip，不冒充通过。
+      ...(() => {
+        try {
+          const dir = path.join(ROOT, 'dist');
+          const walk = (d) =>
+        fs
+          .readdirSync(d, { withFileTypes: true })
+          .flatMap((e) => (e.isDirectory() ? walk(path.join(d, e.name)) : [path.join(d, e.name)]));
+      const zips = walk(dir)
+        .filter((p) => /-offline\.zip$/i.test(p))
+        .map((p) => ({ f: p, t: fs.statSync(p).mtimeMs }))
+        .sort((a, b) => b.t - a.t);
+          if (!zips.length) return {};
+          const bytes = fs.statSync(zips[0].f).size;
+          return { offlineZipMb: Math.round((bytes / 1024 / 1024) * 100) / 100 };
+        } catch {
+          return {};
+        }
+      })(),
     },
   });
 
@@ -545,6 +584,7 @@ const manifestCli = [
     const cov = spawnSync(process.execPath, [path.join(ROOT, 'scripts', 'gui-coverage.mjs')], {
       encoding: 'utf8',
       timeout: 30000,
+      cwd: ROOT, // 同上
     });
     const out = (cov.stdout || '') + (cov.stderr || '');
     const m = out.match(/客户端覆盖\s+(\d+)\s*[|｜]\s*未覆盖\s+(\d+)/);

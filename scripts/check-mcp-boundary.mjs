@@ -14,6 +14,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { verdict } from './lib/gate-verdict.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const AS_JSON = process.argv.includes('--json');
@@ -25,7 +26,8 @@ const src = fs.readFileSync(SERVER, 'utf8');
 /** 取出每个工具块的描述文本（description: 到 inputSchema: 之间，去掉引号与加号）。 */
 function tools() {
   const out = [];
-  const re = /^ {2}(cx_[a-z_]+):\s*\{/gm;
+  // 缩进无关（第十位评审实测：4 空格缩进时旧正则扫不到，门会假绿）
+  const re = /^\s*(cx_[a-z_]+):\s*\{/gm;
   let m;
   const starts = [];
   while ((m = re.exec(src)) !== null) starts.push({ name: m[1], at: m.index });
@@ -58,4 +60,5 @@ if (AS_JSON) {
   }
 }
 
-process.exit(missing.length ? 1 : 0);
+verdict('mcp-boundary', missing.length === 0, `缺边界 ${missing.length} 个`);
+process.exit(missing.length === 0 ? 0 : 1);

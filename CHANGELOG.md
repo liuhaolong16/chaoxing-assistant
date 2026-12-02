@@ -5,6 +5,195 @@
 
 ---
 
+## [0.23.7] - 2026-12-02
+
+> 这一版补「分发出去以后，别人的 AI 会不会带用户装推送」，并补齐提醒默认值与产物一致性的回归门。
+
+### Added
+- `docs/AI-START-HERE.md`：给用户 AI 的一页入口；含一键安装后的 CLI 真实路径、
+  推送决策树、装计划任务前的用户同意边界。
+- Windows 一键包顶层带 `AI-START-HERE.md`、`docs/PUSH-GUIDE.md`、`docs/AI-安装引导.md`，
+  不用等装完再翻 `toolkit\docs`。
+- `scripts/check-remind-defaults.mjs`：从三处代码取 `07:00 / 30 / 70`，反查 15 份用户可见文件
+  的 9 类数字断言，判不了算 FAIL；配 `test/check-remind-defaults.test.mjs` 三种漂移负控。
+- `scripts/check-artifacts.mjs`：发版产物新鲜度门（10 项 SHA 自校验 + 6 项产物 mtime
+  不早于最近一次分发内容提交），接入 `release-preflight`，不进日常 CI。
+
+### Changed
+- `README-FIRST.txt` / `INSTALL.md` 加「可选：手机提醒 / 推送」段：
+  默认 `file` 不弹手机；要手机响必须用户自己配 Bark / PushPlus / webhook。
+- `README-FIRST.txt` 不再写「这个包不含 CLI」——一键安装后 `toolkit` 里有 CLI/MCP，
+  并给出 `runtime\\node.exe + toolkit\\src\\cli.mjs` 的真实调用方式。
+- `docs/AI-安装引导.md` 加 4.1 节；`dsh/skills/cxstudy/SKILL.md` 加第十一节：
+  选通道 → 配 token → `notify test` → `remind --tick` → 用户同意再装调度。
+
+### Fixed
+- **`cxa remind --schedule macos` 的配方仍写 `"--window","30"`**：用户照抄会让 14:00 的课
+  13:30 才推，正是 0.23.7 想修的缺陷。现在统一 70；Windows `/MO`、Linux `*/N`、macOS
+  `StartInterval` 全部从 `every` 默认值变量生成，不再有可漂移的硬编码数字。
+- `cxa notify --help` 漏列 `guide|setup`；`AI-START-HERE.md` 的 outbox 路径改成 Windows 可直用的
+  `%USERPROFILE%\.cxstudy-toolkit\outbox.jsonl`；用户可见的「每 15 分钟」统一为 30 分钟。
+- `release-preflight` 把「本地已有 tag」误述为「这版发过了」——远端 tag / Release 才代表已发布；
+  并新增「发布产物与源码同树」判据。
+- **GUI「装浏览器扩展」按钮点了没反应**（第六位评审 P0）：路径拼成 `appDir\extension`，
+  真实位置是 `appDir\toolkit\extension`；文案与动作还指向没装的「豆包浏览器」
+  （`doubao://extensions` / `Process.Start("Doubao.exe")`），两个失败都被 `catch {}` 吞掉。
+  现在：扩展目录两套布局都认（校验 `manifest.json`）、浏览器从注册表 App Paths + 常见路径 + PATH 里找
+  Chrome/Edge、找不到就**明确告诉用户**，打开失败会弹出原因与手动装法。
+- **倍速默认 2x 与帮助相反**：help 写「默认 1.0」，代码 `num('rate', 2.0)`、GUI 默认填 `2` →
+  学生以为在 1x 播，平台记的是 2x。现在默认 **1x**，要快得显式 `--rate 2`。
+- `setup --step <一步>` 收尾却打「7/7 步完成 · 全部完成 ✓」→ 改成「本次只跑了第「X」这一步」。
+- `CXA_LAUNCHER_HOME` 文档承诺可改数据目录、桌面端根本没读（硬编码 `%LOCALAPPDATA%`）→ 现在真读，
+  且窗口、报告、事件、状态四类文件都从同一个根派生。
+- README 的 `git checkout "$(git describe …)"` 只有 bash 认（cmd.exe 报 `pathspec did not match`）→
+  改成先给 Releases 下载 exe 那条路；命令行只留三行通用命令，检出写法改成 `git fetch --tags && git checkout v0.23.6`。
+
+---
+
+## [0.23.6] - 2026-12-02
+
+> 这一版只做「普通人/AI 小白能不能真的用起来」，不加快功能。
+
+### Added
+- `cxa ai-card`：打印一段**可以直接粘进任何 AI 聊天框**的中文（本机路径、版本、怎么调用、
+  能问什么、四条「免得 AI 答错」的事实）。给不会写提示词的人一条通路。
+- `cxa courses --find <说法>`：近义找课。说「传热学」也能找到「传热质传学」，
+  如果这门课只在课表里、学习通没有课程空间，会**直说**「这不是搜错，也不是软件坏了」。
+- `docs/新手三步.md`：双击装 → 窗口点登录 → 装一次扩展；另附「换电脑 / 换 Windows 账户 / 卸载」实测表。
+
+### Changed
+- `cxa mcp-config --client generic` 的配置里带**同一段话**（`agentCard`）；结构化客户端
+  （Claude Desktop / Cursor / VS Code）**不带**这个字段，免得把配置弄脏。
+- 8 份 AI 客户端卡片统一补「这个客户端不支持 MCP？」一节，指向 `cxa ai-card`。
+
+### Fixed
+- `--json` 失败态统一为 `{"ok":false,"error":...}` + 非 0 退出码（以前打人话、或什么都不打）。
+- `cxa audit` 有 skip 却 `ok:true` + exit 0 → 改三态：0 全过 / 1 有红 / 3 有 skip。
+- `target` 门在没给 `--cid/--clz` 时**整门消失** → 现在一定有结果（skip 并写明「不是通过」）。
+- `authentic` 门可被两行手写 JSON 收买 → 要求时间窗 + 我方写入形状 + 速率合理（0.25x–4.5x）。
+- 离线包曾把 `git worktree` 的 `.git` **文件**打进去（暴露作者本机路径），
+  而敏感文件自检只认 `.git/` **目录** → 报假绿。现在两种形态都拦，包内 0 个 .git 条目。
+- `cxa mcp-config` 依赖 `process.cwd()` → 全局装完（人不在安装目录）必失败；改成从包根取。
+
+## [0.23.5] - 2026-12-02
+
+> 这一版是 0.23.4 之后的补丁集合，先发一版让「接 AI」这条路能走通。
+
+### Added
+- `cxa ai-card` 的雏形、`mcp-config --with-card`（把它们合并进 0.23.6）。
+
+### Fixed
+- `docs/STATUS.md` 的数字（版本 / 命令数 / 自检项数）与实现对齐；
+  审计规则补「表格式写法」（`| CLI 命令 | **46** |` 以前不被识别 → 白名单文件里的错数字照样绿）。
+
+## [0.23.4] - 2026-12-02
+
+> 这一版只做**授权与商业分发边界**：个人自用继续免费；对外分发、机构部署、商业售卖、
+> SaaS、白标/OEM 必须先拿到作者的书面授权和授权编号。同时把 Node.js 等第三方许可证
+> 真正放进安装包，避免“商用包里缺第三方声明”。
+
+### 变更
+
+- **许可证切换**：`LICENSE` 从 MIT 改为《CXSTUDY TOOLKIT 授权条款 v1.0》；
+  0.23.3 及之前已按 MIT 发布的副本继续适用 MIT，不追溯。
+- **新增商业授权文档**：`COMMERCIAL.md`（授权类型、报价原则、流程、申请模板、对外署名、商业包装建议）、
+  `NOTICE.md`（版权/第三方/无隶属关系）、`COMMERCIAL-LICENSE-TEMPLATE.md`（书面授权书模板）。
+- **第三方许可证补齐**：新增 `licenses/NODE-LICENSE.txt`（Node.js v22.23.2 官方许可证），
+  桌面安装包内嵌 `runtime/node.exe` 时随包携带。
+- **包元数据**：`package.json` 的 `license` 改为 `SEE LICENSE IN LICENSE`，补 `author`，
+  `files` 白名单加入商业文档与 `licenses/`；描述去掉“刷课”表述。
+- **所有分发形态带声明**：源码离线包、绿色包、安装器、Windows 一键包、发布目录都包含
+  `LICENSE` / `COMMERCIAL.md` / `NOTICE.md` / `COMMERCIAL-LICENSE-TEMPLATE.md`。
+- **入口同步**：README 顶部加“版本与授权”表；QUICKSTART、llms.txt、docs 索引加授权入口；
+  INSTALL.md 与 Windows 一键包 README 加授权段。
+
+### 兼容
+
+- 0.23.3 及之前的 MIT 副本继续按 MIT 使用；MIT 许可证不可撤回。
+- 0.23.4 起的新版本适用新条款；商业合作以签署的书面授权书为准。
+
+### 验证
+
+- `node scripts/selftest.mjs`：28 项全绿（851 单测 / 45 命令 / 29 MCP 工具 / 全部 md 断链 0）。
+- `node scripts/verify-all.mjs`：15/15 步全绿；fresh-install 4/4（npm 与离线包都装出 0.23.4）。
+- npm 包 666KB / 206 个文件 / 14 项打包检查全过；离线包 380 条 / 1.63 MB / 0 个 exe。
+- Windows 一键包 8 条（setup + README + INSTALL + LICENSE + COMMERCIAL + NOTICE + 授权模板 + Node 许可证）；
+  发布目录 10 项 SHA256 全部对上。
+- 本机安装 0.23.4：setup exit 0，`/status` 0.23.4，`cxa doctor` 引擎/客户端版本一致；
+  `toolkit` 下落盘 LICENSE、COMMERCIAL、NOTICE、授权模板和 `licenses/NODE-LICENSE.txt`。
+
+---
+
+## [0.23.3] - 2026-12-02
+
+> 这一版按**陌生人冷启动实测**收口：不让 AI 读错安装指令、不让 PATH 旧 shim 造成“装好了”的假绿、
+> 不让普通 Windows 用户拿到一个没有 exe 的“完整包”。
+
+### 新增
+
+- **Windows 一键包** `chaoxing-assistant-<ver>-windows.zip`：里面只有 `cxstudy-setup-<ver>.exe`
+  和一页说明，给“只会双击”的用户；源码离线包保持轻量，不再承诺内含 exe。
+- **发布目录补齐**：`dist/release/<ver>/` 现在同时放 setup exe、绿色包、源码离线包、Windows 一键包、
+  `INSTALL.md`；`SHA256SUMS.txt` 连离线 zip 和 Windows 一键包一起校验，不再漏离线包。
+
+### 修复
+
+- **MCP 的 `cx_install` 仍教 AI 装 `cxstudy-toolkit`（=0.13.0）**：改为“在包目录 `npm i -g .`”，
+  并明确不要用 registry 那条；`pkg` 参数说明同步改成 `install.cmd / install.sh / install.ps1`。
+- **`cx_install` 在 Windows 走 `install.cmd` 会挂死**：`install.cmd` 结尾有 `pause`，AI 非交互调用等按键；
+  0.23.3 起 MCP 直接调 `install.ps1`，不经过 `pause`。
+- **装完 `install.ps1` 的假绿**：旧版 smoke 只测裸 `cxa`，PATH 先命中旧 shim 就误报成功；
+  现在先测本包 `src/cli.mjs`，再测 `npm prefix -g` 下真实注册的 `cxa.cmd`，裸 `cxa` 只提示冲突不判成功。
+- **离线包承诺“解压就能用”但里面 0 个 exe**：README-FIRST / AI 安装引导 / README / 安装说明全部改成
+  “源码/CLI 包，不含 exe；普通 Windows 用户走 Windows 一键包或 setup.exe”。
+
+### 验证
+
+- `node scripts/selftest.mjs`：28 项全绿（851 单测 / 45 命令 / 29 MCP 工具 / 0 断链）。
+- `node scripts/verify-all.mjs`：15/15 步全绿；fresh-install 4/4（npm 与离线包都装出 0.23.3）。
+- 离线包 376 条 / 1.63 MB；Windows 一键包 33.1 MB（内含 setup 33.33 MB）；setup 产物门通过。
+- 假绿复测：在 PATH 最前面放一个假的 `cxa 0.23.1`，`install.ps1` 不再报“安装完成”，
+  而是明确报 `PATH still resolves cxa ... (0.23.1), not 0.23.3` 并非 0 退出。
+
+---
+
+## [0.23.2] - 2026-12-02
+
+> 这一版只做一件事：**让别人（和别人的 AI）拿到包后，遇到问题能自己查、自己修**。
+> 不改功能，只补“错误知识”和分发入口。
+
+### 新增
+
+- **`docs/ERROR-SOLUTIONS.md`**：错误解决方案库，按症状分 9 类（安装/版本、登录、浏览器与扩展、
+  播放与任务点、数据与解析、提醒/日历/推送、客户端/MCP、发版/自检），每条给“先跑什么、看哪个字段、
+  怎么判”；另有「历史坑档案」把迭代以来真实发生过的故障按版本归档，以及给 AI 的处置协议和报错收集模板。
+- **说明书自包含**：`scripts/make-ai-bundle.mjs` 把 `ERROR-SOLUTIONS.md` 拼进「给 AI 的说明书」，
+  只粘一份文件也能查错；相对链接在拼装时转成纯文本，避免单文件里的断链。
+- **分发入口补齐**：`README-FIRST`、`llms.txt`、`docs/README.md`、`docs/AI-安装引导.md`、
+  `docs/TROUBLESHOOTING.md`、根 `README.md` 都加上错误库入口；离线包必需文件清单加上
+  `docs/ERROR-SOLUTIONS.md`，缺了打包门会红。
+
+### 修复
+
+- **陌生人会装到同名包**：npm 上 `cxstudy-toolkit@0.13.0`、`chaoxing-assistant@1.0.2`、`cxa@0.0.3`
+  都不是本项目 0.23.x；错误库/说明书明写“只认本包目录的 `install.cmd` / `npm i -g .`”。
+- **`check-env` 只报错不给下一步**：FAIL/WARN 结论后补“关窗重开 → 复核 → 再 install.cmd / start.cmd”；
+  本机 `cxa` 版本不一致时明确提示“双击 install.cmd 覆盖，装完核 `cxa --version`”。
+- **`install.cmd` 没 Node 时只退出、不指路**：补“装完 Node 关窗重开，先 `check-env.cmd` 再 `install.cmd`”。
+- **不在包根目录跑会报 `MODULE_NOT_FOUND`**：`README-FIRST` 和错误库都补“先 cd 到能看到 `src\\cli.mjs` 的那层”。
+- **离线包体积旧口径 365 KB**：实际约 1.6 MB（376 条目），README 与契约改正。
+- **`chapters` 的 `count:0` 与解析失败不再长得一样**：0.23.2 起真 0 个知识点返回
+  `ok:true,count:0`，解析没命中返回 `ok:false,reason`；旧版无法区分，别把 0 当“没有”。
+- **`doctor` 的扩展版本与 `cxa ext status` 不一致**：旧版用路径目录名推版本，解压加载会显示
+  「版本未知」；0.23.2 起两处一致，旧版以 `cxa ext status` 为准。
+
+### 验证
+
+- `node scripts/selftest.mjs`：28 项全绿（851 单测 / 45 命令 / 29 MCP 工具 / 0 断链）。
+- 说明书生成 30,623 字符 / 861 行，已含错误库 11,850 字。
+
+---
+
 ## [0.23.0] - 2026-12-02
 
 > 这一版的主题是**「发得出去、别人装得上、AI 接得进」**。没有加花哨功能，主要是把

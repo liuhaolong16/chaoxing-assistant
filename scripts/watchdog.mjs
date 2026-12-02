@@ -3,7 +3,7 @@
  * 自动连播看门狗（Node 实现）
  *
  * 为什么不用 PowerShell 写：
- *   本机路径含空格（D:\deep seek工作区3），而 Windows PowerShell 5.1 的
+ *   本机路径一旦含空格，Windows PowerShell 5.1 的
  *   Start-Process 无法把引号完整传给子进程——数组会丢引号（node 收到截断路径，
  *   报 MODULE_NOT_FOUND），字符串会吞引号（node 报 bad option: --cpi），
  *   前置 cmd /c 又会丢掉 /c 开关（cmd 进交互模式）。

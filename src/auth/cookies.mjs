@@ -12,6 +12,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
+import { spawnSync } from 'node:child_process';
 
 import { homeDir } from '../paths.mjs';
 
@@ -110,17 +111,50 @@ export function loadCookies() {
   return {};
 }
 
-/** 保存 cookie（权限 600），返回落盘路径 */
+/**
+ * 把权限收紧到「只有当前用户可读写」。
+ *
+ * POSIX：chmod 0600 就够。
+ * Windows：chmod 基本无效（NTFS 用的是 ACL），旧实现只在注释里写「忽略」——
+ * 那等于**声称了没兑现的保护**。这里改用 icacls：去掉继承、只授当前用户全控。
+ *
+ * 不静默失败：返回 { mode: 'posix-600' | 'windows-acl' | 'degraded', detail }，
+ * 调用方/自检能看到真实状态，而不是以为一直是 600。
+ */
+export function hardenCookieFile(file) {
+  if (process.platform !== 'win32') {
+    try {
+      fs.chmodSync(file, 0o600);
+      return { mode: 'posix-600', detail: 'chmod 0600' };
+    } catch (e) {
+      return { mode: 'degraded', detail: 'chmod 0600 失败：' + e.message };
+    }
+  }
+
+  // Windows：icacls <file> /inheritance:r /grant:r "<user>:F"
+  try {
+    const user = process.env.USERNAME || process.env.USER;
+    if (!user) return { mode: 'degraded', detail: '取不到当前用户名，未设置 ACL' };
+    const r = spawnSync('icacls', [file, '/inheritance:r', '/grant:r', `${user}:F`], {
+      encoding: 'utf8',
+      windowsHide: true,
+    });
+    if (r.status !== 0) {
+      return { mode: 'degraded', detail: 'icacls 失败：' + (r.stderr || r.stdout || r.status) };
+    }
+    return { mode: 'windows-acl', detail: `icacls：仅 ${user} 可访问` };
+  } catch (e) {
+    return { mode: 'degraded', detail: 'icacls 调用异常：' + e.message };
+  }
+}
+
+/** 保存 cookie（POSIX 0600 / Windows ACL），返回落盘路径 */
 export function saveCookies(cookies) {
   const normalized = normalizeCookies(cookies);
   const file = cookiePath();
   fs.mkdirSync(path.dirname(file), { recursive: true });
   fs.writeFileSync(file, JSON.stringify(normalized, null, 2), { mode: 0o600 });
-  try {
-    fs.chmodSync(file, 0o600);
-  } catch {
-    /* Windows 上 chmod 语义有限，忽略 */
-  }
+  hardenCookieFile(file);
   return file;
 }
 

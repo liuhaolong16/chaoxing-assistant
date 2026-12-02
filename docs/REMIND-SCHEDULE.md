@@ -6,12 +6,12 @@
 ## 一条命令搞定
 
 ```
-cxa remind --tick --window 30
+cxa remind --tick --window 70
 ```
 
 - **一次**：跑完就退出，不留进程。
 - **幂等**：同一条事只推一次，记录在 `~/.cxstudy-toolkit/remind-state.json`。删掉这个文件 = 重新开始提醒。
-- **窗口**：`--window 30` 表示「接下来 30 分钟内开始的事」。迟到 5 分钟内也算，避免调度抖动漏掉。
+- **窗口**：`--window 70` 表示「接下来 70 分钟内开始的事」。迟到 5 分钟内也算，避免调度抖动漏掉。
 - **推给谁**：走 `cxa notify` 当前配置的通道。默认 `file`（写 `outbox.jsonl`，任何 AI 客户端都能读）。
 
 先手动跑一次，确认能通：
@@ -26,7 +26,7 @@ cat ~/.cxstudy-toolkit/outbox.jsonl # file 通道：看看有没有写进去
 ### Windows
 
 ```powershell
-schtasks /Create /TN "cxa-remind" /SC MINUTE /MO 15 /TR "cxa remind --tick --window 30" /F
+schtasks /Create /TN "cxa-remind" /SC MINUTE /MO 30 /TR "cxa remind --tick --window 70" /F
 schtasks /Query  /TN "cxa-remind" /V /FO LIST     # 看
 schtasks /Delete /TN "cxa-remind" /F              # 删
 ```
@@ -38,8 +38,8 @@ schtasks /Delete /TN "cxa-remind" /F              # 删
 
 ### macOS
 
-`~/Library/LaunchAgents/com.cxa.remind.plist`，`StartInterval` 填 `900`（秒），
-`ProgramArguments` 写 `["/usr/local/bin/cxa","remind","--tick","--window","30"]`。
+`~/Library/LaunchAgents/com.cxa.remind.plist`，`StartInterval` 填 `1800`（秒），
+`ProgramArguments` 写 `["/usr/local/bin/cxa","remind","--tick","--window","70"]`。
 
 ```
 launchctl load ~/Library/LaunchAgents/com.cxa.remind.plist
@@ -52,7 +52,7 @@ launchd 里拿不到你终端里的 PATH —— `cxa` 必须写绝对路径。
 
 ```
 crontab -e
-*/15 * * * * /usr/local/bin/cxa remind --tick --window 30 >> ~/.cxstudy-toolkit/remind.log 2>&1
+*/30 * * * * /usr/local/bin/cxa remind --tick --window 70 >> ~/.cxstudy-toolkit/remind.log 2>&1
 ```
 
 cron 的环境变量很少，同样要绝对路径。

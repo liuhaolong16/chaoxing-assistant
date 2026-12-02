@@ -17,6 +17,10 @@
   它报「本机浏览器」✓ 才继续；报云/沙箱就停。
 - 装完以后才用 `cxa doctor`。
 
+> **一键安装不会把 `cxa` 加到 PATH**。如果用户是双击 `cxstudy-setup-*.exe` 装的，
+> 下面所有 `cxa` 都替换成：`"<安装目录>\runtime\node.exe" "<安装目录>\toolkit\src\cli.mjs"`。
+> 安装目录默认 `D:\DeepSeek\cxstudy-app`；找不到就问用户，不要猜。
+
 | 结果 | 含义 | 你该做什么 |
 |---|---|---|
 | 本机浏览器 ✓ | 你在用户自己的电脑上 | 继续 |
@@ -43,7 +47,11 @@
 ### A. 从 GitHub 直接装（**现在最省事的一条**）
 
 ```bash
-npm i -g github:liuhaolong16/chaoxing-assistant   # 跟着仓库走，不受 registry 版本落后影响
+npm i -g github:liuhaolong16/chaoxing-assistant#v0.23.7   # **必须带版本号**：默认分支可能落后（见下方说明）
+
+> ⚠️ **不要省掉 `#v0.23.7`**：`github:` 形式默认拉**默认分支**，而默认分支可能落后于已发布版本。
+> 想确认自己装到了哪版：`cxa --version`。
+
 cxa --version                                      # 应当看到较新的版本号
 ```
 
@@ -53,6 +61,9 @@ cxa --version                                      # 应当看到较新的版本
 > 版本对不上就换路，别继续往下走。
 
 ### B. 离线包（拉不下 GitHub / 没 npm）
+
+> `chaoxing-assistant-<版本>-offline.zip` 是**源码/CLI 包，不含 exe**。
+> 普通 Windows 用户要桌面客户端，用 C 的 `cxstudy-setup-<版本>.exe`，或 `...-windows.zip` 一键包。
 
 ```bash
 # Windows：解压后先双击 check-env.cmd（只读检查），再双击 install.cmd
@@ -98,6 +109,25 @@ cxa check           # 判据门；红项一定带 evidence，别自己猜原因
 
 ---
 
+## 4.1 可选：提醒 / 手机推送（装完再问用户）
+
+默认 `notify` 通道是 `file`：只写本机 `~/.cxstudy-toolkit/outbox.jsonl`，**不会弹手机**。
+用户要“上课前手机响”时，按这个顺序，不要跳步：
+
+1. 先让用户选通道：iPhone → Bark；Android / 微信 → PushPlus；企业微信 / 飞书 / 钉钉 → 对应 webhook；只要 AI 读 → 保持 `file`。
+2. 让用户读 `docs/PUSH-GUIDE.md`，自己扫码/拿 key。
+3. 保存并当场真发一条：`cxa notify setup --channel <通道> --key <key>`。
+4. 复验：`cxa notify test`。判据是**用户手机真的收到**，不是 HTTP 200。
+5. 手动看提醒内容：`cxa remind --tick --window 70`。
+6. 装计划任务前必须用户同意：`cxa remind --schedule windows` 只打印命令，不执行；
+   `scripts/install-remind.mjs --from 07:00 --to 19:30 --every 30` 先预演，`--yes` 才真装。
+7. 不想装后台任务就导日历：`cxa schedule --ics <目录> --alarm 20`（离线也响）。
+
+电脑关机/睡眠期间计划任务不跑；token 只存本机，不能共用作者 token，也不能写进仓库/截图。
+完整步骤见 `PUSH-GUIDE.md`，两条路对比见 `REMIND-DELIVERY.md`，调度配方见 `REMIND-SCHEDULE.md`。
+
+---
+
 ## 5. 常见失败（按这个顺序排查）
 
 | 现象 | 最可能的原因 | 处置 |
@@ -107,6 +137,9 @@ cxa check           # 判据门；红项一定带 evidence，别自己猜原因
 | 所有查询都空 | 登录态过期 | `cxa auth status`，然后 `cxa auth login` |
 | 浏览器起不来 / 白屏 | 没装 Chrome/Edge，或在云沙箱里 | `cxa doctor`，按提示装浏览器或切回本机 |
 | 播了但进度不涨 | 平台没记账 / 不是本机浏览器 / 被风控 | `cxa check` 看 `progress` 与 `authentic` 两门 |
+
+**完整错误库**：上面 5 条是入口；按现象查更多（登录、扩展、数据为空、提醒、客户端、MCP、历史坑）读
+[`ERROR-SOLUTIONS.md`](ERROR-SOLUTIONS.md)。原则：`skip` 不是通过，`count:0` 不等于没有，HTTP 200 不等于成功。
 
 ---
 

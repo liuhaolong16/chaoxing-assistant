@@ -8,7 +8,7 @@
 # 1) 先预演（不改系统），把计划念给用户听
 node scripts/install-remind.mjs
 
-# 2) 用户同意后真装（默认：工作日 07:30 起、每小时、到 19:30）
+# 2) 用户同意后真装（默认：工作日 07:00 起、每 30 分钟、到 19:30）
 node scripts/install-remind.mjs --yes
 
 # 3) 装完顺手配推送（会真发一条验证）
@@ -37,9 +37,9 @@ node scripts/install-remind.mjs --uninstall --yes
 | 参数 | 默认 | 说明 |
 |---|---|---|
 | `--yes` | 关 | 真装。不加就是预演 |
-| `--from HH:MM` | `07:30` | 每天从几点开始 |
+| `--from HH:MM` | `07:00` | 每天从几点开始 |
 | `--to HH:MM` | `19:30` | 到几点结束（脚本自动算 `/DU`） |
-| `--every N` | `60` | 每多少分钟检查一次 |
+| `--every N` | `30` | 每多少分钟检查一次 |
 | `--all-days` | 关 | 默认只周一~周五；加了这个每天都跑 |
 | `--name` | `cxa-remind` | 任务名（可用来装多份/测试用） |
 | `--rundir` | 自动 | 放 `.bat` 的目录，**必须纯 ASCII、无空格**（也可用环境变量 `CXSTUDY_RUNDIR`） |
@@ -59,7 +59,7 @@ node scripts/install-remind.mjs --uninstall --yes
 
 ## 装完给用户的三句话
 
-- 提醒会在**工作日 07:30–19:30** 每小时检查一次，**课开始前 30 分钟内**推一条
+- 提醒会在**工作日 07:00–19:30** 每 30 分钟检查一次，**课开始前 40–70 分钟**推一条
 - **电脑关机/睡眠期间不会推**；关机错过的不补（不会半夜补一堆）
 - 想改时间/卸载：`node scripts/install-remind.mjs --uninstall --yes`，或到「任务计划程序」里删 `cxa-remind`
 

@@ -64,6 +64,12 @@ export const AUDIT_DOC_FILES = [
   'docs/INSTALL-WITHOUT-GH.md',
   'docs/TROUBLESHOOTING.md',
   'docs/RELEASE-NOTES-0.23.0.md',
+  // 2026-12-02 全仓自查再补：这两份在讲「仓库现状」，一直在白名单外，
+  // 于是自检从 28 漂到 29 时它们照样写着 28 没人管。
+  // **`docs/HANDOFF.md` 故意不收**：它是 2026-12-01 的交接快照（43 命令 / 807 单测都是当时的真值），
+  // 把它塞进白名单只会逼着人去改历史——历史文档的正确做法是标明「这是快照」。
+  'docs/RELEASE.md',
+  'docs/STATUS-SNAPSHOT.md',
   'manifest.json',
 ];
 
@@ -71,7 +77,7 @@ export const NUMBER_RULES = [
   {
     id: 'cli-commands',
     // 「16 个命令」「14 个子命令」「N 条 CLI 命令」
-    pattern: /(\d{1,3})\s*(?:个|条)\s*(?:子)?命令/g,
+    pattern: /(\d{1,3})\s*(?:个|条)\s*(?:子)?命令|命令\s*\|\s*\*{0,2}(\d{1,3})\*{0,2}\s*\|/g,
     actualKey: 'cliCommands',
     label: 'CLI 命令数',
   },
@@ -143,6 +149,47 @@ export const NUMBER_RULES = [
     label: '自检项数',
   },
   {
+    id: 'selftest-items-bold',
+    // 「检查 **28 项**：」「自检 **28 项** 全绿」「| 自检 | 28 项 |」
+    // 2026-12-02 全仓自查发现：这类「加粗/表格里只写 N 项」的写法前面几条规则都抓不到，
+    // 于是文档从 28 漂到 29 时审计照样全绿（同一个坑已经踩过三次：
+    // 「N 个工具」省略 MCP、「N 项，」、现在是加粗 N 项）。
+    pattern: /\*\*(\d{1,3})\s*项\*\*|\|\s*自检\s*\|\s*(\d{1,3})\s*项\s*\|/g,
+    convert: (m) => Number(m[1] ?? m[2]),
+    actualKey: 'selftestItems',
+    label: '自检项数（加粗/表格写法）',
+    onlyFiles: [
+      'llms.txt',
+      'README.md',
+      'AGENTS.md',
+      'QUICKSTART.md',
+      'CONTRIBUTING.md',
+      'docs/STATUS.md',
+      'docs/STATUS-SNAPSHOT.md',
+      'docs/HANDOFF.md',
+      'docs/RELEASE.md',
+      'docs/AI-安装引导.md',
+      'docs/AI-CLIENT-INTEGRATION.md',
+      'docs/FEATURE-MATRIX.md',
+      'docs/TROUBLESHOOTING.md',
+    ],
+  },
+  {
+    id: 'offline-zip-size',
+    // 「打一个 **365 KB** 的离线包」——这是**对外承诺的下载体积**。
+    // 2026-12-02 第二次外部评审指出：8 条数字规则里没有体积，于是「365 KB」与实际 1.6 MB
+    // 差了 4.4 倍，23 项审计照样全绿。教训：审计覆盖的是「你想得到的数字」，
+    // 不是「对外承诺的数字」——加规则前先问「我们对外承诺过哪些量」。
+    // 单位换算：KB → MB；体积会随内容增减，所以给 25% 容差（其余规则一律严格相等）。
+    // 注意 markdown 的星号：「打一个 **365 KB** 的离线包」中间隔着 `**`，
+    // 第一版正则漏了它 → 命不中 → 规则静默 skip（这种「规则没命中」正是审计最擅长的假绿）。
+    pattern: /(\d+(?:\.\d+)?)\s*(KB|MB)\*{0,2}\s*的离线包/g,
+    convert: (m) => (String(m[2]).toUpperCase() === 'KB' ? Number(m[1]) / 1024 : Number(m[1])),
+    actualKey: 'offlineZipMb',
+    tolerance: 0.25,
+    label: '离线包体积（MB）',
+  },
+  {
     id: 'verify-steps',
     // 「verify:all 14 步」/「发版门 | 14 步」
     //
@@ -195,7 +242,14 @@ export function extractNumbers(docs) {
           ruleId: rule.id,
           label: rule.label,
           file: doc.file,
-          value: Number(m[1]),
+          // convert：带单位换算的规则（如「365 KB 的离线包」→ MB）
+          // 多捕获组：正则同时认两种写法（`46 个命令` / `| CLI 命令 | **46** |`），
+          // 取**第一个非 undefined 的分组**。只用 m[1] 时表格式命中的是 undefined →
+          // Number(undefined)=NaN → 明明写对了也报「写成别的」（本机实测，2026-12-02）。
+          value:
+            typeof rule.convert === 'function'
+              ? rule.convert(m)
+              : Number(m.slice(1).find((v) => v !== undefined)),
           raw: m[0],
           index: m.index,
         });
@@ -247,7 +301,12 @@ export function auditNumbers(docs, actual) {
       continue;
     }
 
-    const wrong = list.filter((h) => h.value !== expected);
+    const wrong = list.filter((h) =>
+      // 允许量级类数字有容差（体积会随内容增减）；其余一律严格相等
+      typeof rule.tolerance === 'number'
+        ? Math.abs(h.value - expected) / Math.max(expected, 1e-9) > rule.tolerance
+        : h.value !== expected,
+    );
     if (wrong.length) {
       results.push({
         ruleId: rule.id,
@@ -467,6 +526,20 @@ export const STALE_CLAIMS = [
     pattern:
       /CLI\s*播放[^。；\n]{0,24}(?:不会|不|没能)\s*(?:被)?\s*记账|要记账请用\s*extension/i,
     why: 'CLI 播放记账取决于四条件链；extension 是等价路径，不是唯一路径',
+    allowFiles: ['CHANGELOG.md'],
+  },
+  {
+    // 第十一位评审发现：英文段落照样在说「CLI 不记账」，而旧规则只认中文。
+    id: 'cli-no-credit-en',
+    pattern: /\bCLI\b[^.]{0,80}\b(?:does\s+not|doesn't|do\s+not|won't)\s+(?:get\s+)?credit/i,
+    why: '2026-11-28 已验证 CLI 能记账；英文段落同样不能写反',
+    allowFiles: ['CHANGELOG.md'],
+  },
+  {
+    // 「计数通常不会变化 / 计数可能变化」这类**软断言**也在传递旧结论。
+    id: 'cli-count-unchanged',
+    pattern: /计数[^。；\n]{0,12}(?:通常|一般|通常都)?\s*(?:不会|不)\s*变化/,
+    why: 'CLI 播放计数可以变化（38→43）；写「不会变化」会把读者引向扩展唯一论',
     allowFiles: ['CHANGELOG.md'],
   },
   {

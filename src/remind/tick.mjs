@@ -23,7 +23,7 @@ const KEEP_MS = 7 * 86400000; // 状态里只留 7 天前的记录，防止无�
  * @param {{now:number, windowMin:number, pushed?:Record<string,string>}} opt
  * @returns {{due:Array, skipped:number}}
  */
-export function pickDue(events, { now, windowMin = 30, pushed = {} } = {}) {
+export function pickDue(events, { now, windowMin = 70, pushed = {} } = {}) {
   const until = now + windowMin * 60000;
   const due = [];
   let skipped = 0;
@@ -88,15 +88,15 @@ export function minutesBetween(from, to) {
 
 export function schedulerRecipes({ kind, nodePath, cliPath, batPath, from, to, everyMin, weekdaysOnly, preset } = {}) {
   const k = String(kind || '').toLowerCase();
-  const cmd = 'cxa remind --tick --window 30';
+  const cmd = 'cxa remind --tick --window 70';
   const head =
     '下面这些命令我都没有执行，你自己复制粘贴。装完记得先用 `cxa remind --tick` 手动跑一次，确认它能通。';
 
-  // 「只在工作日的工作时段跑」：用户常见诉求（07:30–19:30，每小时一次）
+  // 「只在工作日的工作时段跑」：用户常见诉求（07:00–19:30，每 30 分钟一次）
   const isWeekdayHours = preset === 'weekday' || (from && to) || weekdaysOnly;
-  const F = from || '07:30';
+  const F = from || '07:00';
   const T = to || '19:30';
-  const every = Number(everyMin) > 0 ? Number(everyMin) : 60;
+  const every = Number(everyMin) > 0 ? Number(everyMin) : 30;
   const spanMin = minutesBetween(F, T);
   const durH = Math.floor(spanMin / 60);
   const durM = spanMin % 60;
@@ -111,14 +111,14 @@ export function schedulerRecipes({ kind, nodePath, cliPath, batPath, from, to, e
       // cmd 会把 ""E:\a b\node.exe"" 解析坏，实测过）
       const abs =
         nodePath && cliPath
-          ? `"${nodePath}" "${cliPath}" remind --tick --window 30`
-          : 'node "<项目目录>\\src\\cli.mjs" remind --tick --window 30';
+          ? `"${nodePath}" "${cliPath}" remind --tick --window 70`
+          : 'node "<项目目录>\\src\\cli.mjs" remind --tick --window 70';
       const bat = batPath || '<项目目录>\\cxa-remind.bat';
       const lines = [
         '【Windows · 计划任务】',
         '',
         '① 如果 `cxa` 已经在 PATH 里（npm i -g 装的），一条就够：',
-        `schtasks /Create /TN "cxa-remind" /SC MINUTE /MO 15 /TR "${cmd}" /F`,
+        `schtasks /Create /TN "cxa-remind" /SC MINUTE /MO ${every} /TR "${cmd}" /F`,
         '',
         '② 如果是解压即用 / 没装到 PATH，走 .bat（**别把两条带引号的路径直接塞进 /TR**，',
         '   cmd 会把嵌套引号解析坏，最后报「参数错误」）。先建这个 .bat：',
@@ -129,9 +129,9 @@ export function schedulerRecipes({ kind, nodePath, cliPath, batPath, from, to, e
         `     ${abs}`,
         '',
         '   然后指向它：',
-        `   schtasks /Create /TN "cxa-remind" /SC MINUTE /MO 15 /TR "${bat}" /F`,
+        `   schtasks /Create /TN "cxa-remind" /SC MINUTE /MO ${every} /TR "${bat}" /F`,
         '',
-        '③ 只在「工作日 + 工作时段」跑（比如 07:30–19:30 每小时一次）：',
+        '③ 只在「工作日 + 工作时段」跑（比如 07:00–19:30 每 30 分钟一次）：',
         `   ${weekdayTask(bat)}`,
         `   ↑ /DU 已按 ${F}→${T} 算成 ${durArg}（最后一次 ${T}——` +
           `注意 /RI 是「每隔」，不是「到几点停」）`,
@@ -158,10 +158,10 @@ export function schedulerRecipes({ kind, nodePath, cliPath, batPath, from, to, e
     }
     if (which === 'macos') {
       return [
-        '【macOS · launchd】每 15 分钟跑一次',
+        `【macOS · launchd】每 ${every} 分钟跑一次`,
         '',
         '1) 写 ~/Library/LaunchAgents/com.cxa.remind.plist，其中 ProgramArguments 是',
-        '   ["/usr/local/bin/cxa","remind","--tick","--window","30"]，StartInterval 填 900（秒）',
+        `   ["/usr/local/bin/cxa","remind","--tick","--window","70"]，StartInterval 填 ${every * 60}（秒）`,
         '2) launchctl load ~/Library/LaunchAgents/com.cxa.remind.plist',
         '   卸载：launchctl unload ~/Library/LaunchAgents/com.cxa.remind.plist',
         '',
@@ -169,10 +169,10 @@ export function schedulerRecipes({ kind, nodePath, cliPath, batPath, from, to, e
       ].join('\n');
     }
     return [
-      '【Linux · cron】每 15 分钟跑一次',
+      `【Linux · cron】每 ${every} 分钟跑一次`,
       '',
       'crontab -e  然后加一行：',
-      `*/15 * * * * ${cmd} >> ~/.cxstudy-toolkit/remind.log 2>&1`,
+      `*/${every} * * * * ${cmd} >> ~/.cxstudy-toolkit/remind.log 2>&1`,
       '',
       '查看： crontab -l',
       '注意：cron 的环境变量很少，`cxa` 要用绝对路径（which cxa 查一下）。',

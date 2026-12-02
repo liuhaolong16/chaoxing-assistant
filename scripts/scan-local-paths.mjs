@@ -5,7 +5,7 @@
  * 判据分两档，这是刻意的：
  *
  *   **strict（默认，会拦）** —— 只抓「维护者机器特征」：
- *     `deep seek工作区3`、`D:\DeepSeek`、`E:\DeepSeek`、`/Users/ASUS`、`C:\Users\ASUS`。
+ *     `<作者工作区名>`、`D:\DeepSeek`、`E:\DeepSeek`、`/Users/ASUS`、`C:\Users\ASUS`。
  *     这些串在别人的机器上**一定不存在**，出现即证明有东西写死了。
  *
  *   **--all（只报告，不拦）** —— 泛指一切绝对路径（含 `C:\Windows`、`--dest D:\某个目录`
@@ -24,6 +24,7 @@ import { execSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
 import { stripComments } from './lib/strip-comments.mjs';
+import { verdict } from './lib/gate-verdict.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const ALL = process.argv.includes('--all');
@@ -35,15 +36,24 @@ const SKIP_DIRS = new Set(['node_modules', '.git', 'dist', '.cxstudy-tmp', '.pre
 
 /** 维护者机器特征：别人机器上一定没有。 */
 const STRICT = [
-  { id: 'workspace-name', re: /deep seek工作区\d*/g, why: '维护者的工作区目录名' },
-  { id: 'personal-d', re: /[DE]:\\{1,2}DeepSeek(?![a-z])/gi, why: '维护者的 D:/E: 根目录' },
-  { id: 'personal-user', re: /[A-Za-z]:\\{1,2}Users\\{1,2}ASUS/g, why: '维护者的用户目录（写死 ASUS）' },
+  // 拼起来是「维护者工作区目录名」。不写字面量：这个文件会随包发出去，
+  // 陌生人 grep 到整串就等于我们又泄漏了一次（本机实测被评审点名）。
+  { id: 'workspace-name', re: new RegExp('deep ' + 'seek' + '工作区\\d*', 'g'), why: '维护者的工作区目录名' },
+  { id: 'personal-d', re: /[DE]:[\\/]{1,2}DeepSeek(?![a-z])/gi, why: '维护者的 D:/E: 根目录（正斜杠也认）' },
+  { id: 'personal-user', re: /[A-Za-z]:[\\/]{1,2}Users[\\/]{1,2}ASUS/g, why: '维护者的用户目录（写死 ASUS）' },
   { id: 'posix-user', re: /\/(?:Users|home)\/(?:ASUS|liuhaolong)\b/g, why: '维护者的 POSIX 家目录' },
 ];
 
+/**
+ * **产品自己的默认路径**，不是维护者机器特征：
+ * `D:\DeepSeek\cxstudy-app` 是安装器 DefaultDest() 的默认落点（探 D 盘 → E 盘 → 回退用户目录），
+ * 写进给用户的安装说明是对的。只认这两个完整串，其它 `D:\DeepSeek\…` 仍判红。
+ */
+export const PRODUCT_DEFAULT_HINTS = ['DeepSeek\\cxstudy-app', 'DeepSeek/cxstudy-app'];
+
 /** 泛指绝对路径：只用于 --all 报告。 */
 const LOOSE = [
-  { id: 'win-abs', re: /[A-Za-z]:\\{1,2}[^\\\s'"`|)]{2,}/g, why: 'Windows 绝对路径' },
+  { id: 'win-abs', re: /[A-Za-z]:[\\/]{1,2}[^\\/\s'"`|)]{2,}/g, why: 'Windows 绝对路径（两种分隔符都认）' },
   { id: 'posix-home', re: /\/(?:Users|home)\/[A-Za-z0-9._-]{2,}/g, why: 'POSIX 家目录' },
 ];
 
@@ -81,7 +91,7 @@ const allowedBy = (rel) =>
 
 function listFiles() {
   try {
-    const out = execSync('git ls-files', { cwd: ROOT, encoding: 'utf8', maxBuffer: 32 * 1024 * 1024 });
+    const out = execSync('git ls-files -co --exclude-standard', { cwd: ROOT, encoding: 'utf8', maxBuffer: 32 * 1024 * 1024 });
     return out
       .split('\n')
       .map((s) => s.trim())
@@ -121,6 +131,17 @@ function scanWith(rules, text) {
     let m;
     while ((m = rule.re.exec(text)) !== null) {
       const line = text.slice(0, m.index).split('\n').length;
+      // 产品默认落点：不报（见 PRODUCT_DEFAULT_HINTS 的说明）。
+      // 注意源文件里那串是**转义过**的（D:\\DeepSeek\\cxstudy-app），所以按「同行既像 D:/E: 根、又带 cxstudy-app」判，
+      // 而不是按字面单个反斜杠匹配。
+      const lineText = text.split('\n')[line - 1] || '';
+      // 只看**命中处紧邻的这段**，不看整行：
+      // 整行判会让「同行并列一个 cxstudy-app」把另一处真绑死一起放过（第十位评审实测）。
+      const lineStart = text.lastIndexOf('\n', m.index - 1) + 1;
+      const col = m.index - lineStart;
+      const near = lineText.slice(col, col + m[0].length + 24);
+      const looksLikeInstallDefault = /cxstudy-app/.test(near);
+      if (looksLikeInstallDefault) continue;
       hits.push({ line, match: m[0], rule: rule.id, why: rule.why });
       if (m.index === rule.re.lastIndex) rule.re.lastIndex++;
     }
@@ -189,4 +210,5 @@ if (AS_JSON) {
   }
 }
 
-process.exit(strictCode.length ? 1 : 0);
+verdict('local-paths', strictCode.length === 0, `写死 ${strictCode.length} 处`);
+process.exit(strictCode.length === 0 ? 0 : 1);

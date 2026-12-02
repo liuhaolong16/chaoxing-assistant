@@ -88,7 +88,13 @@
 | 多账号 / 绕过验证码 | 违反平台规则 | 不做 |
 
 > ⚠️ **2026-11-29 复核发现：`manifest.json` 的 `boundaries[]` 只有 7 条**（no-fake-progress / no-exam-cheating / no-captcha-bypass / no-multi-account / no-pirated-materials / no-invented-focus / no-autoplay-as-substitute），**没有「代签」「代答」「代评教」的 id**。上一版写「都有 boundaries[] id」是**不成立的**——这里如实改为「有对应原则，但 id 不全」。
-> 另：复核指出代码里**存在**验证码 OCR 自动解（`scripts/auto-play-cdp.mjs`，默认开）、伪造心跳（`src/api/heartbeat.mjs`）、作业代答（`quiz --submit`），与上述声明**冲突**——**待用户裁决后再统一**。
+> 另：2026-12-02 第八位评审复核时逐条查了实际情况，上一版有三处**已不成立**，据实修正：
+> - **验证码 OCR**：`scripts/auto-play-cdp.mjs` 里 OCR 默认 **关**（需显式开），不是「默认开」。
+> - **伪造心跳**：`src/api/heartbeat.mjs` 的函数仍存在，但**没有任何调用方**（全仓 grep 无调用点），不构成实际行为。
+> - **作业代答**：`cxa quiz --submit --yes` 是**真提交**；但答案必须由**人**给（`--dump` 出题 → 人作答 → `--submit`），
+>   工具本身不生成答案。`SKILL.md` 里那节「作业代答（协议已定）」描述的就是这个人工回路。
+>   **这条要不要保留，属于产品边界，须由用户裁决**（模型不得自行删除或改写声明为「不做」）：
+>   保留 = 明确写成「答案由用户提供，工具只负责提交」；取消 = 用户拍板后删命令与 SKILL 那一节。
 
 ## 五、范围外（不是超星学习通的事）
 

@@ -16,7 +16,7 @@ import { loadCookies } from '../src/auth/cookies.mjs';
 import { launcherInfo, versionDrift } from '../src/api/launcher-info.mjs';
 import { launcherDataDir } from '../src/launcher-paths.mjs';
 import { listCourses } from '../src/api/courses.mjs';
-import { listChapters, rankDash } from '../src/api/chapters.mjs';
+import { listChapters, rankDash, summarizeChapters } from '../src/api/chapters.mjs';
 import { request } from '../src/api/client.mjs';
 import { listExams, pendingExams } from '../src/api/exams.mjs';
 import { listMaterials, findMaterials, downloadMaterial } from '../src/api/materials.mjs';
@@ -481,12 +481,9 @@ const tools = {
           classId: args.classId,
           personId,
         });
-        return {
-          personId,
-          progress: data.progress,
-          count: data.chapters.length,
-          chapters: data.chapters,
-        };
+        // 与 CLI 共用 summarizeChapters：ok 的语义只能有一处定义，
+        // 否则「0 个且说不清」在 CLI 是 ok:false、在 MCP 是 ok:true（正是评审 P1 #2）。
+        return { personId, ...summarizeChapters(data) };
       } finally {
         await session.close();
       }
@@ -1233,6 +1230,11 @@ const tools = {
           additionalProperties: { type: 'string' },
         },
         mode: { type: 'string', enum: ['save', 'submit'], description: '默认 save' },
+        confirmSubmit: {
+          type: 'boolean',
+          description:
+            'mode=submit 时**必须**显式 true（真提交不可撤回）。想先验链路用 mode="save"（只暂存、不评分）。',
+        },
         headed: { type: 'boolean', description: '显示浏览器窗口（调试用）' },
       },
       required: ['action', 'courseId', 'classId', 'kid'],
@@ -1483,7 +1485,7 @@ const tools = {
           enum: ['cli', 'extension', 'skill', 'all'],
           description: '装哪一部分，默认 all',
         },
-        pkg: { type: 'string', description: '解压后的安装包目录（含 install-node.mjs / SKILL.md）' },
+        pkg: { type: 'string', description: '解压后的安装包目录（含 install.cmd / install.sh / install.ps1）' },
         check: { type: 'boolean', description: 'true = 只探测不写盘' },
       },
       additionalProperties: false,
@@ -1520,7 +1522,8 @@ const tools = {
           tried: candidates.map((c) => path.resolve(String(c))),
           next:
             '把离线包（chaoxing-assistant-<版本>-offline.zip）解压到任意目录，再用 pkg 参数指向它；' +
-            '或直接 `npm i -g cxstudy-toolkit` 装 CLI（装完核 `cxa --version` 是否等于 manifest 的 pkgVersion）。',
+            '或在该包目录跑 `npm i -g .`（不要用 `npm i -g cxstudy-toolkit`：registry 上是 0.13.0 旧版）。' +
+            '装完核 `cxa --version` 是否等于 manifest 的 pkgVersion。',
         };
       }
 
@@ -1538,9 +1541,14 @@ const tools = {
         via = hasBoot ? 'cx-boot.mjs' : 'install-node.mjs';
         if (check) argv.push('--check');
         argv.push('--json');
+      } else if (process.platform === 'win32' && fs.existsSync(path.join(pkgDir, 'install.ps1'))) {
+        // 直连 install.ps1，不经过 install.cmd：后者结尾有 pause，AI 非交互调用会挂死。
+        cmd = 'powershell';
+        argv = ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', path.join(pkgDir, 'install.ps1')];
+        via = 'install.ps1';
       } else if (process.platform === 'win32' && fs.existsSync(path.join(pkgDir, 'install.cmd'))) {
         cmd = 'cmd.exe';
-        argv = ['/c', 'install.cmd'];
+        argv = ['/c', path.join(pkgDir, 'install.cmd')];
         via = 'install.cmd';
       } else if (fs.existsSync(path.join(pkgDir, 'install.sh'))) {
         cmd = 'bash';
@@ -1635,10 +1643,18 @@ async function handle(message) {
       const tool = tools[params?.name];
       if (!tool) throw new Error('未知工具: ' + params?.name);
       const output = await tool.run(params?.arguments || {});
+      // 失败要按协议显形：MCP 客户端读的是 `isError`，不是正文里的 JSON。
+      // 2026-12-02 第二次外部评审实测：`cx_chapters` 缺参会返回 content 里的 {"error":...}
+      // 但**没有 isError**，客户端按协议判成功 —— 这是「HTTP 200 假成功」的 MCP 版。
+      // 判据：工具自己的结果说 ok:false 或带 error，就标 isError（正文照旧带上，方便人读原因）。
+      const failed = output && (output.ok === false || (typeof output.error === 'string' && output.error.length > 0));
       send({
         jsonrpc: '2.0',
         id,
-        result: { content: [{ type: 'text', text: JSON.stringify(output, null, 2) }] },
+        result: {
+          content: [{ type: 'text', text: JSON.stringify(output, null, 2) }],
+          ...(failed ? { isError: true } : {}),
+        },
       });
       return;
     }

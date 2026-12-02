@@ -24,7 +24,7 @@
 2. 装 Node.js 22+（`node --version` 确认）
 3. `cd` 进去，`node src/cli.mjs --version`
 4. **可选但推荐：`node scripts/selftest.mjs`** —— 包里有完整的 `test/` 与 `scripts/`，
-   它能自己把 28 项自检跑绿（含 846 条单测）。别人传给你的包，你可以自己验一遍再信。
+   它能自己把 29 项自检跑绿（含 886 条单测）。别人传给你的包，你可以自己验一遍再信。
 
 **不需要 `npm install`** —— 这个项目零第三方依赖。
 **这条自检是发版门的一部分**：离线包构建后会被解压、在无网络环境下真跑一次 selftest，
@@ -34,7 +34,7 @@
 
 ```bash
 node scripts/make-offline-zip.mjs
-# 产物：dist/chaoxing-assistant-<版本>-offline.zip
+# 产物：dist/release/<版本>/chaoxing-assistant-<版本>-offline.zip（唯一落点，dist 根不再留副本）
 ```
 
 **脚本会自动检查包里有没有敏感文件**（cookie、密钥、使用记录、推送配置），

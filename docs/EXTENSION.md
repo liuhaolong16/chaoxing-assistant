@@ -246,6 +246,11 @@ cxa ext alive           # 扩展真的在跑吗 + 当前页路径/解码对不�
 
 - **只在 Chrome / Edge 等 Chromium 浏览器可用**。Firefox 需要改 manifest 的 `browser_specific_settings`。
 - **页面结构改版会失效**。「下一节」按钮靠文本匹配，如果平台改名，需要同步改 `content.js` 里的 `findNextButton`。
+> **扩展与 CLI 的默认倍率不同，这是有意的，别当成 bug**：
+> 扩展 `content.js` 默认 **2x**（挂课场景，`manifest.json` 描述也写「自动 2 倍速」）；
+> `cxa play` / `cxa watch start` 默认 **1x**（有 `--rate` 可调）。
+> 两者是**独立入口**，改一个不会影响另一个；想统一就把扩展的 `CFG.rate` 改成 `1`（见下一条）。
+
 - **2 倍速是否被平台判异常尚未确证**。实测 2x 能正常记账，但不同学校/课程口径可能不同。介意的话把 `content.js` 顶部 `CFG.rate` 改成 `1`。
 - **扩展不做任何伪造上报**。它只是替你点播放、点下一节、调倍速和音量。
 

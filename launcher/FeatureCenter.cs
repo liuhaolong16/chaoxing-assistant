@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Drawing;
@@ -171,6 +171,8 @@ namespace CxStudyLauncher
                 new Item("错题本统计", "各掌握等级分布", "wrongs stats"),
                 new Item("收件箱 / 站内信", "标题 / 时间 / 发件人 / 已读统计", "inbox"),
                 new Item("收件箱 JSON", "给 AI 机器可读", "inbox --json"),
+                // 给「AI 小白」的那一格：点一下就把「该跟 AI 说什么」复制走（内容含真实本机路径与版本）
+                new Item("复制给 AI 的一段话", "粘进豆包/千问/WorkBuddy/Claude 就能用", "ai-card"),
             });
 
             var pageData = new TabPage("资料复习");

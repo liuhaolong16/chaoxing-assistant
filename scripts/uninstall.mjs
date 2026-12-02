@@ -84,7 +84,7 @@ if (IS_WIN) {
   if (exists) {
     items.push({
       kind: '计划任务',
-      detail: 'cxa-remind（每工作日 07:30 检查课表并提醒）',
+      detail: 'cxa-remind（每工作日 07:00–19:30 每 30 分钟检查课表并提醒）',
       remove: () => execFileSync('schtasks', ['/Delete', '/TN', 'cxa-remind', '/F'], { stdio: 'inherit' }),
       manual: 'schtasks /Delete /TN cxa-remind /F',
     });

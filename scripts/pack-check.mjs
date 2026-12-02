@@ -90,6 +90,10 @@ const checks = [
   ['包里有 CLI 入口 src/cli.mjs', names.includes('src/cli.mjs'), ''],
   ['包里有 MCP server mcp/server.mjs', names.includes('mcp/server.mjs'), ''],
   ['包里有 LICENSE', names.includes('LICENSE'), ''],
+  ['包里有 COMMERCIAL.md', names.includes('COMMERCIAL.md'), ''],
+  ['包里有 NOTICE.md', names.includes('NOTICE.md'), ''],
+  ['包里有商业授权书模板', names.includes('COMMERCIAL-LICENSE-TEMPLATE.md'), ''],
+  ['包里有 Node 许可证', names.includes('licenses/NODE-LICENSE.txt'), ''],
   ['包里有 SKILL（AI 客户端要用）', names.some((n) => n.endsWith('dsh/skills/cxstudy/SKILL.md')), ''],
   // llms.txt 第一条就是「先读 docs/AI-安装引导.md」——包里有这个文件，那句话才成立
   ['包里有 docs/AI-安装引导.md', names.includes('docs/AI-安装引导.md'), ''],

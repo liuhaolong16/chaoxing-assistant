@@ -17,16 +17,28 @@
 
 ### 本项目不做的事
 
-以下行为**不在本项目范围内，也不提供相关代码**：
+以下行为**不在本项目的交付面内**——`cxa` 的 46 个命令与 29 个 MCP 工具都不含这些能力，
+作者也不主张、不推荐用它们：
+
+> ⚠️ 但要说实话：**仓库与发布包里确实带着两份早期实验脚本和一个协作模板**，
+> 它们含验证码 OCR 与「真人属性心跳」代码（默认关闭，需显式开关）。
+> 见下方「关于历史遗留脚本与模板」——这是「保留历史证据」，不是「推荐使用」。
 
 1. 直接调用接口伪造「已完成」状态或学习时长
-2. 绕过验证码、设备指纹检测、行为风控（**历史脚本 `auto-play-cdp` / `run-course` 里对应的 OCR 与心跳代码已默认关闭**，见下方「关于两个历史遗留脚本」）
+2. 绕过验证码、设备指纹检测、行为风控（**历史脚本 `auto-play-cdp` / `run-course` 里对应的 OCR 与心跳代码已默认关闭**，见下方「关于历史遗留脚本与模板」）
 3. 替换或篡改将要提交给平台的任何数据
 4. 多账号批量操作、账号代练
 
-### 关于两个历史遗留脚本（2026-11-29 说明）
+### 关于历史遗留脚本与模板（2026-11-29 说明，2026-12-02 补 `workbuddy/`）
 
-`scripts/auto-play-cdp.mjs` 与 `scripts/run-course.mjs` 是**早期实验脚本，不在 CLI（`cxa`）的 45 个命令里**。
+随包有 **4 个文件**带相关能力，都不在 CLI（`cxa`）的 46 个命令里，也没有被 `cxa` 或 MCP 工具 import：
+
+- `scripts/auto-play-cdp.mjs`、`scripts/run-course.mjs`（早期实验脚本）
+- `src/api/heartbeat.mjs`（向 `detect.chaoxing.com/api/monitor` 发「真人属性」心跳；
+  只有历史脚本会调用，`cxa` 与 MCP 都不 import）
+- `workbuddy/captcha-helper.template.mjs`（截图 → 视觉 API → 写答案的**模板**；
+  不填 API key 不工作，配套说明见 `docs/CAPTCHA-AI-HELP.md`）
+
 它们包含验证码 OCR 与「真人属性心跳」两段代码——**默认关闭**，只有显式传 `--ocr` / `--heartbeat` 才启用。
 上面的「不做」清单指**本项目的主张与交付面**：`cxa` 命令与 MCP 工具都不含这两项。
 历史脚本里保留这段代码是为了**不销毁历史证据**，不是推荐使用；若你不需要它们，删掉整个文件即可。
@@ -46,7 +58,7 @@
 
 ### 许可证意义上的
 
-本项目以 MIT 协议发布，作者不对使用后果提供任何担保。
+本项目自 0.23.4 起适用 [`LICENSE`](LICENSE) 中的《CXSTUDY TOOLKIT 授权条款 v1.0》：个人自用免费；对外分发和商业使用需作者书面授权。0.23.3 及之前以 MIT 发布的副本继续适用 MIT。作者不对使用后果提供任何担保。
 
 ---
 
@@ -56,13 +68,20 @@ This toolkit is a **personal study-management and browser-automation tool** for 
 
 **Read this first**:
 
-> **Whether a task point becomes "completed" depends on which browser runs it.**
-> The CLI (headless or headed) plays the video but Chaoxing does **not** credit it — the browser lacks the course-scoped cookies the platform issues.
-> The `extension/` loaded into **your own logged-in browser** **does** get credited.
+> **Whether a task point becomes "completed" depends on which browser runs it** — and on that browser having the
+> course-scoped cookies Chaoxing issues (`<courseid>enc / ut / cpi / t`).
+> `cxa play` (CLI, headless or headed) **can** get credited: measured 2026-11-28, platform counter 38 → 43.
+> The `extension/` loaded into **your own logged-in browser** also works and shows a live overlay.
+> Both still play in real time — no claim of "finish a whole course overnight" is true.
 > See [docs/PROGRESS-FINDINGS.md](docs/PROGRESS-FINDINGS.md) for the measurements.
 > No claim of "finish a whole course overnight" is true — the video still plays in real time.
 
-Out of scope (no code is provided for these):
+Out of scope for the delivered surface (`cxa`'s 46 commands and the 29 MCP tools contain none of these;
+the author does not endorse or recommend them):
+
+> To be precise: the repository and release bundles **do** carry two early experimental scripts,
+> one collaboration template, and the heartbeat module (all disabled by default, explicit switches required).
+> See "Legacy scripts and template" below.
 
 1. Calling internal endpoints to fabricate completion status or study time
 2. Bypassing CAPTCHA, device fingerprinting, or behavioural risk control
@@ -71,4 +90,4 @@ Out of scope (no code is provided for these):
 
 You are responsible for complying with your institution's academic-integrity policy and the platform's terms of service. Credentials are stored locally at `~/.cxstudy-toolkit/` and are the user's responsibility to protect.
 
-Released under the MIT License, without warranty of any kind.
+Starting with 0.23.4, this project is governed by the CXSTUDY TOOLKIT License v1.0 in [`LICENSE`](LICENSE): personal use is free; redistribution and commercial use require prior written permission from the author. Copies released under the MIT License up to 0.23.3 remain under MIT. No warranty of any kind is provided.

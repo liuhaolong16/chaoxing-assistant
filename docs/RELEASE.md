@@ -46,14 +46,48 @@ npm version patch      # 0.12.0 → 0.12.1
 
 # 3. 推上去
 git push --follow-tags
+
+## 四个产物：CLI / 启动器 / 离线包 / Release 附件
+
+> 2026-12-02 由接手视角的评审补写：原手册只覆盖 npm publish，
+> 桌面产物与 GitHub Release 附件**只存在于 `release:preflight` 的输出里**，没人索引它们。
+
+`npm run release:preflight` 会把要发的**全部**产物列出来（6 门预检 + 联网后的 6 步清单）。
+下面是人读版：
+
+| # | 产物 | 怎么生成 | 发到哪 |
+|---|---|---|---|
+| 1 | npm 包 | `npm publish`（见上文 Trusted Publisher） | npm registry |
+| 2 | 启动器 zip | `node scripts/build-launcher.mjs` → `dist/cxstudy-launcher-<ver>.zip` | GitHub Release 附件 |
+| 3 | 安装包 exe | 同上（同一次构建产出 setup.exe） | GitHub Release 附件 |
+| 4 | 离线包 | `node scripts/make-offline-zip.mjs` → `dist/release/<ver>/*-offline.zip` | GitHub Release 附件 |
+
+发布前两条硬规矩（都是实测踩出来的）：
+
+1. **tag 必须指向「要发的那棵树」**。若 `v<ver>` 已存在但其后又有提交而版本号没变，
+   `release:preflight` 会打绿勾「这版发过了」——**那是个坑**：
+   `git rev-list --count v<ver>..HEAD` 必须为 0 才能发；不为 0 就先 bump 版本或重打 tag
+   （`git tag -d v<ver> && git tag v<ver>`，**只在未推送前**；已推送要发新版本号，别 clobber）。
+2. **分支要先有 upstream**，否则清单第一步 `git push` 直接 fatal：
+   `git push --set-upstream origin <分支>`（一次性），或确认 `git rev-parse --abbrev-ref @{u}` 有输出。
+
+发布后自检（跨边界，不看本地文件）：
+
+```bash
+gh release view v<ver> --json assets -q '.assets[].name'   # 四个附件都在？
+# 再去 npm 页面看 cxa 的版本号是不是新号（这条故意不写成命令，避免被「文档命令存在性」门误判成 cxa 的子命令）
+```
+
+若「本地绿、线上旧」，按 `docs/RELEASE.md` 的故障表处理；**别只重跑 preflight**——它查的是本地。
+
 ```
 
 推上去之后 Actions 里的 **publish** 会依次做：
 
 | 步骤 | 判据 |
 |---|---|
-| 单测 | 846 条（CI 上 4 条集成检查会显形为 skip，不算失败） |
-| 自检 | 28 项 |
+| 单测 | 878 条（CI 上 4 条集成检查会显形为 skip，不算失败） |
+| 自检 | 29 项 |
 | 文档断链 / 凭据扫描 / 仓库地址 / 打包预检 | 各 1 道 |
 | **版本一致性** | **tag 必须等于 `package.json` 的 version**，否则直接拒发 |
 | 发布 | `npm publish --provenance`（OIDC 身份 + 来源证明） |

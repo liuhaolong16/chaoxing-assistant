@@ -3,6 +3,20 @@
 > 把学习通里的「上课、考试、作业、课件、通知」整理出来，后台播放过任务点（**真实播放，不是刷课**），说一句「我要考试了」就出一份备考档案。
 >
 > 命令行 `cxa`（旧别名 `cxstudy`）· 也可作为 MCP server 被任何 AI 客户端调用。
+>
+> **授权**：个人自用免费；对外分发、机构部署、商业售卖、SaaS、白标/OEM 需作者书面授权。见 [`COMMERCIAL.md`](COMMERCIAL.md)。
+
+---
+
+## 版本与授权
+
+| 版本 | 适合谁 | 费用 | 分发 / 商用 |
+|---|---|---|---|
+| 个人版 | 学生本人自用 | 免费 | 不可对外分发、不可商用 |
+| 商业分发版 | 向客户/用户提供安装包或下载 | 按范围报价 | 需书面授权 + 授权编号 |
+| 机构/白标版 | 机构内部、OEM、SaaS | 定制报价 | 需书面授权 + 保留署名 |
+
+0.23.3 及之前以 MIT 发布的副本继续适用 MIT；0.23.4 起适用新的授权条款。
 
 ---
 
@@ -35,20 +49,29 @@
 
 ## 30 秒开始
 
+**最省事的一条路**：去 [Releases](https://github.com/liuhaolong16/chaoxing-assistant/releases) 下载
+`cxstudy-setup-<版本>.exe`，双击装完比走命令行少一半步骤（装完桌面会有 `Launcher.exe`）。
+
+想用命令行的话（三行，Windows / macOS / Linux 都一样）：
+
 ```bash
 git clone https://github.com/liuhaolong16/chaoxing-assistant.git
 cd chaoxing-assistant
 node src/cli.mjs setup        # 环境 → 登录 → 验证 →（可选）提醒/推送
 ```
 
+> **注意 `main` 是开发线**，可能落后于最新发布。装完先看一眼版本：
+> `node src/cli.mjs --version`。想跟发布版一致，就在 Releases 页面照版本号检出，
+> 例如 `git fetch --tags && git checkout v0.23.7`（把版本号换成页面上最新的那个）。
+
 登录后立刻能用的最主要功能是**后台播放过任务点**（真实播放，不是刷课）：
 
 ```bash
 node src/cli.mjs courses                              # 拿 cid / clz
-node src/cli.mjs play --cid <id> --clz <id> --rate 2  # 默认后台 headless（屏幕看不见）；加 --headed 才把窗口显示出来
+node src/cli.mjs play --cid <id> --clz <id>            # 默认 1x、后台 headless（屏幕看不见）；加 --rate 2 提速，加 --headed 把窗口显示出来
 ```
 
-**新人只需读 [QUICKSTART.md](QUICKSTART.md)（70 行内）**；提醒/推送都是可选项，不要也能用。
+**新人只需读 [QUICKSTART.md](QUICKSTART.md)（70 行内）**；**完全不想碰命令行的人读 [docs/新手三步.md](docs/新手三步.md)**（双击装 → 窗口里点登录 → 装一次扩展，全程不开黑窗口）；提醒/推送都是可选项，不要也能用。
 细节按需查：[命令手册](dsh/skills/cxstudy/SKILL.md) · [能力边界](AGENT-CONTRACT.md) · [提醒两条路](docs/REMIND-DELIVERY.md)
 
 > **必须在本机跑**：`play` / `auth login` 用的是**你电脑上的 Chrome/Edge**，不用云端虚拟桌面。
@@ -94,13 +117,13 @@ node src/cli.mjs play --cid <id> --clz <id> --rate 2  # 默认后台 headless（
 | 自检 | 登录/课程/章节/统计/签到 各跑一次真实请求 | `cxa doctor` |
 | 交卷留底（防崩） | 提交前自动把「答案 + 入口」存本地 → 崩了用 `--answers <留底>` 重放，不用重想 | `cxa quiz --submit ... --yes`（留底自动） |
 
-> **表里是常用场景，不是全部命令**：另有 9 个没列——`setup`（环境+登录向导）、`remind`（提醒）、`inbox`（站内信）、`digest`（课件→复习手册）、`quiz`（取题/提交）、`library`（学校数据源）、`audit`（文档一致性）、`heal`（自愈预演）、`feedback`（标记用得对/错）。无参运行 `cxa` 或看 `dsh/skills/cxstudy/SKILL.md` 有完整说明。
+> **表里是常用场景，不是全部命令**：完整清单看 `cxa --help` 与 `dsh/skills/cxstudy/SKILL.md`（这两处由代码生成，不会漂）。表里没出现、但常被问到的有：`setup`（环境+登录向导）、`remind`（提醒）、`inbox`（站内信）、`ai-card`（把「该跟 AI 说什么」打出来）、`mcp-config`（接入 AI 客户端的 JSON）、`audit`（文档一致性）、`heal`（自愈预演）、`library`（学校数据源）。
 
-**45 个命令，29 个 MCP 工具，846 条单测，28 项自检。**
+**46 个命令，29 个 MCP 工具，886 条单测，29 项自检。**
 
 > **拉不下 GitHub？**（没有加速工具 / 公司网络 / 只想要个 zip）
 > 看 [`docs/INSTALL-WITHOUT-GH.md`](docs/INSTALL-WITHOUT-GH.md) —— 三条路：离线包 / 镜像站 / jsDelivr 单文件。
-> 有仓库的人跑 `node scripts/make-offline-zip.mjs` 能打一个 **365 KB** 的离线包传给别人；
+> 有仓库的人跑 `node scripts/make-offline-zip.mjs` 能打一个 **约 1.6 MB** 的离线包传给别人；
 > 跑 `node scripts/mirror-push.mjs --to <镜像地址>` 能推一份到 Gitee/GitCode。
 
 ---
@@ -109,7 +132,8 @@ node src/cli.mjs play --cid <id> --clz <id> --rate 2  # 默认后台 headless（
 
 ```bash
 # 方式 A：全局装（推荐）
-npm install -g github:liuhaolong16/chaoxing-assistant
+# 装「某个已发布的版本」而不是默认分支（默认分支可能落后）：
+npm install -g github:liuhaolong16/chaoxing-assistant#v0.23.7
 
 # 方式 B：clone 后直接用
 git clone https://github.com/liuhaolong16/chaoxing-assistant.git
@@ -132,6 +156,8 @@ install.cmd
 |---|---|
 | `cxstudy-setup-<ver>.exe` | 双击 → 点「开始安装」→ 桌面/开始菜单出现「超星小助手」 |
 | `cxstudy-launcher-<ver>.zip` | 便携版，解压双击 `Launcher.exe` |
+| `chaoxing-assistant-<ver>-windows.zip` | **普通 Windows 一键包**：里面只有 `cxstudy-setup-<ver>.exe` + 说明，双击安装 |
+| `chaoxing-assistant-<ver>-offline.zip` | **源码/CLI 包**，给 AI / 开发者 / macOS / Linux；不含 exe |
 
 - 图标/名称：窗口、任务栏、桌面快捷方式统一叫「超星小助手」，自带书本+播放键图标（`launcher/assets/app.ico`）。
 - 登录二选一：扫码（拉起浏览器用学习通 App 扫）或保存账号密码（密码只走 stdin，引擎用 DPAPI 加密存本机）。
@@ -144,7 +170,7 @@ install.cmd
 - 固定入口：`cxa agent --json` 看现状（版本/pid/已选课/播放进度/cli/node/事件路径/推送主机），MCP 工具 `cx_launcher` 同源。
 
 ```bash
-# 静默安装（AI 可驱动）；默认探测 D 盘 → E 盘，装到 <盘>:\cxstudy-app
+# 静默安装（AI 可驱动）；默认探测 D 盘 → E 盘，装到 <盘>:\DeepSeek\cxstudy-app
 cxstudy-setup-<ver>.exe --silent --dest D:\某个目录
 ```
 
@@ -419,8 +445,8 @@ cxa exam --course <名> [--out <目录>] [--json]
 
 ```bash
 cxa play --cid <id> --clz <id>
-cxa play --dry-run          # 只看会播什么
-cxa play --rate 2           # 倍速
+cxa play --dry-run          # 只看会播什么（什么都没改之前先看这个）
+cxa play --rate 2           # 可选：2 倍速（默认 1x；平台会记录倍率，自己权衡）
 ```
 
 ### 推送
@@ -446,7 +472,7 @@ node scripts/selftest.mjs    # 全量自检（语法/单测/密钥/命令/MCP/�
 
 - **不做考试中的实时答题**（那是作弊；考前复习档案才是本工具做的事）
 - **不伪造**任务点完成状态或学习时长
-- **不绕过**验证码、设备指纹、行为风控
+- **不绕过**验证码、设备指纹、行为风控（**交付面**如此：`cxa` 与 MCP 工具都不含；随包保留的早期脚本含相关代码但默认关闭，见 [DISCLAIMER.md](DISCLAIMER.md)）
 - 不做多账号批处理
 - 不维护题库服务器、不分发盗版教材
 - **不编造"复习重点"**——没有考纲时只能编，编出来的会把复习方向带偏。给**分级证据**是另一回事（那是可核对的）
@@ -460,7 +486,7 @@ node scripts/selftest.mjs    # 全量自检（语法/单测/密钥/命令/MCP/�
 记账需要四个条件同时成立：
 
 1. **从 `studentcourse` 章节列表点击进入** —— 直接跳 `cards` 不记账
-2. **`enc` 是客户端 MD5 签名**，不是服务端发的
+2. **`enc` 必须用服务端 302 现生成的那个**（见 `src/browser/player.mjs` 的 `startPlayback`）。客户端那套 `MD5(courseid&puid&salt)` 是**另一个值**，拿来请求会得到「无效的参数」——`src/api/enc.mjs` 里的 `computeEnc` 只用于复刻客户端链接、生产取页面**不用**它
 3. **真实 Chrome profile + cookies**（无痕/临时 profile 的 cookie 不完整）
 4. **关掉后台节流**（否则后台标签页被降频到 1Hz）
 
@@ -476,14 +502,15 @@ node scripts/selftest.mjs    # 全量自检（语法/单测/密钥/命令/MCP/�
 
 ## 文档索引
 
-### 交付层（给其他 AI 客户端看，四份互相引用）
+### 交付层（给其他 AI 客户端看，互相引用）
 
 | 文档 | 给谁 | 讲什么 |
 |---|---|---|
 | [`QUICKSTART.md`](QUICKSTART.md) | **人 + 任何 AI** | **入口**：70 行内跑通装→登录→验证→后台播放→（可选）提醒 |
 | [`AGENT-CONTRACT.md`](AGENT-CONTRACT.md) | **所有 AI** | **契约**：能力边界、决策树、五个必踩的坑、演进规则 |
 | [`manifest.json`](manifest.json) | **机器** | 能力清单（JSON）：命令、MCP 工具、参数、`kind`、弃用、边界 |
-| [`dsh/skills/cxstudy/SKILL.md`](dsh/skills/cxstudy/SKILL.md) | **DSH** | 技能：45 条命令什么时候用、坏了怎么查 |
+| [`dsh/skills/cxstudy/SKILL.md`](dsh/skills/cxstudy/SKILL.md) | **DSH** | 技能：46 条命令什么时候用、坏了怎么查 |
+| [`docs/ERROR-SOLUTIONS.md`](docs/ERROR-SOLUTIONS.md) | **人 + 任何 AI** | **错误库**：按症状查、迭代以来的真实坑、报错收集模板 |
 | [`llms.txt`](llms.txt) | **任何 AI** | 索引：想做什么 → 读哪份（不再复述操作细节） |
 
 `CLAUDE.md` / `.cursorrules` / `GEMINI.md` 是三个客户端的导流文件（各一行，指向契约）。
@@ -524,14 +551,14 @@ src/
     schedule.mjs    课表（日期推算 + .ics 导出）
     quiz.mjs        章节测验
     job.mjs         任务点（含 enc 签名）
-    heartbeat.mjs   真人属性心跳
+    heartbeat.mjs   真人属性心跳（**只有历史脚本用，cxa 与 MCP 都不 import**）
   auth/       凭据（cookie 落盘、交互登录）
   browser/    CDP、播放器、Chrome 定位
   gates/      判据门
   notify/     推送通道（5 个）+ 配置
   study/      备考档案（聚合 + 章节识别 + 证据分级）
   paths.mjs   配置目录解析（CXA_HOME）
-  cli.mjs     CLI 入口（45 个子命令）
+  cli.mjs     CLI 入口（46 个子命令）
 mcp/server.mjs  MCP server（stdio，  29 个工具）
 scripts/        独立脚本（自检 / 开箱向导 setup / 装提醒 install-remind / 夹具生成 / 播放器 / 探测）
 test/           单测 + fixtures（真实响应裁剪，不是手写理想 HTML）
@@ -545,7 +572,7 @@ llms.txt            索引：想做什么 → 读哪份
 CLAUDE.md / .cursorrules / GEMINI.md   三个客户端导流（各一行）
 dsh/skills/cxstudy/SKILL.md            DSH 技能
 extension/      浏览器扩展（另一条记账路径）
-workbuddy/      跨客户端协作模板（验证码/答题）
+workbuddy/      跨客户端协作模板（含验证码/答题模板，需自填 API key，默认不工作）
 ```
 
 **零第三方依赖**——只用 Node 22 自带能力。
@@ -555,7 +582,7 @@ workbuddy/      跨客户端协作模板（验证码/答题）
 ## 开发
 
 ```bash
-node scripts/selftest.mjs     # 全量自检（28 项，改完代码先跑这个）
+node scripts/selftest.mjs     # 全量自检（29 项，改完代码先跑这个）
 node --test test/*.test.mjs   # 只跑单测
 node scripts/scan-secrets.mjs # 只跑密钥扫描
 ```
@@ -564,10 +591,18 @@ node scripts/scan-secrets.mjs # 只跑密钥扫描
 
 1. **夹具必须是真实响应裁剪**，不能手写理想 HTML——那样只能证明"正则匹配我编的结构"
 2. **中文文本只用 edit/write 改**，不要用 PowerShell 回写（会双层破坏）
-3. **改了命令必须同步 `manifest.json`**，否则自检第 28 项（交付层一致性门）会红
+3. **改了命令必须同步 `manifest.json`**，否则自检第 29 项（交付层一致性门）会红
 
 ---
 
-## 许可证
+## 授权与商业使用
 
-MIT。见 [`LICENSE`](LICENSE)。使用前请读 [`DISCLAIMER.md`](DISCLAIMER.md)。
+个人自用免费。对外分发、机构内部部署、收费服务、SaaS、白标/OEM、随商品或服务搭售，必须事先取得作者的书面授权，并展示授权编号和署名声明。
+
+- 授权条款：[`LICENSE`](LICENSE)
+- 商业授权与申请流程：[`COMMERCIAL.md`](COMMERCIAL.md)
+- 版权与第三方说明：[`NOTICE.md`](NOTICE.md)
+- 商业授权书模板：[`COMMERCIAL-LICENSE-TEMPLATE.md`](COMMERCIAL-LICENSE-TEMPLATE.md)
+- 使用前必读：[`DISCLAIMER.md`](DISCLAIMER.md)
+
+0.23.3 及之前以 MIT 发布的副本继续适用 MIT；MIT 许可证不可撤回。

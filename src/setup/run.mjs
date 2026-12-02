@@ -132,7 +132,7 @@ export async function runSetupWizard(argv = []) {
       say('  登录通了，下面这些现在就能用（提醒/推送都是**可选**的，不做也不影响它们）：');
       say('');
       say('   ① 刷课过任务点 —— 本项目最主要的功能');
-      say('      有头真实浏览器、静默连播、可用 --rate 2 二倍速');
+      say('      有头真实浏览器、静默连播；默认 1x，要快可加 --rate 2（平台会记倍率，自己权衡）');
       say('        cxa play --cid <id> --clz <id>            （要 cid/clz 就先跑 cxa courses）');
       say('        cxa play --cid <id> --clz <id> --rate 2   （2 倍速；平台可能记录倍率，自己权衡）');
       say('      ⚠ 它只替你播，**不伪造任何任务点/时长**；播了没涨进度先跑 cxa check 看缺哪条。');
@@ -214,7 +214,7 @@ export async function runSetupWizard(argv = []) {
       say('');
       say('明天会发生什么：');
       if (d === 'A' && state.steps.install.status === 'ok') {
-        say('  · 工作日 07:30–19:30 每小时查一次，课开始前 30 分钟内推到你手机');
+        say('  · 工作日 07:00–19:30 每 30 分钟查一次，课开始前 40–70 分钟推到你手机');
         say('  · 电脑关机/睡眠期间不推，这段期间的提醒不补发');
       } else {
         say('  · 手机日历里已有一份课表，系统会提前 10 分钟响');
@@ -251,7 +251,7 @@ export async function runSetupWizard(argv = []) {
     const id = nextStepId(state);
     if (!id) break;
     if (OPT.onlyStep && id !== OPT.onlyStep) {
-      state = mark(state, id, 'skip', { why: 'only-step-mode' });
+      state = mark(state, id, 'skip', { why: 'not-run-this-invocation' });
       continue;
     }
     say(renderStep(stepById(id)));
@@ -277,13 +277,26 @@ export async function runSetupWizard(argv = []) {
   if (OPT.json) {
     console.log(JSON.stringify({ ...toJson(state), elapsedMs: Date.now() - startedAt, dryRun: OPT.dryRun }, null, 2));
   } else {
-    say(progressLine(state));
+    // 「本次跑了什么」与「整个向导到哪了」是两件事：
+    // 用 --step 只跑一步时，不能把整体进度（例如 7/7）当成本次结果报出来。
+    if (OPT.onlyStep) {
+      say('本次只跑了第「' + stepById(OPT.onlyStep).title + '」这一步。整个向导：' + progressLine(state));
+    } else {
+      say(progressLine(state));
+    }
     say(
       nextStepId(state)
         ? '还没走完：按上面的提示处理，然后重跑本向导即可（已完成的步骤会自动跳过）。'
-        : '全部完成 ✓',
+        : OPT.onlyStep
+          ? '这一步做完了 ✓'
+          : '全部完成 ✓',
     );
   }
   if (rl) rl.close();
+  // 只跑一步（--step）时，退出码看这一步的结果，而不是「整个向导还没走完」。
+  if (OPT.onlyStep) {
+    const one = state.steps[OPT.onlyStep];
+    return one && one.status === 'ok' ? 0 : 1;
+  }
   return nextStepId(state) ? 1 : 0;
 }

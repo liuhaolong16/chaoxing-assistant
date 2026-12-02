@@ -37,7 +37,7 @@ test('durationArg 必须给 H:mm（"12:00"），不能给裸小时——schtasks
 test('isPathSafe：空格和中文都不安全（这两类会让 schtasks/cmd 出问题）', () => {
   assert.equal(isPathSafe('E:\\DeepSeek\\cxstudy'), true);
   assert.equal(isPathSafe('C:\\a b\\x.bat'), false, '含空格');
-  assert.equal(isPathSafe('D:\\deep seek工作区3\\x.bat'), false, '含空格+中文');
+  assert.equal(isPathSafe('D:\\有 空格\\x.bat'), false, '含空格+中文');
   assert.equal(isPathSafe('D:\\工作区\\x.bat'), false, '含中文');
   assert.equal(isPathSafe(''), false);
   assert.equal(isPathSafe(null), false);
@@ -57,7 +57,7 @@ test('pickRunnerDir：优先用指定的安全目录，全不安全时如实报�
 test('preflight：任何一条路径不安全都要点名，不能静默装', () => {
   const bad = preflight({
     nodePath: 'C:\\Program Files\\nodejs\\node.exe',
-    cliPath: 'D:\\deep seek工作区3\\cxstudy-toolkit\\src\\cli.mjs',
+    cliPath: 'D:\\有 空格\\proj\\src\\cli.mjs',
     logPath: 'E:\\DeepSeek\\cxstudy\\remind.log',
     runDir: 'E:\\DeepSeek\\cxstudy',
   });

@@ -2,24 +2,29 @@
 
 > **这份文件是给 AI 读的契约，不是产品介绍。**
 > 人读请看 `README.md`；只想要一句话定位请看 `llms.txt`；要机器解析请看 `manifest.json`。
+>
+> **授权**：个人自用免费；对外分发、机构部署、商业使用需作者书面授权（`COMMERCIAL.md`）。0.23.3 及之前的 MIT 副本继续有效。
 
 **版本三元组**（AI 需要比对时用它，不用读全文）：
 
 ```
-pkgVersion      0.23.1    ← 项目版本（与 package.json / manifest.json 同步）
+pkgVersion      0.23.7    ← 项目版本（与 package.json / manifest.json 同步）
 contractVersion 1.5.0     ← 本契约版本。它变了 = 约定变了，要重读
 schemaVersion   1         ← manifest.json 的结构版本
 ```
 
-**包内路径约定**（离线包与仓库结构不同，照这张表找）：
+**包内路径约定**（离线包 = 仓库的**纯拷贝**，没有 `toolkit/` 这一层）：
 
 | 东西 | 离线包内 | 仓库内 |
 |---|---|---|
-| 技能说明 | `SKILL.md`（包根） | `dsh/skills/cxstudy/SKILL.md` |
-| 能力清单 / 本契约 / llms | `toolkit/manifest.json`、`toolkit/AGENT-CONTRACT.md`、`toolkit/llms.txt` | 仓库根同名 |
-| 命令实现 | `toolkit/src/cli.mjs`（cwd 要在 `toolkit/`） | `src/cli.mjs` |
-| 脚本 | `toolkit/scripts/*`（cwd 要在 `toolkit/`） | `scripts/*` |
-| 文档 | `docs/` 仅 5 份（功能清单/架构说明/排障/宿主适配/AI-安装引导） | `docs/` 全量 |
+| 技能说明 | `dsh/skills/cxstudy/SKILL.md` | 同（同一路径） |
+| 能力清单 / 本契约 / llms | `manifest.json`、`AGENT-CONTRACT.md`、`llms.txt`（都在**包根**） | 同 |
+| 命令实现 | `src/cli.mjs`（cwd 在**包根**；`node src/cli.mjs --version`） | 同 |
+| 脚本 | `scripts/*`（cwd 在**包根**） | 同 |
+| 文档 | `docs/` 全量（含 8 份 `AI-CLIENTS/` 卡片、`新手三步.md`、`TROUBLESHOOTING.md`） | 同，且比包里多出扩展/进展等仓内文档 |
+
+> 2026-12-02 更正：此前这张表写成「`toolkit/manifest.json`、`toolkit/src/cli.mjs`」，那是**启动器内嵌包**（`cxstudy-launcher-*.zip` 里的 `cxstudy-assistant\toolkit\`）的布局，
+> 不是 `chaoxing-assistant-<ver>-offline.zip` 的布局；照旧版找会**必然找不到**。判断办法：包根有 `package.json` 就是本表这种平铺结构。
 
 ---
 
@@ -113,7 +118,7 @@ AI 能直接用的结构化材料；能后台播放视频过任务点；能按�
 | **MCP** | 客户端支持 MCP（Claude Code / Cursor / WorkBuddy / 千问桌面端） | `node mcp/server.mjs`（stdio） |
 | **文件协议** | 客户端只能读写文件 | `.captcha-tmp/`、`.cxstudy-questions/` 里的 JSON |
 
-**MCP 有 29 个工具，CLI 有 45 个命令**。差异见 `manifest.json` 的 `capabilities[]`
+**MCP 有 29 个工具，CLI 有 46 个命令**。差异见 `manifest.json` 的 `capabilities[]`
 （`cli` / `mcp` 字段哪个是 `null` 就是没这个入口）。
 
 ---
@@ -182,14 +187,14 @@ AI 能直接用的结构化材料；能后台播放视频过任务点；能按�
 | 播放了但进度没涨 | `cxa check` | 四条件链缺哪条（见第五节） |
 | 推送没收到 | `cxa notify test` | 看返回的业务码，不是 HTTP 状态 |
 | MCP 连不上 | `node mcp/server.mjs` | 手工发一个 `initialize` 看有没有回包 |
-| 怀疑项目坏了 | `node scripts/selftest.mjs` | 28 项（含交付层一致性门） |
-| **根本装不上** | 读 `docs/INSTALL-WITHOUT-GH.md`（仓库内；包里看 `docs/AI-安装引导.md`） | 三条路：离线包 / 镜像站 / jsDelivr（**只能下单文件，不能 clone**） |
+| 怀疑项目坏了 | `node scripts/selftest.mjs` | 29 项（含交付层一致性门） |
+| **根本装不上** | 读 `docs/INSTALL-WITHOUT-GH.md`（**包内也有**，`npm pack` 清单里可见） | 三条路：离线包 / 镜像站 / jsDelivr（**只能下单文件，不能 clone**） |
 
 **「装不上」是必须单独处理的一类**，不是「失败了看哪里」的子项：
 用户的网络环境（没有加速工具、公司防火墙、校园网）决定了他们**连代码都拿不到**。
 零依赖只解决「装完能跑」，**解决不了「怎么拿到」**。
 
-有仓库的人可以帮别人：`node scripts/make-offline-zip.mjs` 打一个 **365 KB** 的离线包
+有仓库的人可以帮别人：`node scripts/make-offline-zip.mjs` 打一个 **约 1.6 MB** 的离线包
 （自带 `README-FIRST.txt`，解压即用，两次扫描确保无凭据），或者
 `node scripts/mirror-push.mjs --to <Gitee/GitCode 地址>` 推一份镜像。
 

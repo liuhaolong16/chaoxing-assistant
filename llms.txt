@@ -1,9 +1,13 @@
 # cxstudy-toolkit · 给 AI 客户端的索引（llms.txt）
 
 > **先读 `docs/AI-安装引导.md`**（给 AI 的装载顺序）。
-> **要接你自己的客户端**（Claude Desktop / Cursor / VS Code / WorkBuddy / 千问 / 豆包）→ 读 `docs/AI-CLIENTS/` 里对应那份，配置可以照贴；它和 `cxa mcp-config --client <id>` 是同一份真源生成的。
-> 随包情况：npm 包含 7 份主docs + `docs/AI-CLIENTS/`；离线包包含全部 docs。标「仓库内」的文档不随包发布。
+> **要接你自己的客户端**（Claude Desktop / Cursor / VS Code / WorkBuddy / 千问 / 豆包）→ 读 `docs/AI-CLIENTS/` 里对应那份。
+> **注意：只有 Claude Desktop / Cursor / VS Code 三份是「可以照贴」的完整配置**；
+> WorkBuddy / 千问 / 豆包 给的是**通用 stdio 描述符**（字段名以各客户端为准，豆包还要求用它的「云电脑」跑本机命令），
+> 别把这三份当成可直接粘贴的 JSON。它们与 `cxa mcp-config --client <id>` 同源生成。
+> 随包情况：npm 包含 `package.json` 里 files 列出的那几份主 docs + `docs/AI-CLIENTS/`（以 files 为准，别数）；离线包包含全部 docs。标「仓库内」的文档不随包发布。
 > 本文件只是索引：告诉你「想做什么 → 读哪份」，不重复操作细节。
+> **授权**：个人自用免费；对外分发/机构部署/商业使用需书面授权 → `COMMERCIAL.md`；0.23.3 及之前的 MIT 副本继续有效。
 > 想要机器可读的能力清单，直接读 `manifest.json`（不用解析 Markdown）。
 
 ## 铁律（先看这条，再看别的）
@@ -26,8 +30,8 @@
 ```bash
 cxa setup                     # 新人向导：环境 → 登录 → 验证 → （可选）提醒/推送
 cxa auth status               # 任何异常先跑这个（90% 是登录态过期）
-cxa check                     # 现在能不能用（5 道判据门，红项带 evidence）
-node scripts/selftest.mjs     # 怀疑项目坏了（28 项，cwd=toolkit，空输出算失败）
+cxa check                     # 现在能不能用（6 道判据门，红项带 evidence）
+node scripts/selftest.mjs     # 怀疑项目坏了（29 项，cwd=toolkit，空输出算失败）
 ```
 
 ## 想做什么 → 读哪份
@@ -36,9 +40,10 @@ node scripts/selftest.mjs     # 怀疑项目坏了（28 项，cwd=toolkit，空�
 |---|---|
 | 装 / 登录 / 第一次跑通 | `docs/AI-安装引导.md`（包内） |
 | 每条命令什么时候用、坏了怎么查 | `dsh/skills/cxstudy/SKILL.md`（包内路径与仓库一致） |
-| 能力边界 / 决策树 / 必踩的坑 / 演进规则 | `AGENT-CONTRACT.md`（`toolkit/`） |
-| 机器可读能力清单（改命令必须同步） | `manifest.json`（`toolkit/`） |
+| 能力边界 / 决策树 / 必踩的坑 / 演进规则 | `AGENT-CONTRACT.md`（离线包/仓库根；启动器内嵌包才在 `toolkit/`） |
+| 机器可读能力清单（改命令必须同步） | `manifest.json`（离线包/仓库根；同上） |
 | 功能分组 / 排障症状表 / 架构（均包内） | `docs/FEATURE-MATRIX.md`、`docs/TROUBLESHOOTING.md`、`docs/ARCHITECTURE.md` |
+| **遇到报错 / 装不上 / 版本对不上 / 历史坑** | **`docs/ERROR-SOLUTIONS.md`（按症状查 + 历史档案，先读这份）** |
 | 宿主适配（仓库内，包里不带） | `docs/LOCAL-BROWSER-POLICY.md` |
 | 提醒/推送/备考（**仓库内，包里不带**） | `docs/REMIND-DELIVERY.md`、`docs/AUTO-INSTALL.md`、`docs/PUSH-GUIDE.md`、`docs/EXAM-PREP-PRIORITY.md` |
 

@@ -20,7 +20,7 @@ test('正斜杠与末尾斜杠都能处理', () => {
 });
 
 test('开发者模式（解压加载）→ null，不猜', () => {
-  assert.equal(extensionVersionFromPath('D:\\deep seek工作区3\\cxstudy-toolkit\\extension'), null);
+  assert.equal(extensionVersionFromPath('D:\\有 空格\\proj\\extension'), null);
 });
 
 test('两位版本号也认（0.3）', () => {

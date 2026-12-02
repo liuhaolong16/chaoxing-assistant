@@ -102,7 +102,7 @@ const EXCLUDE = [
   /\.zip$/i,
   /\.tgz$/i,
 ];
-const COPY_ENTRIES = ['src', 'scripts', 'docs', 'dsh', 'extension', 'mcp', 'share', 'workbuddy', 'test', 'package.json', 'manifest.json', 'AGENT-CONTRACT.md', 'llms.txt', 'README.md', 'QUICKSTART.md', 'CLAUDE.md', '.cursorrules', 'GEMINI.md'];
+const COPY_ENTRIES = ['src', 'scripts', 'docs', 'dsh', 'extension', 'mcp', 'share', 'workbuddy', 'test', 'licenses', 'package.json', 'manifest.json', 'AGENT-CONTRACT.md', 'llms.txt', 'README.md', 'QUICKSTART.md', 'CLAUDE.md', '.cursorrules', 'GEMINI.md', 'LICENSE', 'DISCLAIMER.md', 'COMMERCIAL.md', 'COMMERCIAL-LICENSE-TEMPLATE.md', 'NOTICE.md'];
 
 function copyTree(src, dst, relBase = '') {
   const st = fs.statSync(src);

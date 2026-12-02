@@ -142,7 +142,7 @@ export function rateOff(current, target, eps = 0.01) {
  *   2. 每 `intervalMs` 轮询一次，重抓 `<video>`（覆盖「元素被替换」）
  *   3. 把纠正次数与当前速率暴露到 `window.__cxaRateGuard`，供 CLI 报告「被平台打回 N 次」
  */
-export function rateGuardScript(target, { intervalMs = 800, maxFix = 500, windowMs = 5000 } = {}) {
+export function rateGuardScript(target, { intervalMs = 800, maxFix = 500, windowMs = 5000, mute = true } = {}) {
   const t = Number(target) || 1;
   // 注入脚本里不写注释：①减小 CDP 载荷 ②避免任何编码/转义风险（单测断言无中文）
   return `(function () {
@@ -151,6 +151,7 @@ export function rateGuardScript(target, { intervalMs = 800, maxFix = 500, window
     var MAX_FIX = ${Number(maxFix) || 500};
     var WINDOW_MS = ${Number(windowMs) || 5000};
     var INTERVAL = ${Number(intervalMs) || 800};
+    var WANT_MUTE = ${mute ? 'true' : 'false'};
     var g = window.__cxaRateGuard || (window.__cxaRateGuard = {});
     g.target = TARGET;
     g.intervalMs = INTERVAL;
@@ -180,7 +181,7 @@ export function rateGuardScript(target, { intervalMs = 800, maxFix = 500, window
     }
     function quiet(v) {
       try {
-        if (!v.muted || v.volume !== 0) { v.muted = true; v.volume = 0; g.mutes += 1; }
+        if (WANT_MUTE && (!v.muted || v.volume !== 0)) { v.muted = true; v.volume = 0; g.mutes += 1; }
       } catch (e) {}
     }
     function enforce(reason) {
@@ -248,7 +249,7 @@ export async function probePage(session) {
  * `resumeAt`：从第几秒接着播（被踢出重入时用）。0 表示从头。
  * 只在 duration 已知时做跳转，跳到 `duration - 2` 封顶，避免「跳过头直接判结束」。
  */
-export async function startPlayback(session, { rate = 1.0, jobid = '', resumeAt = 0 } = {}) {
+export async function startPlayback(session, { rate = 1.0, jobid = '', resumeAt = 0, mute = true } = {}) {
   const base = await session.evaluate(`(async () => {
     var want = ${JSON.stringify(String(jobid || ''))};
     window.__cxaVideoJob = want;
@@ -297,8 +298,8 @@ export async function startPlayback(session, { rate = 1.0, jobid = '', resumeAt 
         } catch (e) {}
       }
     }
-    v.muted = true;
-    v.volume = 0;
+    v.muted = ${mute ? 'true' : 'false'};
+    v.volume = ${mute ? 0 : 1};
     try { v.playbackRate = ${Number(rate) || 1}; } catch (e) {}
     try { await v.play(); } catch (e) { return 'rejected: ' + e.message; }
     return 'ok';
@@ -460,6 +461,8 @@ export async function playKnowledge(session, opts) {
     stallLimit = 12,
     /** 从第几秒接着播（被踢出后重入用；0 = 从头） */
     resumeAt = 0,
+    /** 是否静音（默认静音；--sound 时传 false） */
+    mute = true,
     onProgress,
   } = opts;
 
@@ -474,7 +477,7 @@ export async function playKnowledge(session, opts) {
     });
   }
 
-  const started = await startPlayback(session, { rate, jobid, resumeAt });
+  const started = await startPlayback(session, { rate, jobid, resumeAt, mute });
   if (started !== 'ok') {
     // 「目标视频还没加载出来」不是失败也不是完成，而是一个**显形的跳过**：
     // 同一知识点里第 2/3 个视频是懒加载，本轮拿不到就留给下一轮，别把它算成失败或成功。
@@ -569,7 +572,7 @@ export async function playKnowledge(session, opts) {
         // alive=false = timer 被页面清掉了。
         // 这正是「倍速掉回 1x」的真身：不是设不上，是**装完之后页面又刷新/清了定时器**。
         reinstallCount += 1;
-        await session.evaluate(rateGuardScript(rate)).catch(() => null);
+        await session.evaluate(rateGuardScript(rate, { mute })).catch(() => null);
         rateGuard = { target: rate, fixes: 0, lost: true };
       }
     }

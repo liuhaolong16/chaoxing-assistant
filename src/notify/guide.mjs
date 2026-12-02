@@ -95,7 +95,7 @@ const GUIDE_PUSHPLUS = `PushPlus 接入（推到微信，约 2 分钟，免费�
   **以你微信真的收到为准**，命令返回 ✓ 只说明服务端受理了。
 
 第 5 步 · 让"到点"自动用它
-  cxa remind --tick --window 30        # 手动跑一次确认内容对不对
+  cxa remind --tick --window 70        # 手动跑一次确认内容对不对
   然后按 cxa remind --schedule windows 打印的命令装计划任务
 
 常见失败（照这个顺序查）
@@ -116,7 +116,7 @@ const GUIDE_SERVERCHAN = `Server酱 接入（推到微信，和 PushPlus 二选�
 第 2 步 · 关注公众号「Server酱」
 第 3 步 · 在「SendKey」页面复制以 SCT 开头的那串
 第 4 步 · cxa notify setup --channel serverchan --key SCTxxxxx
-第 5 步 · cxa remind --tick --window 30  确认内容 → 按 --schedule 装计划任务
+第 5 步 · cxa remind --tick --window 70  确认内容 → 按 --schedule 装计划任务
 
 常见失败：SendKey 复制成别的字段（必须以 SCT 开头）、没关注公众号、
 免费条数用完（Server酱免费档每天有限）。`;

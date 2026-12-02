@@ -99,19 +99,61 @@ if (-not $linked) {
 
 # ---------------------------------------------------------------- 4. smoke
 Write-Step "smoke test ..."
-$smokeOk = $false
-try {
-  $null = & cxa 2>&1
-  $smokeOk = $true
-} catch {
-  $smokeOk = $false
-}
+$expected = (Get-Content -LiteralPath (Join-Path $Root 'package.json') -Raw -Encoding UTF8 | ConvertFrom-Json).version
 
-if ($smokeOk) {
-  Write-Ok "cxa responds"
-} else {
-  Write-Host "  [!] cxa did not respond" -ForegroundColor Yellow
+# 4a. Test the package source first: files intact, version is the package version.
+try {
+  $localVer = (& node (Join-Path $Root 'src\cli.mjs') --version).Trim()
+} catch {
+  Write-Bad "local CLI did not run: $($_.Exception.Message)"
   exit 4
+}
+if ($localVer -ne $expected) {
+  Write-Bad "local CLI version=$localVer, expected=$expected - package files are mixed"
+  exit 4
+}
+Write-Ok "local CLI $localVer"
+
+# 4b. Test the global entry written by npm link. Do not test bare cxa only:
+#     the receiver may still have an old cxa earlier in PATH (false green).
+$prefix = (& npm prefix -g).Trim()
+$globalCmd = Join-Path $prefix 'cxa.cmd'
+if (-not (Test-Path -LiteralPath $globalCmd)) {
+  Write-Bad "npm link did not create $globalCmd"
+  Write-Host "  run: npm link   (or use node `"$Root\src\cli.mjs`")" -ForegroundColor Yellow
+  exit 4
+}
+try {
+  $globalVer = (& $globalCmd --version).Trim()
+} catch {
+  Write-Bad "registered CLI did not run: $($_.Exception.Message)"
+  exit 4
+}
+if ($globalVer -ne $expected) {
+  Write-Bad "registered CLI version=$globalVer ($globalCmd), expected=$expected"
+  exit 4
+}
+Write-Ok "registered CLI $globalVer"
+
+# 4c. Bare cxa is a hint only, not a failure: a new terminal refreshes PATH.
+$bare = Get-Command cxa -ErrorAction SilentlyContinue
+if ($bare) {
+  try {
+    $bareVer = (& cxa --version).Trim()
+    if ($bareVer -ne $expected) {
+      Write-Bad "PATH still resolves cxa to $($bare.Source) ($bareVer), not $expected"
+      Write-Host "      registered entry is correct: $globalCmd" -ForegroundColor Yellow
+      Write-Host "      run: where.exe cxa   then remove the old shim or put $prefix first in PATH" -ForegroundColor Yellow
+      Write-Host "      after fixing PATH, rerun install.ps1 (or run: node `"$Root\src\cli.mjs`")" -ForegroundColor Yellow
+      exit 4
+    } else {
+      Write-Ok "cxa in PATH -> $($bare.Source)"
+    }
+  } catch {
+    Write-Host "  [!] cxa in PATH exists but does not run; open a new terminal." -ForegroundColor Yellow
+  }
+} else {
+  Write-Host "  [!] cxa is not in PATH yet; open a NEW terminal after install." -ForegroundColor Yellow
 }
 
 Write-Host ""

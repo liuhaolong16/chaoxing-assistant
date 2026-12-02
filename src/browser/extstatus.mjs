@@ -142,11 +142,30 @@ export function installedExtensionVersions(found = []) {
 
 /** 默认会扫的浏览器根目录（Windows 为主，别的平台给空表） */
 export function defaultRoots(env = process.env) {
-  const local = env.LOCALAPPDATA || '';
-  if (process.platform !== 'win32' || !local) return [];
+  const home = env.HOME || env.USERPROFILE || '';
+  if (process.platform === 'win32') {
+    const local = env.LOCALAPPDATA || '';
+    if (!local) return [];
+    return [
+      { browser: 'Chrome', dir: path.join(local, 'Google', 'Chrome', 'User Data') },
+      { browser: 'Edge', dir: path.join(local, 'Microsoft', 'Edge', 'User Data') },
+    ];
+  }
+  if (process.platform === 'darwin') {
+    if (!home) return [];
+    const app = path.join(home, 'Library', 'Application Support');
+    return [
+      { browser: 'Chrome', dir: path.join(app, 'Google', 'Chrome') },
+      { browser: 'Edge', dir: path.join(app, 'Microsoft Edge') },
+    ];
+  }
+  // Linux / 其它类 Unix：三条常见路径。2026-12-02 第三次迭代补上 ——
+  // 此前非 Windows 一律返回 []，于是「已装」被报成「没装」，把「判不了」降级成「失败」。
+  if (!home) return [];
   return [
-    { browser: 'Chrome', dir: path.join(local, 'Google', 'Chrome', 'User Data') },
-    { browser: 'Edge', dir: path.join(local, 'Microsoft', 'Edge', 'User Data') },
+    { browser: 'Chrome', dir: path.join(home, '.config', 'google-chrome') },
+    { browser: 'Chromium', dir: path.join(home, '.config', 'chromium') },
+    { browser: 'Edge', dir: path.join(home, '.config', 'microsoft-edge') },
   ];
 }
 
@@ -254,8 +273,10 @@ export function scanExtensionStatus(opts = {}) {
       usable: okCount,
       stale: staleTotal,
       ok: okCount > 0,
-      // 一条都没有 → 没装；有但都不能用 → 装了等于没装
-      verdict: okCount > 0 ? 'ready' : found.length > 0 ? 'broken' : 'absent',
+      // 四态，不把「判不了」混进「没装」：
+      //   ready=至少一个能用 / broken=有记录但都用不了 / absent=扫到了但确实没有 /
+      //   unsupported=压根没有可扫的目录（拿不到 HOME、未知平台）→ 这是「判不了」，不是「没装」
+      verdict: roots.length === 0 ? 'unsupported' : okCount > 0 ? 'ready' : found.length > 0 ? 'broken' : 'absent',
     },
   };
 }
@@ -265,7 +286,10 @@ export function formatStatus(result) {
   const s = result.summary;
   if (s.verdict === 'ready') lines.push(`✓ 扩展已装好：${s.usable} 个 profile 可用`);
   else if (s.verdict === 'broken') lines.push('✗ 找到扩展记录，但都用不了（路径失效或被禁用）');
-  else lines.push('✗ 没装：所有 profile 里都没有这个扩展');
+  else if (s.verdict === 'unsupported') {
+    lines.push('○ 本平台暂不支持自动检测扩展（拿不到浏览器的用户数据目录）');
+    lines.push('  这不是「没装」：请自己打开 chrome://extensions 看一眼，有「超星自动连播」就是装了');
+  } else lines.push('✗ 没装：所有 profile 里都没有这个扩展');
 
   for (const p of result.profiles) {
     const tag = p.own.some((r) => r.ok) ? '✓' : p.own.length ? '✗' : '·';

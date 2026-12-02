@@ -25,7 +25,7 @@ import { loginInteractive } from './auth/login.mjs';
 import { runKeepalive } from './auth/keepalive.mjs';
 import { listCourses, matchCourse } from './api/courses.mjs';
 import { fetchNotesFeed } from './api/note.mjs';
-import { listChapters, rankDash } from './api/chapters.mjs';
+import { listChapters, rankDash, summarizeChapters } from './api/chapters.mjs';
 import { shouldHintHeaded, hintLines } from './play/hint.mjs';
 import { request, ENDPOINTS } from './api/client.mjs';
 import { fetchDiscuss, fetchPostForm, buildPostPayload, maskPayload, submitPost } from './api/discuss.mjs';
@@ -137,7 +137,18 @@ function fail(message, code = 1) {
       recordUsage(__usageCmd || '', code, Date.now() - __usageT0, String(message || ''));
     }
   } catch { /* 记录失败不影响主流程 */ }
-  console.error('✖ ' + message);
+  // `--json` 的**失败态也必须是 JSON**：第三次评审实测，未登录时 `exams --json` 打的是人话、
+  // `stats/chapters --json` 一个字都不打 —— 调用方按 JSON 解析会得到「空成功」。
+  // 失败一律回 `{ok:false, error, ...}` 到 **stdout**（管道只拿 stdout）。
+  //
+  // 第四次评审补一刀：以前 `--json` 时**两边都打**（stdout JSON + stderr 人话），
+  // 只读 stdout 的消费者没事，但把两路合流的 AI 包装器会拿到「JSON + 散文」。
+  // 所以 `--json` 时**只留 JSON**；人话只给非 json 模式。
+  if (typeof has === 'function' && has('json')) {
+    log(JSON.stringify({ ok: false, error: String(message || '') }, null, 2));
+  } else {
+    console.error('✖ ' + message);
+  }
   process.exit(code);
 }
 
@@ -185,7 +196,11 @@ const USAGE = `
                                      用户 AI 的资产库（学分表 / 绩点公式 / 学校字段差异），存 $CXA_HOME/assets
 
   cxa 是主命令；cxstudy 是等价的旧别名，两者可互换。
+  cxa ai-card                             打印一段可直接粘进任何 AI 的中文（带本机路径/版本）
   cxa courses [--json]                    列出课程（--json 出机器可读）
+  cxa courses --find <说法>               按**你的说法**找课：近义/缩写/漏字都能找
+                                          （平台叫「传热传质学（理论）」，说「传热学」也能找到；
+                                          课表里有、学习通没有课程空间的课，它会直接说清楚）
   cxa chapters --cid <id> --clz <id>       列出章节与知识点（含进度）
   cxa stats --cid <id> --clz <id>           课程进度统计：我的排名/任务完成数/讨论数/学习次数/学习天数
   cxa discuss --cid <id> --clz <id> [--json]        课程讨论区（只读）：判空 / 取条目区原文（不解析字段）
@@ -201,7 +216,7 @@ cxa signin --watch --windowed [--wait]               只在上述时段里轮询
       --alarm <分钟> / --no-alarm          提醒提前量，默认 20 分钟
   cxa plan [--days 14]                    时间规划：未来 N 天的课 + 考试 + 空闲
   cxa brief [--days 7]                    生成一段 Markdown 简报，粘给任何 AI（豆包/千问/WorkBuddy）
-  cxa notify <channels|set|status|test|brief> [--channel <名>] [--key <token>]  把简报推到手机（企业微信/飞书/钉钉/Server酱/PushPlus）
+  cxa notify <channels|guide|setup|set|status|test|brief> [--channel <名>] [--key <token>]  把简报推到手机（企业微信/飞书/钉钉/Server酱/PushPlus）
   cxa notices [--work] [--all] [--json]   通知中心（--work 只看作业/考试入口）
   cxa exam --course <名> [--out <目录>] [--json]    备考档案：把课件/考试/作业/通知聚合成一份 Markdown
   cxa info <cet|ncre|kaoyan|gongkao|school>  外部考试与学校入口（只给官方链接与一般规律，不编日期）
@@ -210,11 +225,14 @@ cxa signin --watch --windowed [--wait]               只在上述时段里轮询
   cxa materials --course <名> [--cid <id> --clz <id>] [--json]  课程资料区
       --find <关键词>                      递归搜（配合 --download 一起下载）
       --download <目录>
-  cxa play --cid <id> --clz <id> [--rate 2] [--limit N] [--test-seconds N] [--no-quiz] [--skip-video]
+  cxa play --cid <id> --clz <id> [--rate N] [--limit N] [--test-seconds N] [--no-quiz] [--skip-video]
+                                            [--sound] [--headed]
+                                          默认 1x、**静音**、后台无头（屏幕看不见）；
+                                          --sound 出声，--headed 把窗口显示出来
                                           后台连播视频（题目/文档跳过）；
                                           --test-seconds 播 N 秒就停（试播用，最小代价验证能不能播）
 cxa watch start --cid <id> --clz <id> --cpi <id> [--rate 2] [--ratio 1] [--limit N] [--kid ID] [--headed] [--sound]
-                                        真记账长时观看：studentstudy+enc 里真播，后台守护（默认静音，--sound 才出声）
+                                        真记账长时观看：studentstudy+enc 里真播，后台守护；默认 1x/静音/无头，--sound 出声、--headed 显示窗口
 cxa watch status [--json]               读守护进度（播到哪、完成/失败/跳过几个）
 cxa watch stop                          停守护
       --limit <n>                         本次最多处理 n 个**有待办任务点**的知识点
@@ -228,7 +246,6 @@ cxa watch stop                          停守护
   cxa ext id --path <目录> [--oracle]      这个目录装进去会是哪个 ID（换路径=换 ID）
   cxa ext doctor [--src <目录>]            路径失效：复制到固定目录 + 重挂三步
   cxa ext alive [--within <分钟>]          扩展在跑吗 + 当前页路径/解码对不对（只读心跳）
-      --rate <x>                          倍率（默认 1.0；平台可能记录倍率）
       --refresh                           重建扫描缓存
   cxa jobs --cid <id> --clz <id> [--json]  任务点全景（只读）：每个任务点的类型/名称/workId + 能不能自动过
       --kind workid                       只看某一类（workid=章节测验/作业）
@@ -266,7 +283,7 @@ cxa wrongs [add|due|list|review|stats]  错题本：今天该看哪几道（Leit
                                           --howto 只打印怎么接入（不查数据）；
                                           作业会按作业页状态过滤「待批阅/已完成」（默认查，约 40 秒/几门课，10 分钟缓存）；
                                           --no-work-status 关掉这一步（快，但可能把「待批阅」当成未交推给你）
-cxa remind --tick [--window 30]      一次性、幂等：只推「窗口内要开始的事」（给计划任务用）
+cxa remind --tick [--window 70]      一次性、幂等：只推「窗口内要开始的事」（给计划任务用）
 cxa remind --delivery                 两条送达路（电脑推 / 手机日历）并排对比，自己选
 cxa remind --schedule windows        只打印计划任务命令，**不替你装**（持久副作用得你拍板）
                                           未来几天要做什么：上课/作业截止/考试/老师消息
@@ -299,18 +316,19 @@ play 选项：
 重要：
   CLI 播放会让视频真实播放，能否记账取决于四个条件是否同时成立：
     ① 从 studentcourse 章节列表点击进入（带对 enc）
-    ② enc 是客户端 MD5 签名（不是服务端发的）
+    ② enc 必须用服务端 302 现生成的那个（客户端 MD5 是另一个值，拿来请求会「无效的参数」）
     ③ 真实 Chrome profile + cookies
     ④ 关掉后台节流
   四条齐了任务点才会变绿；缺一条视频照样播但任务点不绿。
   cxa play 已实现这四条；extension/ 浏览器扩展是另一条等价路径。
   如果播了不涨，按顺序查：cxa auth status → cxa check → 看四条件缺哪条。
 
-  要真的让任务点变绿，请用浏览器扩展（extension/ 目录）：
-      powershell -ExecutionPolicy Bypass -File scripts\install-extension.ps1
+  扩展是可选的（cxa play / cxa watch start 已能记账）；想要浮窗显示真实进度再装：
+      powershell -ExecutionPolicy Bypass -File scripts/install-extension.ps1
   装在你**自己登录过**的 Chrome 里，然后打开课程视频页即可自动连播。
 
-  详见 docs/EXTENSION.md 与 docs/PROGRESS-FINDINGS.md。
+  详见 docs/EXTENSION.md 与 docs/PROGRESS-FINDINGS.md（这两份**只在仓库里**，npm 包里没有；
+  装了 npm 包的人看 GitHub：https://github.com/liuhaolong16/chaoxing-assistant/tree/main/docs ）。
 `;
 
 /**
@@ -503,6 +521,28 @@ async function cmdCourses() {
     }
     return 0;
   }
+  // --find <词>：按**用户的说法**找课（近义/缩写/漏字都算）。
+  // 用户不会念平台上的全名：实测「传热学」找不到「传热传质学（理论）」，旧实现是纯子串匹配。
+  const findWord = arg('find') || arg('q');
+  if (findWord) {
+    const hits = matchCourse(courses, findWord);
+    if (has('json')) {
+      log(JSON.stringify({ ok: true, query: findWord, count: hits.length, hits: hits.map((h) => ({ name: h.course.name, courseId: h.course.courseId, classId: h.course.classId, score: h.score, how: h.how })) }, null, 2));
+      return 0;
+    }
+    if (!hits.length) {
+      log(await explainMissingCourse(findWord, courses));
+      return 1;
+    }
+    log(`「${findWord}」→ 最像的 ${hits.length} 门：\n`);
+    for (const h of hits.slice(0, 8)) {
+      log(`  ${h.course.name}   （${h.how}，${h.score} 分）`);
+      log(`      courseId=${h.course.courseId}  classId=${h.course.classId}  教师 ${h.course.teacher || '—'}`);
+    }
+    log('\n用法：cxa chapters --cid <courseId> --clz <classId>，或 cxa materials --course "<课名>"');
+    return 0;
+  }
+
   log(`共 ${courses.length} 门课\n`);
   const pad = (s, n) => String(s ?? '').padEnd(n).slice(0, n);
   log(`${pad('courseId', 12)} ${pad('classId', 12)} ${pad('personId', 12)} ${pad('课程名', 34)} 教师`);
@@ -533,7 +573,11 @@ function fmtDate(d) {
 
 async function cmdExams() {
   const now = new Date();
-  const wantAll = has('all') || has('json');
+  // `--json` **不等于** `--all`。2026-12-02 第三次外部评审实测：
+  //   `cxa exams`（文本）说「没有未结束的考试」，`cxa exams --json` 却吐出 2 场 2025 年**已结束**的考试，
+  //   且与 `--all` 逐字节相同；同一能力 `cx_exams {}`（MCP）返回 0 条 —— 两个入口两个答案。
+  // 机器可读输出不该改变**取数范围**，只该改变**呈现格式**。
+  const wantAll = has('all');
 
   const r = wantAll ? await listExams({ now }) : await pendingExams({ now });
   if (!r.ok) {
@@ -569,6 +613,41 @@ async function cmdExams() {
   return 0;
 }
 
+/**
+ * 一门课「找不到」时，把话说清楚 —— 这是本项目最容易让人误判成「软件坏了」的一类。
+ *
+ * 实测场景（2026-12-02）：用户说「传热学」，学习通 54 门课程空间里没有它，
+ * 但**课表里有「传热传质学」**（周三 3-4 节，博学楼 B 区 b401）——线下课。
+ * 旧文案只说「没找到课程」，用户会以为是搜索坏了 / 名字打错了。
+ * 现在的回答顺序：课表里有没有 → 有就说清「学习通没有它的课程空间」并给可行的下一步。
+ */
+async function explainMissingCourse(keyword, courses) {
+  const sched = await fetchSchedule(request).catch(() => null);
+  const lessons = sched && sched.ok ? sched.lessons || [] : [];
+  const schedNames = [...new Set(lessons.map((l) => l.name))];
+  const schedHits = matchCourse(schedNames.map((name) => ({ name })), keyword);
+  if (schedHits.length) {
+    const top = schedHits[0].course.name;
+    const when = lessons
+      .filter((l) => l.name === top)
+      .slice(0, 3)
+      .map((l) => `周${'日一二三四五六'[l.dayOfWeek]} ${l.beginNumber}-${l.beginNumber + l.length - 1} 节 ${l.startText}-${l.endText} · ${l.location || ''}`)
+      .join('；');
+    return (
+      `「${keyword}」→ 你的课表里有「${top}」（${when}），但**学习通里没有这门课的课程空间**，` +
+      `所以查不到章节/资料/作业（这不是搜错，也不是软件坏了）。\n` +
+      `  · 看上课时间地点：cxa schedule --today（或 cxa plan）\n` +
+      `  · 这门课若只在线下，就把课件/笔记交给我：cxa digest --dir <课件目录> --course "${top}"`
+    );
+  }
+  const names = courses.map((c) => c.name).slice(0, 12);
+  return (
+    `没找到课程「${keyword}」（学习通 ${courses.length} 门课、课表 ${schedNames.length} 门课里都没有）。\n` +
+    `  学习通前 12 门：${names.join(' / ')}\n` +
+    `  课表里的课：${schedNames.slice(0, 12).join(' / ')}`
+  );
+}
+
 /** 从 courses 里按 --course 名字或 --cid 找课程 */
 async function resolveCourseArg() {
   const cid = num('cid');
@@ -587,25 +666,31 @@ async function resolveCourseArg() {
   const keyword = arg('course');
   if (!keyword) return { ok: false, reason: '需要 --course <课程名> 或 --cid/--clz' };
 
-  // 注意：matchCourse 返回的是**数组**，不是单个对象
+  // 注意：matchCourse 现在返回 [{course, score, how}]（宽松匹配、按相似度排序），
+  // 不是裸的课程数组 —— 2026-12-02 用户反馈「平台叫传热传质学（理论），我说传热学搜不到」。
   const hits = matchCourse(courses, keyword);
   if (!hits.length) {
-    const names = courses.map((c) => c.name).slice(0, 12);
-    return {
-      ok: false,
-      reason: `没找到课程「${keyword}」。前 12 门（共 ${courses.length} 门）：${names.join(' / ')}`,
-    };
+    // 找不到时**统一走一个解释器**（课表里有没有 → 有就说清「学习通没有课程空间」）。
+    // 不要在这里再写一份 —— 两处措辞一漂，用户看到的就是两种说法。
+    return { ok: false, reason: await explainMissingCourse(keyword, courses) };
   }
-  if (hits.length > 1) {
-    // 多个匹配时不猜，列出来让调用方用更完整的名字或 --cid
-    const list = hits.map((c) => `  ${c.name}（courseId=${c.courseId}, classId=${c.classId}）`).join('\n');
+  // 100 = 同名；88 = 一方包含另一方（「传热学」→「传热传质学（理论）」）—— 这两种几乎不可能撞车，直接认。
+  // 更低分（如「高数」→「高等数学A（上）」的 70）必须列出来让**用户**确认，不替他猜。
+  const confident = hits.length === 1 || hits[0].score >= 88;
+  if (!confident) {
+    const list = hits
+      .slice(0, 8)
+      .map((h) => `  ${h.course.name}（${h.how}，${h.score} 分；courseId=${h.course.courseId}）`)
+      .join('\n');
     return {
       ok: false,
-      reason: `「${keyword}」匹配到 ${hits.length} 门课，请写得更具体或用 --cid/--clz：\n${list}`,
+      reason: `「${keyword}」没有精确对应的课，最像的是这几门 —— 请写更完整的名字，或直接给 --cid/--clz：\n${list}`,
     };
   }
 
-  const hit = hits[0];
+  const hit = hits[0].course;
+  // 差点对不上时**说清楚**：用户才会知道系统认的是哪门课，而不是以为自己搜错了。
+  const note = hits[0].score < 100 ? `按「${hits[0].how}」匹配到「${hit.name}」` : '';
   return {
     ok: true,
     course: {
@@ -614,6 +699,7 @@ async function resolveCourseArg() {
       cpi: hit.personId,
       name: hit.name,
     },
+    note,
   };
 }
 
@@ -1037,7 +1123,7 @@ async function cmdRemind() {
   // ---- --tick：一次性、幂等。给计划任务 / 常驻调用，不自己建任何东西 ----
   if (has('tick')) {
     const { pickDue, loadState, saveState } = await import('./remind/tick.mjs');
-    const windowMin = num('window', 30);
+    const windowMin = num('window', 70);
     const stateFile = path.join(homeDir(), 'remind-state.json');
     const state = loadState(stateFile);
     const { due, skipped } = pickDue(events, { now, windowMin, pushed: state.pushed });
@@ -2456,22 +2542,24 @@ async function cmdChapters() {
   const session = await ChromeSession.launch({ headless: !has('headed'), cookies: loadCookies() });
   try {
     const data = await listChapters(session, { courseId, classId, personId });
+    // ok 语义交给 summarizeChapters（CLI 与 MCP 共用一份）：
+    // 「0 个且说不清为什么」→ ok:false（契约：解析失败返回 {ok:false, reason}）；
+    // 「0 个但能说清」→ ok:true + reason。多给一个 suspicious 字段**不算**显形。
+    const out = summarizeChapters(data);
     if (has('json')) {
-      log(
-        JSON.stringify({
-          ok: true,
-          progress: data.progress || null,
-          chapters: data.chapters,
-          // 解析失败时带 reason，避免调用方把「读不到」当成「没有知识点」
-          ...(data.reason ? { reason: data.reason } : {}),
-        }),
-      );
-      return 0;
+      log(JSON.stringify(out));
+      return out.ok ? 0 : 1;
     }
-    if (data.progress) {
-      log(`课程进度: 已完成任务点 ${data.progress.done}/${data.progress.total}`);
+    if (out.progress) {
+      log(`课程进度: 已完成任务点 ${out.progress.done}/${out.progress.total}`);
     } else {
       log('课程进度: (页面未给出，可能该课无任务点)');
+    }
+    if (out.count === 0 && out.reason) {
+      log(`${out.ok ? '知识点: 0 个 ⚠' : '✗ 读不出知识点：'} ${out.reason}`);
+      if (out.hint) log(`  ${out.hint}`);
+      log('');
+      return out.ok ? 0 : 1;
     }
     log(`知识点: ${data.chapters.length} 个\n`);
     data.chapters.forEach((c, i) => {
@@ -2504,7 +2592,7 @@ async function cmdPlay() {
   const classId = num('clz');
   if (!courseId || !classId) fail('需要 --cid 与 --clz');
 
-  const rate = num('rate', 2.0);
+  const rate = num('rate', 1.0);
   const limit = num('limit', 0);
   const onlyKid = num('kid', 0);
   const dryRun = has('dry-run');
@@ -2524,11 +2612,42 @@ async function cmdPlay() {
   // 所以提示改成「看这两个数」，而不是一句无条件的「不记账」。
   log('播放方式：CDP 驱动本机 Chrome/Edge 打开 cards 页并播到底（实测可记账）。');
   log('  判据看两个数：①videoWidth > 0（=0 说明只有封面没解码）②播完 currentTime ≥ duration-1；再看平台计数是否 +1。');
-  log(`倍率 ${rate}x —— 平台会记录播放倍率，是否可接受由你判断（--rate 1 可改回）`);
+  log(
+        `倍率 ${rate}x —— 平台会记录播放倍率，是否可接受由你判断` +
+          (rate > 1 ? '（要稳就加 --rate 1，默认就是 1）' : '（要快可加 --rate 2，自己权衡）'),
+      );
 
   const session = await ChromeSession.launch({ headless: !has('headed'), cookies: loadCookies() });
   try {
     const data = await listChapters(session, { courseId, classId, personId });
+    // play 这里也要先判「读不读得出来」（第八位评审 P1）：
+    // 课程 ID 写错时 listChapters 返回 0 个知识点，旧实现照样一路走完并 exit 0，
+    // AI 会据此告诉用户「这门课没有任务点」。用与 chapters 同一份 summarizeChapters 判。
+    {
+      const gist = summarizeChapters(data);
+      if (!gist.ok) {
+        // 先核实「这个 courseId 到底在不在我的课程列表里」——写错 ID 与「页面没加载」是两回事。
+        let knownCourses = null;
+        try {
+          const listed = await listCourses();
+          if (listed && listed.authenticated && Array.isArray(listed.courses)) knownCourses = listed.courses;
+        } catch { /* 核不了就不说，别把「核不了」当成「不存在」 */ }
+        if (knownCourses && !knownCourses.some((c) => String(c.courseId) === String(courseId))) {
+          log(`✗ 课程 ${courseId} 不在你的课程列表里（共 ${knownCourses.length} 门）。`);
+          log('  跑 cxa courses 看真实 courseId / classId —— 这不是「这门课没有任务点」。');
+          return 1;
+        }
+        log(`✗ 读不出这门课的知识点：${gist.reason || '原因不明'}`);
+        if (gist.hint) log(`  ${gist.hint}`);
+        log('  先跑 `cxa courses` 核对 courseId / classId（或 `cxa chapters --cid ... --clz ...` 单独验证）。');
+        return 1;
+      }
+      if (gist.count === 0 && gist.suspicious) {
+        log(`✗ 0 个知识点，且说不清为什么：${gist.reason}`);
+        if (gist.hint) log(`  ${gist.hint}`);
+        return 1;
+      }
+    }
     if (data.progress) log(`当前进度: ${data.progress.done}/${data.progress.total}`);
 
     let targets = data.chapters;
@@ -2720,6 +2839,8 @@ async function cmdPlay() {
             // 否则永远播「第一个视频」：同一个播 N 遍、计数只涨 1。
             jobid: String(job.jobid || ''),
             rate,
+            // 默认静音（挂课通常在后台）；--sound 才出声（第八位评审 P2：以前这个开关是空承诺）
+            mute: !has('sound'),
             testSeconds: num('test-seconds', 0),
             // 抗踢：被打断最多重入几次（0 = 关掉，退化成旧行为）
             maxReentry: num('max-reentry', 3),
@@ -2933,7 +3054,7 @@ async function cmdPlay() {
           log('⚠ 提交了 ' + handled + ' 个，但计数没涨。可能是：');
           log('  ① 这些任务点其实早就完成了（平台幂等，重复提交不重复计数）');
           log('  ② 服务端延迟记账 —— 隔几分钟再看一次');
-          log('  ③ 会话可信度不足（见 docs/PROGRESS-FINDINGS.md）');
+          log('  ③ 会话可信度不足（细节见仓库 docs/PROGRESS-FINDINGS.md，npm 包内不含这份）');
           log('  **不要只看「提交成功」就以为清了，以这里的计数为准。**');
           // 「后台跑 + 等了够久」两个条件同时成立才提示。
           // 只满足一个都会变噪音：刚跑 10 秒就提示太吵；已经 --headed 的人不需要再被告知。
@@ -3003,8 +3124,14 @@ async function collectActualFromTests(cwd) {
   const r = spawnSync(process.execPath, ['--test', ...testFiles.map((f) => `test/${f}`)], {
     cwd, encoding: 'utf8', timeout: 300_000,
   });
-  const m = ((r.stdout || '') + (r.stderr || '')).match(/# pass (\d+)/);
-  if (m) out.unitTests = Number(m[1]);
+  // 单测**条数**取 `# tests`，不是 `# pass`。
+  // 本机实测：`# tests 878 / # pass 871 / # skipped 7 / # fail 0` —— 取 pass 会把 7 条 skip
+  // 当成「不存在」，于是文档写 878（正确）反而被判红，是**假红**。
+  const testOut = (r.stdout || '') + (r.stderr || '');
+  const mTests = testOut.match(/# tests (\d+)/);
+  const mPass = testOut.match(/# pass (\d+)/);
+  if (mTests) out.unitTests = Number(mTests[1]);
+  else if (mPass) out.unitTests = Number(mPass[1]); // 老版本 node 没有 # tests 时退回 pass
 
   // 自检项数只能从 selftest 的汇总行拿；它内部也会跑一遍单测。
   const s = spawnSync(process.execPath, ['scripts/selftest.mjs'], {
@@ -3097,11 +3224,34 @@ async function cmdAudit() {
     return 1;
   }
 
-  const actual = { cliCommands: cliCases.length, mcpTools: mcpTools.length };
+  // 离线包体积：拿 dist 里**最新那份**的实际字节当期望值。
+  // 以前只有 selftest 会算它，于是 `cxa audit` 在「离线包体积」这条上永远 skip
+  // —— 文档写 365 KB 而实际 1.66 MB 也没人管（措辞不匹配时更是直接沉默跳过）。
+  // 现在 CLI 自己也量：没有 dist 时给 undefined（显形 skip，不冒充通过）。
+  const offlineZipMb = (() => {
+    try {
+      const dir = path.join(cwd, 'dist');
+      if (!fs.existsSync(dir)) return undefined;
+      const walk = (d) =>
+        fs
+          .readdirSync(d, { withFileTypes: true })
+          .flatMap((e) => (e.isDirectory() ? walk(path.join(d, e.name)) : [path.join(d, e.name)]));
+      const zips = walk(dir)
+        .filter((p) => /-offline\.zip$/i.test(p))
+        .map((p) => ({ f: p, t: fs.statSync(p).mtimeMs }))
+        .sort((a, b) => b.t - a.t);
+      if (!zips.length) return undefined;
+      return Math.round((fs.statSync(zips[0].f).size / 1024 / 1024) * 100) / 100;
+    } catch {
+      return undefined;
+    }
+  })();
+
+  const actual = { cliCommands: cliCases.length, mcpTools: mcpTools.length, ...(offlineZipMb ? { offlineZipMb } : {}) };
 
   /* ---- 3. 可选：跑测试拿真实条数 ---- */
   if (has('with-tests')) {
-    log('  跑单测 + 自检拿真实条数（约 60 秒）…');
+    console.error('  跑单测 + 自检拿真实条数（约 60 秒）…'); // 走 stderr：--json 时 stdout 只能是 JSON
     Object.assign(actual, await collectActualFromTests(cwd));
   }
 
@@ -3132,8 +3282,38 @@ async function cmdAudit() {
 
   /* ---- 6. 输出 ---- */
   if (has('json')) {
-    log(JSON.stringify({ ok: audit.fail === 0, ...audit }, null, 2));
-  } else {
+    // `ok` 的语义必须与**退出码**一致，否则脚本按 ok 判断会放过有红项的审计。
+    // 第三次评审实测：7 项 skip 时 `ok:true` + exit 0 —— 而 skip 表示「判不了」，不是「通过」。
+    // 第四次评审又补一刀：这里曾同时给 `ok:false` 与 `green:true`，读 `green` 的人会判「健康」，
+    // 而此刻有 6 项从未被判过。所以**不再并列一个更宽松的布尔**，改成三档状态词：
+    //   status = clean（全判过且全绿）/ red（有红项）/ unjudged（无红但有判不了的）
+    // 想表达「没有红项」就写 `fail === 0`，那个数字本身没有歧义。
+    const clean = audit.fail === 0 && audit.skip === 0;
+    const status = audit.fail > 0 ? 'red' : clean ? 'clean' : 'unjudged';
+    log(
+      JSON.stringify(
+        {
+          ok: clean,
+          status,
+          fail: audit.fail,
+          skip: audit.skip,
+          pass: audit.pass,
+          note:
+            audit.skip > 0
+              ? `${audit.skip} 项判不了（skip 不等于通过）；要真判一次跑 cxa audit --with-tests`
+              : undefined,
+          ...audit,
+        },
+        null,
+        2,
+      ),
+    );
+    // 与文本模式同一套三态（0 全过 / 1 有红 / 3 有 skip），别让两个模式给两种退出码。
+    if (audit.fail > 0) return 1;
+    if (audit.skip > 0) return 3;
+    return 0;
+  }
+  {
     log('');
     log(renderAuditReport(audit, { title: '交付面审计 · 超星学习通小助手' }));
 
@@ -3154,7 +3334,7 @@ async function cmdAudit() {
       // 需要浏览器的跑了会拖慢 30 秒以上，没跑的就落在 notJudgeable 里）
       const formatResults = [];
       for (const [cmd, args, requiredKeys] of [
-        ['audit', ['audit', '--json'], ['ok', 'groups', 'pass', 'fail', 'skip']],
+        ['audit', ['audit', '--json'], ['ok', 'status', 'groups', 'pass', 'fail', 'skip']],
         ['check', ['check', '--json'], ['ok', 'gates', 'summary']],
         ['courses', ['courses', '--json'], ['ok', 'courses']],
       ]) {
@@ -3197,7 +3377,12 @@ async function cmdAudit() {
     }
   }
 
-  return audit.fail === 0 ? 0 : 1;
+  // 退出码三态，与 `cxa check` 同一套约定（第三次评审 P1：旧版有 skip 也 exit 0）：
+  //   0 = 全判过；1 = 有 fail（文档和实现对不上）；3 = 无 fail 但有 skip（判不了，不算通过）
+  // 只判 fail 会把「7 项判不了」当成绿灯 —— 那是「skip 冒充通过」的另一种形态。
+  if (audit.fail > 0) return 1;
+  if (audit.skip > 0) return 3;
+  return 0;
 }
 
 /**
@@ -3275,7 +3460,7 @@ async function cmdHeal() {
 
   // 文档数字要修，必须先知道真实条数 —— 只有 --with-tests 才跑（约 60 秒）
   if (has('with-tests')) {
-    log('  跑单测 + 自检拿真实条数（约 60 秒）…');
+    console.error('  跑单测 + 自检拿真实条数（约 60 秒）…'); // 走 stderr：--json 时 stdout 只能是 JSON
     Object.assign(actual, await collectActualFromTests(cwd));
   }
 
@@ -4459,9 +4644,38 @@ async function cmdAgent() {
  * 不编各家的私有字段名：只产出两种形状 —— `mcpServers`（Claude/Cursor/VS Code）
  * 或通用 `stdio` 描述符（WorkBuddy/千问/任意客户端）。见 src/mcp-config.mjs 顶部说明。
  */
+/**
+ * `cxa ai-card` —— 打印一段**可以直接粘进任何 AI 聊天框**的中文。
+ *
+ * 为什么做成命令而不是只写文档：文案里要带**真实的本机路径与版本**，
+ * 手写文档会随安装位置漂移（这正是本项目反复踩的「文档数字漂移」）。
+ */
+async function cmdAiCard() {
+  const { buildAiCard } = await import('./ai-card.mjs');
+  const root = fileURLToPath(new URL('..', import.meta.url)).replace(/[\\/]+$/, '');
+  const card = buildAiCard({ root });
+  if (has('json')) {
+    log(JSON.stringify({ ok: true, text: card.text }, null, 2));
+    return 0;
+  }
+  log(card.text);
+  log('');
+  log('—— 把上面整段复制，粘进你在用的 AI（豆包 / 千问 / WorkBuddy / Claude / Cursor…）发送即可。');
+  return 0;
+}
+
 async function cmdMcpConfig() {
   const opts = { serverPath: arg('server') };
   const clientId = arg('client');
+
+  // generic 那一档带上「一段话」：不会配 MCP 的人拿这段话就能用（与 `cxa ai-card` 同源）。
+  // 只加 generic（和显式 --with-card）：结构化客户端不认这个字段，塞进去会让配置变脏。
+  if (clientId === 'generic' || has('with-card')) {
+    const { buildAiCard } = await import('./ai-card.mjs');
+    const root = fileURLToPath(new URL('..', import.meta.url)).replace(/[\\/]+$/, '');
+    opts.cardText = buildAiCard({ root }).text;
+  }
+
   if (has('all') || !clientId) {
     const all = buildAll(opts);
     const ok = all.every((c) => c.ok);
@@ -5304,7 +5518,11 @@ async function cmdDoctor() {
       // 判不了就说判不了，不要算通过：客户端没开时拿不到它的版本是正常的
       add('versions', 'skip', `引擎 ${engineVersion} · 客户端版本取不到（${(launcher && launcher.ok) ? '状态里没有版本字段' : '客户端没开'}）`);
     } else {
-      add('versions', 'fail', drift.hint);
+      // 版本偏斜要**显形但不算失败**：2026-12-02 第三次外部评审实测——
+      // 本机客户端 0.23.4 比这条分支 0.23.0 新，doctor 直接 exit 1 并提示「git pull 一下」，
+      // 而这条分支 pull 不到 0.23.4（它在另一条 release 线上）。
+      // 用户面对的是「入口根本没坏却报红 + 一条做不到的修法」。所以给 warn：说出来，但不判红。
+      add('versions', 'warn', drift.hint);
     }
   } catch (e) {
     add('versions', 'skip', '版本对齐检查失败: ' + e.message);
@@ -5474,15 +5692,21 @@ async function cmdDoctor() {
     }
   }
 
+  // 与 `cxa check` 同一套口径（上一轮只改了 check，doctor 漏了，被第五位评审点名）：
+  //   ok  = 无 fail **且** 无 skip（skip 表示「没判」，不是「通过」）
+  //   status = clean / red / unjudged —— 别再给一个更宽松的布尔让人读错
   const bad = rows.some((r) => r.status === 'fail');
+  const skipped = rows.filter((r) => r.status === 'skip').length;
+  const clean = !bad && skipped === 0;
+  const status = bad ? 'red' : clean ? 'clean' : 'unjudged';
   if (has('json')) {
-    log(JSON.stringify({ ok: !bad, rows }));
-    return bad ? 1 : 0;
+    log(JSON.stringify({ ok: clean, status, skipped, rows }));
+    return clean ? 0 : bad ? 1 : 3;
   }
   log('能力自检 — 每个入口跑一次真实请求\n');
   for (const r of rows) log(`${r.id.padEnd(10)} ${String(r.status).padEnd(6)} ${r.detail}`);
   log('');
-  log('（skip = 判不了/没给参数，不是失败；fail 才真要查）');
+  log('（skip = 判不了/没给参数，不是失败；warn = 要你知道但不影响使用；fail 才真要查）');
   const hostRow = rows.find((r) => r.id === 'host');
   const extRow = rows.find((r) => r.id === 'extension');
   if (hostRow && hostRow.status === 'fail') {
@@ -5553,12 +5777,12 @@ async function cmdCheck() {
       log(
         JSON.stringify(
           {
-            // `ok` = **全部判据都真判过且全绿**（与 summary.green 同义）。
+            // `ok` = **全部判据都真判过且全绿**（等价于 status === 'clean'）。
             // 2026-12-02 外部评审指出：旧实现是 `fail === 0`，于是 5 门里 3 门 skip 时也 ok:true，
             // AI 客户端读 ok:true 会当成「可用」—— 正是本项目自己禁止的「判不了当通过」。
-            // 只要旧语义（没有红项）时读 `noFail`。
+            // 只给一个布尔：ok = 全部判过且全绿。想要「有没有红项」就读 summary.fail
+            // （数字没有歧义；再给一个更宽松的布尔，读它的人一定会读错 —— 第五位评审 P2）。
             ok: summary.fail === 0 && summary.skip === 0,
-            noFail: summary.fail === 0,
             judged: summary.total - summary.skip,
             gates: results.map((r) => ({ id: r.id, status: r.status, message: r.message, evidence: r.evidence || {} })),
             summary,
@@ -5567,7 +5791,10 @@ async function cmdCheck() {
           2,
         ),
       );
-      return summary.fail > 0 ? 3 : 0;
+      // 退出码要能区分三种状态，否则 `cxa check && ...` / cron / AI 包装器
+      // 会把「3 门没判」当成「可用」。0=全绿，3=有红项，4=没有红项但**有门没判**。
+      // （2026-12-02 第二次外部评审 P1：旧实现在 2 pass / 3 skip 时仍 exit 0。）
+      return summary.fail > 0 ? 3 : summary.skip > 0 ? 4 : 0;
     }
 
     for (const r of results) {
@@ -5578,11 +5805,54 @@ async function cmdCheck() {
       }
     }
     const summary = summarize(results);
-    log(`\n合计 ${summary.total} · 通过 ${summary.pass} · 失败 ${summary.fail} · 跳过 ${summary.skip}`);
-    return summary.fail > 0 ? 3 : 0;
+    log(`\n合计 ${summary.total} · 通过 ${summary.pass} · 失败 ${summary.fail} · 跳过 ${summary.skip}（真判了 ${summary.total - summary.skip} 门）`);
+    if (summary.skip > 0 && summary.fail === 0) {
+      log('注意：有门判不了 —— 这不是「通过」。退出码 4；全部判绿才是 0。');
+    }
+    // 0=全绿；3=有红项；4=没有红项但有门没判（判不了不当通过）
+    return summary.fail > 0 ? 3 : summary.skip > 0 ? 4 : 0;
   } finally {
     if (context._session) await context._session.close();
   }
+}
+
+/**
+ * 从 USAGE 里截出**某个子命令**的那一段（给 `cxa <cmd> --help` 用）。
+ *
+ * 为什么需要它：2026-12-02 第二次外部评审实测 `cxa play --help` 直接报「需要 --cid 与 --clz」、
+ * `cxa courses --help` 直接去查课表 —— 子命令的 `--help` 被当成普通参数吞掉了。
+ * 用户最常见的求助动作（「这条命令怎么用」）反而会触发真实副作用，这是硬伤。
+ *
+ * 实现就是「找以 `cxa <cmd>` 开头的那一行，往下收到下一个同级 `cxa ` 条目为止」，
+ * 不引入新的帮助系统（USAGE 仍是唯一真源）。
+ */
+export function usageSection(cmd, usage = USAGE) {
+  if (!cmd) return '';
+  const lines = String(usage).split('\n');
+  const startRe = new RegExp(`^(\\s*)cxa\\s+${cmd.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`);
+  for (let i = 0; i < lines.length; i++) {
+    const m = startRe.exec(lines[i]);
+    if (!m) continue;
+    const indent = m[1].length;
+    const out = [lines[i]];
+    for (let j = i + 1; j < lines.length; j++) {
+      const line = lines[j];
+      if (!line.trim()) {
+        // 空行：只有在后面还有缩进更深的续行时才保留
+        if (j + 1 < lines.length && /^\s{2,}\S/.test(lines[j + 1]) && (lines[j + 1].match(/^\s*/) || [''])[0].length > indent) {
+          out.push(line);
+          continue;
+        }
+        break;
+      }
+      const ind = (line.match(/^\s*/) || [''])[0].length;
+      if (/^\s*cxa\s+\S/.test(line) && ind <= indent) break; // 下一个同级条目
+      if (ind <= indent) break; // 同级说明（如「用法：」）也停
+      out.push(line);
+    }
+    return out.join('\n');
+  }
+  return '';
 }
 
 async function main() {
@@ -5595,6 +5865,13 @@ async function main() {
   if (cmd === '--version' || cmd === '-v') {
     const pkg = JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
     log(pkg.version);
+    return 0;
+  }
+  // 子命令的 --help：**必须先于任何真实动作**，否则 `cxa play --help` 会去开浏览器、
+  // `cxa courses --help` 会去查接口（2026-12-02 评审实测）。
+  if (has('help') || has('-h')) {
+    const section = usageSection(cmd);
+    log(section || `cxa ${cmd}：USAGE 里没有单独说明，跑 cxa --help 看全部。`);
     return 0;
   }
 
@@ -5651,6 +5928,8 @@ async function main() {
       return cmdToday();
     case 'agent':
       return cmdAgent();
+    case 'ai-card':
+      return cmdAiCard();
     case 'mcp-config':
       return cmdMcpConfig();
     case 'assets':

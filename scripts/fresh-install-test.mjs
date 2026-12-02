@@ -20,7 +20,7 @@ import path from 'node:path';
 import { extractZip } from './lib/zip-write.mjs';
 
 const ROOT = process.cwd();
-const TMP = process.env.CXA_TEST_TMP || path.join(ROOT, '.cxstudy-tmp', 'fresh');
+// TMP 在下面「清场」段里创建（唯一目录，避免 Windows 目录残留导致假红）
 const PKG = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
 const VERSION = PKG.version;
 
@@ -48,7 +48,7 @@ function check(name, fn) {
  * 找 npm 的真正入口（npm-cli.js），而不是 npm.cmd。
  *
  * 原因：`spawnSync('npm', ...)` 在 Windows 上会以 exit=null 静默失败（.cmd 不能直接可执行），
- * 而 `shell:true` 又会把带空格的参数重新拼成命令行——本项目路径里就有空格（deep seek工作区3），
+ * 而 `shell:true` 又会把带空格的参数重新拼成命令行——本项目路径里就有空格（作者的目录带空格），
  * 实测那条路会把 tarball 路径截断。用 `node npm-cli.js` 两条都躲开。
  */
 function resolveNpmCli() {
@@ -88,8 +88,25 @@ function assertVersion(label, out) {
 }
 
 /* ------------------------------------------------------------------ 0. 清场 */
-fs.rmSync(TMP, { recursive: true, force: true });
-fs.mkdirSync(TMP, { recursive: true });
+// 固定目录名在 Windows 上会撞「目录被占」（上一轮的 node 进程/杀软/索引器还没放开句柄），
+// 表现是 `rmSync` 抛 EPERM，整步 0.1 秒就红 —— **这是环境残留，不是产品缺陷**，
+// 而它的报错长得跟真失败一样（2026-12-02 连撞两次）。
+// 改成「每次一个唯一目录 + 清不掉就换一个」：
+//   · 正常情况：先试删固定目录，删不掉就跳过（不影响判定）
+//   · 无论如何：本次都在一个**新的唯一目录**里跑，互不干扰
+const stamp = `${Date.now()}-${process.pid}`;
+function prepareTmp(base) {
+  try {
+    fs.rmSync(base, { recursive: true, force: true, maxRetries: 3, retryDelay: 200 });
+  } catch {
+    /* 删不掉就算了：下面用唯一子目录 */
+  }
+  const dir = path.join(base, `run-${stamp}`);
+  fs.mkdirSync(dir, { recursive: true });
+  return dir;
+}
+const TMP_BASE = process.env.CXA_TEST_TMP || path.join(ROOT, '.cxstudy-tmp', 'fresh');
+const TMP = prepareTmp(TMP_BASE);
 console.log(`fresh-install-test · 期望版本 ${expected} · 临时目录 ${TMP}\n`);
 
 /* ------------------------------------------------------------------ 1. npm 打包 */
@@ -166,8 +183,14 @@ check('npm-install', () => {
 check('offline-zip', () => {
   const build = run(process.execPath, ['scripts/make-offline-zip.mjs', '--check']);
   if (build.code !== 0) throw new Error(`离线包构建失败：${build.out.slice(-300)}`);
-  const zip = path.join(ROOT, 'dist', `chaoxing-assistant-${VERSION}-offline.zip`);
-  if (!fs.existsSync(zip)) throw new Error(`没找到 ${zip}`);
+  // 离线包的**唯一落点**是 `dist/release/<ver>/`（2026-12-02 起，避免 dist 根出现同名副本）。
+  // 仍然兼容根上的历史位置，免得老检查一跑就红。
+  const candidates = [
+    path.join(ROOT, 'dist', 'release', VERSION, `chaoxing-assistant-${VERSION}-offline.zip`),
+    path.join(ROOT, 'dist', `chaoxing-assistant-${VERSION}-offline.zip`),
+  ];
+  const zip = candidates.find((p) => fs.existsSync(p));
+  if (!zip) throw new Error(`没找到离线包（找过：${candidates.map((p) => p.replace(ROOT + path.sep, '')).join(' / ')}）`);
 
   const dest = path.join(TMP, 'unzipped');
   const { files } = extractZip(zip, dest);

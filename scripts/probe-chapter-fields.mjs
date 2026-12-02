@@ -26,7 +26,9 @@ import { listChapters } from '../src/api/chapters.mjs';
 const COURSE = process.env.CXA_CID || '260630099';
 const CLAZZ = process.env.CXA_CLZ || '139531461';
 const CPI = process.env.CXA_CPI || '408361568';
-const OUT = 'D:\\_probe-chapter-fields2';
+// 输出目录不写死：默认落到系统临时目录，可用 CXA_PROBE_OUT 覆盖。
+// （曾硬编码 D:\_probe-chapter-fields2，既绑死本机、又不在 scan-local-paths 的识别模式里）
+const OUT = process.env.CXA_PROBE_OUT || path.join(os.tmpdir(), 'cxstudy-probe-chapter-fields');
 
 const qs = (o) =>
   Object.entries(o)

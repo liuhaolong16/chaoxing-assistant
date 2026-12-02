@@ -11,6 +11,7 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 /** 支持的客户端。`shape` 决定产出结构，`file` 是那个配置通常叫什么（帮用户找位置）。 */
 export const CLIENTS = [
@@ -46,9 +47,19 @@ export function clientById(id) {
  * @param {{serverPath?: string, nodePath?: string, name?: string}} opts
  * @returns {{client: object, shape: string, config: object, note: string}}
  */
+/**
+ * 包根（= 本文件所在目录的上一级）。
+ *
+ * 为什么不用 `process.cwd()`：第四次外部评审实测，`cxa mcp-config` 只在「cwd 恰好是安装目录」
+ * 时能用；npm 全局装完的用户不会站在安装目录里，于是**最推荐的安装方式 + 最需要的接 AI 命令**
+ * 组合起来直接失败（`✗ 找不到 mcp/server.mjs（<cwd>/mcp/server.mjs）`）。
+ * 同目录的 `cxa ai-card` 一直是对的（它从 `import.meta.url` 取根），这里与它对齐。
+ */
+const PKG_ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
+
 export function buildMcpConfig(id, opts = {}) {
   const client = clientById(id);
-  const serverPath = path.resolve(opts.serverPath || path.join(process.cwd(), 'mcp', 'server.mjs'));
+  const serverPath = path.resolve(opts.serverPath || path.join(PKG_ROOT, 'mcp', 'server.mjs'));
   const nodePath = opts.nodePath || process.execPath;
   const name = opts.name || 'cxstudy';
 
@@ -56,7 +67,7 @@ export function buildMcpConfig(id, opts = {}) {
   if (!fs.existsSync(serverPath)) {
     throw new Error(
       `找不到 mcp/server.mjs（${serverPath}）。` +
-        `请在安装目录里跑，或用 --server 指定绝对路径（例如 <安装目录>/toolkit/mcp/server.mjs）。`,
+        `用 --server 指定绝对路径（例如 <安装目录>/mcp/server.mjs）。`,
     );
   }
 
@@ -81,11 +92,18 @@ export function buildMcpConfig(id, opts = {}) {
     };
   }
 
+  // 通用 stdio：额外带一段**人能直接粘进聊天框**的话（= `cxa ai-card` 的同一份内容）。
+  // 用户提的要求原话：「cxa mcp-config --client generic 输出同一份」——
+  // 同源的理由：会配 MCP 的人要 JSON，不会配的人要一段话；两份文案分头维护必然漂移。
+  const card = opts.cardText || null;
   return {
     client,
     shape: client.shape,
-    config: { ...base, transport: 'stdio', name },
-    note: `${client.where}。这是**通用 stdio 描述符**：字段名以该客户端为准，command/args 照填即可。`,
+    config: { ...base, transport: 'stdio', name, ...(card ? { agentCard: card } : {}) },
+    note:
+      `${client.where}。这是**通用 stdio 描述符**：字段名以该客户端为准，command/args 照填即可。` +
+      (card ? `\n若对方只支持聊天、不支持 MCP：把 \`agentCard\` 那段话整段粘进对话框即可。` : ''),
+    ...(card ? { cardText: card } : {}),
   };
 }
 

@@ -13,6 +13,11 @@
         └───────────────┴───────────────────┘
                         │
 ┌───────────────────────▼─────────────────────────────────┐
+│  flows （组合层：api + browser；CLI 与 MCP 共用）        │
+│  flows/today（今日聚合：课表+考试+待办+签到）             │
+└───────────────────────┬─────────────────────────────────┘
+                        │
+┌───────────────────────▼─────────────────────────────────┐
 │  domain                                                 │
 │  api/courses   api/chapters   api/enc   api/client      │
 │  browser/player (播放)   gates/ (判据)                   │
@@ -25,7 +30,22 @@
 └─────────────────────────────────────────────────────────┘
 ```
 
-依赖方向单向向下，`api/*` 与 `browser/player` 不互相依赖（player 通过 `cardsUrl()` 构造 URL，属于纯函数引用）。
+依赖方向单向向下。**这条不是口号，是门**：`scripts/layering-check.mjs` 扫全部
+`.mjs` 的 import，违反下面任一条就红（`npm run check:layering`）：
+
+| 规则 | 为什么 |
+|---|---|
+| `src/api/**` 不得 import `src/browser/**` | HTTP 层要能**在没有 Chrome 的机器上**跑；一旦依赖 CDP，纯接口就没法单测、没法在服务器上用 |
+| `src/**` 不得 import `scripts/**` | 引擎不能依赖开发脚本（脚本会改名、会被删） |
+| `mcp/**` 不得 import `src/cli.mjs` | 壳不许套壳：MCP 应调 `src/api`，套 CLI 会让参数解析与输出格式互相污染 |
+| `src/**` 不得 import `test/**` | 产品代码不依赖测试代码 |
+
+需要「同时用 api 和 browser」的东西放 `src/flows/`——它才是允许把两层缝在一起的地方。
+`today` 就是因此从 `api/` 挪出来的（它要开浏览器读章节进度）。
+
+扫描器**先剥注释再找 import**：`chapters.mjs` 里那行
+`@param {import('../browser/cdp.mjs').ChromeSession}` 只是 JSDoc 类型标注，运行时一个字节
+都不加载。第一版没剥注释，直接把它报成违例——判据逼人删有用的类型注释，是判据错了。
 
 ## 为什么要浏览器
 
@@ -39,7 +59,8 @@
 `studentcourse` 返回的 HTML 里全是 i18n 文案字典，章节列表由页面加载后的 JS 请求渲染。因此：
 
 - `api/courses.mjs` 走纯 HTTP
-- `api/chapters.mjs` 必须配合 `ChromeSession`
+- `api/chapters.mjs` 只负责**解析**：会话由调用方传进来，它自己不开浏览器
+  （所以它在 `api/` 层是合法的；要开浏览器的聚合放 `flows/`）
 
 ## CDP 客户端
 

@@ -6,10 +6,10 @@
 
 ```
 src/
-  api/        学习通接口（只读为主）
+  api/        学习通接口（**纯 HTTP，不依赖浏览器**；分层门 api-no-browser 会拦）
     client.mjs      request() + ENDPOINTS，默认不跟随重定向（保留 302 鉴权判定）；follow 可选
     courses.mjs     课程列表（纯 HTTP，不需要浏览器）
-    chapters.mjs    章节与任务点进度（需浏览器）
+    chapters.mjs    章节与任务点进度（**只解析**：会话由调用方传入，自己不开浏览器）
     exams.mjs       考试安排 + parseExamTimeRange 纯函数
     materials.mjs   资料区：列表 / 递归搜 / 下载 + validateDownload 魔数校验
     notices.mjs     通知中心：两处字符串套 JSON 的容错解析
@@ -17,6 +17,11 @@ src/
     quiz.mjs        章节测验：抓题 / 点选 / 保存 / 提交（两步）
     job.mjs         任务点（视频/文档/阅读）+ enc 签名
     heartbeat.mjs   真人属性心跳
+  flows/      流程层（api + browser 的组合；CLI 与 MCP 共用）
+    today.mjs       今日聚合：课表 + 考试 + 待办 + 签到（要开浏览器读进度，所以不放 api/）
+  launcher-paths.mjs  启动器数据目录唯一真源（cxstudy-assistant，可用 CXA_LAUNCHER_HOME 覆盖）
+  assets/     用户 AI 的资产库（学分表/绩点公式/学校差异，存 $CXA_HOME/assets）
+  mcp-config.mjs  生成「接进别人的 AI」的配置（7 个客户端，只出两种形状）
   auth/       凭据（cookie 落盘、交互登录）
   browser/    CDP 客户端、播放器、Chrome 定位、静音
   gates/      判据门（env / auth / target / reachable / progress / authentic）
@@ -29,7 +34,7 @@ src/
   paths.mjs   配置目录解析（CXA_HOME，默认 ~/.cxstudy-toolkit）
   cli.mjs     CLI 入口（bin: cxa / cxstudy）
   index.mjs   对外导出
-mcp/server.mjs  MCP server（stdio，newline-delimited JSON-RPC， 21 个工具）
+mcp/server.mjs  MCP server（stdio，newline-delimited JSON-RPC，29 个工具）
 scripts/        独立脚本：selftest / scan-secrets / snapshot-* / 播放器 / 探测
 test/           单测 + fixtures（真实响应裁剪，不是手写理想 HTML）
 docs/           架构、接口、实测发现、AI 接入
@@ -93,7 +98,7 @@ dsh/skills/cxstudy/SKILL.md            DSH 技能（操作手册）
 **两门要一起看**：单看 `progress` 会把「别人自己刷的进度」也算成成功。
 用法：`cxa check --before 0 --after 2 --total 117`。
 
-全量自检 `node scripts/selftest.mjs` 检查 **21 项**：
+全量自检 `node scripts/selftest.mjs` 检查 **28 项**：
 
 | 阶段 | 查什么 |
 |---|---|
@@ -101,7 +106,7 @@ dsh/skills/cxstudy/SKILL.md            DSH 技能（操作手册）
 | 2 | 单测（**空输出算失败**，不能"没 FAIL 就算过"） |
 | 3 | 密钥扫描 |
 | 4 | USAGE 里的命令都能路由到处理器 |
-| 5 | MCP 工具数 == 20（真跑一次 `tools/list`） |
+| 5 | MCP 工具数 == 29（真跑一次 `tools/list`） |
 | 6 | 关键文档都在且非空 |
 | 7 | 配置目录可解析 |
 | 8 | **交付层一致性门（8 条）** |
@@ -175,7 +180,8 @@ cxa heal --with-tests --apply --yes   连文档数字一起修
 ## 提交前
 
 ```bash
-node scripts/selftest.mjs   # 21 项全绿（含交付层一致性门）
+node scripts/selftest.mjs   # 28 项全绿（含交付层一致性门）
+npm run verify:all          # 8 步（含打包体积 / 陌生人安装 / 离线包 / 分层门）—— 推送前必跑
 ```
 
 **改了命令/工具/版本号，`manifest.json` 必须同步**，否则第 8 阶段会红。

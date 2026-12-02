@@ -4366,9 +4366,14 @@ async function collectUrgent(today, { headed = false, personId } = {}) {
  */
 async function cmdAgent() {
   const localApp = process.env.LOCALAPPDATA || '';
+  // 数据目录的**唯一真源**是 src/launcher-paths.mjs（0.23.0 起从 cxstudy 改为 cxstudy-assistant，
+  // 因为旧目录正好是官方「学习通」桌面客户端的数据目录）。
+  // 旧目录仍要探测：升级前装的客户端还写在那里，不认它 = 还没重装的用户「离线模式突然失效」，
+  // 而他们恰恰是最需要 `cxa agent` 告诉他怎么办的人。
   const dirs = [
+    launcherDataDir(),
     path.join(localApp, 'cxstudy'),
-    path.join(homeDir()), // 旧版可能写在配置目录
+    path.join(homeDir()),
   ];
   const port = Number(arg('port') || DEFAULT_PORT);
   let info = null;
@@ -4377,6 +4382,11 @@ async function cmdAgent() {
     if (info.ok) break;
   }
   if (!info) info = await launcherInfo({ port });
+  // 告诉 AI 与用户「数据在哪」——它不会自己猜，也不会去翻 %LOCALAPPDATA%
+  if (info) {
+    info.dataDir = launcherDataDir();
+    info.dataDirLegacy = path.join(localApp, 'cxstudy');
+  }
   if (has('json')) {
     log(JSON.stringify(info, null, 2));
     return info.ok ? 0 : 1;

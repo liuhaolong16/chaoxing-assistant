@@ -195,6 +195,64 @@ function main() {
     if (old !== text) drift.push({ file, isNew: old === null });
   }
 
+  /**
+   * 第二层：把文档里的 JSON 块**按它声称的形状真的校验一遍**。
+   *
+   * 它能抓的是「文档被贴坏 / JSON 块缺字段 / 中间被截断」这类问题。
+   * **它抓不到「形状本身选错了」**——因为形状声明就写在代码里，代码与文档可以错成一样。
+   * 那一类由 `test/mcp-config-shape.test.mjs` 管：那里写的是各客户端**官方文档**规定的形状
+   * （外部期望），代码一旦改错就红。两层各管一段，别指望一个门包打天下。
+   */
+  function shapeProblems(client, text) {
+    const errs = [];
+    const m = text.match(/```json\n([\s\S]*?)```/);
+    if (!m) return [`${client.id}：文档里没有 json 配置块`];
+    let json;
+    try {
+      json = JSON.parse(m[1]);
+    } catch (e) {
+      return [`${client.id}：json 配置块解析失败（${e.message}）`];
+    }
+    const has = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
+
+    if (client.shape === 'servers') {
+      if (!has(json, 'servers')) errs.push(`${client.id}：形状应是 servers，但顶层没有 servers 键`);
+      else {
+        const entry = Object.values(json.servers)[0] || {};
+        if (entry.type !== 'stdio') errs.push(`${client.id}：servers 里每项必须带 type:"stdio"（实际 ${JSON.stringify(entry.type)}）`);
+        if (typeof entry.command !== 'string' || !entry.command) errs.push(`${client.id}：servers 项缺 command`);
+        if (!Array.isArray(entry.args)) errs.push(`${client.id}：servers 项缺 args 数组`);
+      }
+      if (has(json, 'mcpServers')) errs.push(`${client.id}：不该出现 mcpServers（那是别的客户端的形状）`);
+    } else if (client.shape === 'mcpServers') {
+      if (!has(json, 'mcpServers')) errs.push(`${client.id}：形状应是 mcpServers，但顶层没有该键`);
+      else {
+        const entry = Object.values(json.mcpServers)[0] || {};
+        if (typeof entry.command !== 'string' || !entry.command) errs.push(`${client.id}：mcpServers 项缺 command`);
+        if (!Array.isArray(entry.args)) errs.push(`${client.id}：mcpServers 项缺 args 数组`);
+      }
+      if (has(json, 'servers')) errs.push(`${client.id}：不该出现 servers（那是 VS Code 的形状）`);
+    } else if (client.shape === 'stdio') {
+      if (typeof json.command !== 'string' || !json.command) errs.push(`${client.id}：stdio 描述符缺 command`);
+      if (!Array.isArray(json.args)) errs.push(`${client.id}：stdio 描述符缺 args 数组`);
+    } else {
+      errs.push(`${client.id}：未知形状 ${client.shape}`);
+    }
+    return errs;
+  }
+  const shapeAll = [];
+  for (const c of CLIENTS) {
+    const text = files.get(path.join(OUT_DIR, `${c.id}.md`)) || '';
+    shapeAll.push(...shapeProblems(c, text));
+  }
+
+  if (CHECK && shapeAll.length) {
+    console.log(`✗ 客户端文档的配置形状不对 ${shapeAll.length} 处：`);
+    for (const e of shapeAll) console.log(`  ${e}`);
+    console.log('\n  这类错不会被「生成物与磁盘一致」发现 —— 两边错的是一样的。');
+    process.exit(1);
+  }
+
   if (CHECK) {
     if (drift.length) {
       console.log(`✗ 客户端文档与代码不一致 ${drift.length} 处：`);

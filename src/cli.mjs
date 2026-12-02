@@ -5595,6 +5595,45 @@ async function cmdCheck() {
   }
 }
 
+/**
+ * 从 USAGE 里截出**某个子命令**的那一段（给 `cxa <cmd> --help` 用）。
+ *
+ * 为什么需要它：2026-12-02 第二次外部评审实测 `cxa play --help` 直接报「需要 --cid 与 --clz」、
+ * `cxa courses --help` 直接去查课表 —— 子命令的 `--help` 被当成普通参数吞掉了。
+ * 用户最常见的求助动作（「这条命令怎么用」）反而会触发真实副作用，这是硬伤。
+ *
+ * 实现就是「找以 `cxa <cmd>` 开头的那一行，往下收到下一个同级 `cxa ` 条目为止」，
+ * 不引入新的帮助系统（USAGE 仍是唯一真源）。
+ */
+export function usageSection(cmd, usage = USAGE) {
+  if (!cmd) return '';
+  const lines = String(usage).split('\n');
+  const startRe = new RegExp(`^(\\s*)cxa\\s+${cmd.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`);
+  for (let i = 0; i < lines.length; i++) {
+    const m = startRe.exec(lines[i]);
+    if (!m) continue;
+    const indent = m[1].length;
+    const out = [lines[i]];
+    for (let j = i + 1; j < lines.length; j++) {
+      const line = lines[j];
+      if (!line.trim()) {
+        // 空行：只有在后面还有缩进更深的续行时才保留
+        if (j + 1 < lines.length && /^\s{2,}\S/.test(lines[j + 1]) && (lines[j + 1].match(/^\s*/) || [''])[0].length > indent) {
+          out.push(line);
+          continue;
+        }
+        break;
+      }
+      const ind = (line.match(/^\s*/) || [''])[0].length;
+      if (/^\s*cxa\s+\S/.test(line) && ind <= indent) break; // 下一个同级条目
+      if (ind <= indent) break; // 同级说明（如「用法：」）也停
+      out.push(line);
+    }
+    return out.join('\n');
+  }
+  return '';
+}
+
 async function main() {
   const cmd = argv[0];
 
@@ -5605,6 +5644,13 @@ async function main() {
   if (cmd === '--version' || cmd === '-v') {
     const pkg = JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
     log(pkg.version);
+    return 0;
+  }
+  // 子命令的 --help：**必须先于任何真实动作**，否则 `cxa play --help` 会去开浏览器、
+  // `cxa courses --help` 会去查接口（2026-12-02 评审实测）。
+  if (has('help') || has('-h')) {
+    const section = usageSection(cmd);
+    log(section || `cxa ${cmd}：USAGE 里没有单独说明，跑 cxa --help 看全部。`);
     return 0;
   }
 

@@ -53,7 +53,7 @@ git push --follow-tags
 | 步骤 | 判据 |
 |---|---|
 | 单测 | 858 条（CI 上 4 条集成检查会显形为 skip，不算失败） |
-| 自检 | 28 项 |
+| 自检 | 29 项 |
 | 文档断链 / 凭据扫描 / 仓库地址 / 打包预检 | 各 1 道 |
 | **版本一致性** | **tag 必须等于 `package.json` 的 version**，否则直接拒发 |
 | 发布 | `npm publish --provenance`（OIDC 身份 + 来源证明） |

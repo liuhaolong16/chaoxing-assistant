@@ -64,6 +64,12 @@ export const AUDIT_DOC_FILES = [
   'docs/INSTALL-WITHOUT-GH.md',
   'docs/TROUBLESHOOTING.md',
   'docs/RELEASE-NOTES-0.23.0.md',
+  // 2026-12-02 全仓自查再补：这两份在讲「仓库现状」，一直在白名单外，
+  // 于是自检从 28 漂到 29 时它们照样写着 28 没人管。
+  // **`docs/HANDOFF.md` 故意不收**：它是 2026-12-01 的交接快照（43 命令 / 807 单测都是当时的真值），
+  // 把它塞进白名单只会逼着人去改历史——历史文档的正确做法是标明「这是快照」。
+  'docs/RELEASE.md',
+  'docs/STATUS-SNAPSHOT.md',
   'manifest.json',
 ];
 
@@ -141,6 +147,32 @@ export const NUMBER_RULES = [
     pattern: /(\d{1,3})\s*项\s*自检/g,
     actualKey: 'selftestItems',
     label: '自检项数',
+  },
+  {
+    id: 'selftest-items-bold',
+    // 「检查 **28 项**：」「自检 **28 项** 全绿」「| 自检 | 28 项 |」
+    // 2026-12-02 全仓自查发现：这类「加粗/表格里只写 N 项」的写法前面几条规则都抓不到，
+    // 于是文档从 28 漂到 29 时审计照样全绿（同一个坑已经踩过三次：
+    // 「N 个工具」省略 MCP、「N 项，」、现在是加粗 N 项）。
+    pattern: /\*\*(\d{1,3})\s*项\*\*|\|\s*自检\s*\|\s*(\d{1,3})\s*项\s*\|/g,
+    convert: (m) => Number(m[1] ?? m[2]),
+    actualKey: 'selftestItems',
+    label: '自检项数（加粗/表格写法）',
+    onlyFiles: [
+      'llms.txt',
+      'README.md',
+      'AGENTS.md',
+      'QUICKSTART.md',
+      'CONTRIBUTING.md',
+      'docs/STATUS.md',
+      'docs/STATUS-SNAPSHOT.md',
+      'docs/HANDOFF.md',
+      'docs/RELEASE.md',
+      'docs/AI-安装引导.md',
+      'docs/AI-CLIENT-INTEGRATION.md',
+      'docs/FEATURE-MATRIX.md',
+      'docs/TROUBLESHOOTING.md',
+    ],
   },
   {
     id: 'offline-zip-size',

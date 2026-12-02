@@ -51,6 +51,8 @@ const STEPS = [
   // 失败要按协议显形：MCP 客户端读 isError，不读正文里的 JSON。
   // 2026-12-02 第二次外部评审实测：缺参时错误藏在 content 里、isError 缺失 → 客户端判成功。
   { name: 'mcp-errors', title: 'MCP 工具失败时回 isError（不是把错误藏在正文里）', args: ['scripts/probe-mcp-errors.mjs'] },
+  // 「这条命令怎么用」是用户最常见的求助动作，它不该触发真实副作用。
+  { name: 'help', title: 'cxa <cmd> --help 只打用法、不执行动作', args: ['scripts/probe-help.mjs'] },
 ];
 
 const argv = process.argv.slice(2);

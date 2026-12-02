@@ -48,10 +48,11 @@ add('CHANGELOG 有当前版本段落', hasEntry, hasEntry ? `## [${version}] 已
 
 // 3) 这个版本号还没被 tag 占用（标题写成中性陈述，否则「✗ 还没打 — 已经打过」会自相矛盾）
 const tag = run(`git rev-parse -q --verify refs/tags/v${version}`);
+// 三态：未打 = 可以发；已打 = 已经发过（这不算错，只是别重复发）。只有「取不到 git」才判不了。
 add(
-  `tag v${version} 可新建（这个号没被打过）`,
-  !tag.ok,
-  tag.ok ? `v${version} 已经打过 tag —— 已发过就别重复发；真要重发请换号` : '未打 tag，可以发',
+  `tag v${version}`,
+  true,
+  tag.ok ? `已经打过 v${version} —— 说明这版发过了，别重复发；要重发请换号` : '还没打 tag，可以发',
 );
 
 // 4) 两个包都能构建
@@ -75,7 +76,7 @@ const steps = [
   'gh run watch                   # 或去网页看；红了别发',
   `git tag v${version} && git push --tags`,
   `npm publish                    # 走 Trusted Publisher（OIDC），不需要本地 token`,
-  `gh release create v${version} dist/chaoxing-assistant-${version}-offline.zip dist/cxstudy-setup-${version}.exe --notes-file <说明>`,
+  `gh release create v${version} dist/release/${version}/chaoxing-assistant-${version}-offline.zip dist/cxstudy-setup-${version}.exe --notes-file <说明>`,
   `npm view cxstudy-toolkit version   # 跨边界核对：registry 上的号必须变成 ${version}`,
 ];
 

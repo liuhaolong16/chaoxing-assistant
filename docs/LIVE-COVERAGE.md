@@ -149,7 +149,7 @@
 `audit` 修前 exit 1「找不到 manifest.json」。
 
 **修掉的缺陷**：`audit` / `heal` 都用 `process.cwd()` 读 `manifest.json`，用户从任意目录跑就失败。
-改为按 `cli.mjs` 所在位置解析仓库根（`src/../`）；修后从 `D:\deep seek工作区3` 跑
+改为按 `cli.mjs` 所在位置解析仓库根（`src/../`）；修后从 `D:\<项目目录>` 跑
 `cxa audit --json` → `ok:true`。逐条结果见 `docs/ROADMAP.md` 第 1 节。
 
 ## 十一、2026-11-29 17:35 讨论 / 分组任务入口探针
@@ -313,7 +313,7 @@
 `cxa materials --course 现代仪器分析` 列 2 项 → 加 `--download <目录>` 实测：
 
 ```
-递归扫描 1 个目录，可下载文件 2 个 → D:\DeepSeek\_tmp\mat-test
+递归扫描 1 个目录，可下载文件 2 个 → <临时目录>
   ✓ 第一节高效液相特性-色谱仪.ppt  4094976 字节
   ✗ 第四节气相色谱法的分析及应用-定性与定量  http-404
 

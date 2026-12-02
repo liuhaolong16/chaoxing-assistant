@@ -78,7 +78,7 @@ node scripts/mirror-push.mjs --to https://gitee.com/你的用户名/chaoxing-ass
    Windows 记事本按 ANSI 打开会乱码。修法：写文件时加 `\uFEFF`。
 
 4. **`new URL(import.meta.url).pathname` 把空格编码成 `%20`**
-   这个仓库路径里就有空格（`deep seek工作区3`），直接 `ENOENT`。
+   这个仓库路径里就有空格（`<项目目录>`），直接 `ENOENT`。
    修法：用 `fileURLToPath()`。
 
 ### 另外修的两处

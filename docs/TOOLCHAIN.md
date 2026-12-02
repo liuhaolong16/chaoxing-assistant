@@ -80,7 +80,7 @@ paused: false, rate: 2, readyState: 4, error: null, muted: true
 
 ## 第五个坑：PowerShell 传不了含空格路径的引号
 
-看门狗最初用 PowerShell 写，**四种方式全部失败**（仓库路径是 `D:\deep seek工作区3`）：
+看门狗最初用 PowerShell 写，**四种方式全部失败**（仓库路径是 `D:\<项目目录>`）：
 
 | 方式 | 症状 |
 |---|---|

@@ -48,7 +48,7 @@ function check(name, fn) {
  * 找 npm 的真正入口（npm-cli.js），而不是 npm.cmd。
  *
  * 原因：`spawnSync('npm', ...)` 在 Windows 上会以 exit=null 静默失败（.cmd 不能直接可执行），
- * 而 `shell:true` 又会把带空格的参数重新拼成命令行——本项目路径里就有空格（deep seek工作区3），
+ * 而 `shell:true` 又会把带空格的参数重新拼成命令行——本项目路径里就有空格（作者的目录带空格），
  * 实测那条路会把 tarball 路径截断。用 `node npm-cli.js` 两条都躲开。
  */
 function resolveNpmCli() {

@@ -5651,10 +5651,16 @@ async function cmdDoctor() {
     }
   }
 
+  // 与 `cxa check` 同一套口径（上一轮只改了 check，doctor 漏了，被第五位评审点名）：
+  //   ok  = 无 fail **且** 无 skip（skip 表示「没判」，不是「通过」）
+  //   status = clean / red / unjudged —— 别再给一个更宽松的布尔让人读错
   const bad = rows.some((r) => r.status === 'fail');
+  const skipped = rows.filter((r) => r.status === 'skip').length;
+  const clean = !bad && skipped === 0;
+  const status = bad ? 'red' : clean ? 'clean' : 'unjudged';
   if (has('json')) {
-    log(JSON.stringify({ ok: !bad, rows }));
-    return bad ? 1 : 0;
+    log(JSON.stringify({ ok: clean, status, skipped, rows }));
+    return clean ? 0 : bad ? 1 : 3;
   }
   log('能力自检 — 每个入口跑一次真实请求\n');
   for (const r of rows) log(`${r.id.padEnd(10)} ${String(r.status).padEnd(6)} ${r.detail}`);

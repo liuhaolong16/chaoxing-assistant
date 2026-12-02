@@ -22,7 +22,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { pathToFileURL } from 'node:url';
 
-const ROOT = 'D:\\deep seek工作区3\\cxstudy-toolkit';
+const ROOT = 'D:\\有 空格\\proj';
 const imp = (rel) => import(pathToFileURL(`${ROOT}\\${rel}`).href);
 
 const FIXTURE = `<!doctype html><html><head><meta charset="utf-8"><title>作业作答</title>

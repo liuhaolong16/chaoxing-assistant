@@ -80,7 +80,7 @@ schtasks /Create /TN "cxa-remind" /SC WEEKLY /D MON,TUE,WED,THU,FRI /ST 07:30 /R
 
 **两个实测坑**（都是我在本机踩到才写进来的）：
 
-1. **`/TR` 里的路径不能含空格**。`D:\deep seek工作区3\…` 这种会被 schtasks 截成
+1. **`/TR` 里的路径不能含空格**。`D:\<项目目录>\…` 这种会被 schtasks 截成
    `Command=D:\deep` + `Arguments=seek工作区3\…`——**任务建成功但永不执行**。
    办法：把 `.bat` 放在纯 ASCII、无空格的目录（如 `E:\DeepSeek\cxstudy\`），
    代码目录有空格就建一个 junction 指过去。

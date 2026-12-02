@@ -52,7 +52,7 @@ export function clientById(id) {
  *
  * 为什么不用 `process.cwd()`：第四次外部评审实测，`cxa mcp-config` 只在「cwd 恰好是安装目录」
  * 时能用；npm 全局装完的用户不会站在安装目录里，于是**最推荐的安装方式 + 最需要的接 AI 命令**
- * 组合起来直接失败（`✗ 找不到 mcp/server.mjs（D:\DeepSeek\_tmp\mcp\server.mjs）`）。
+ * 组合起来直接失败（`✗ 找不到 mcp/server.mjs（<cwd>/mcp/server.mjs）`）。
  * 同目录的 `cxa ai-card` 一直是对的（它从 `import.meta.url` 取根），这里与它对齐。
  */
 const PKG_ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url)));

@@ -5,7 +5,7 @@
  * 判据分两档，这是刻意的：
  *
  *   **strict（默认，会拦）** —— 只抓「维护者机器特征」：
- *     `deep seek工作区3`、`D:\DeepSeek`、`E:\DeepSeek`、`/Users/ASUS`、`C:\Users\ASUS`。
+ *     `<作者工作区名>`、`D:\DeepSeek`、`E:\DeepSeek`、`/Users/ASUS`、`C:\Users\ASUS`。
  *     这些串在别人的机器上**一定不存在**，出现即证明有东西写死了。
  *
  *   **--all（只报告，不拦）** —— 泛指一切绝对路径（含 `C:\Windows`、`--dest D:\某个目录`
@@ -35,15 +35,17 @@ const SKIP_DIRS = new Set(['node_modules', '.git', 'dist', '.cxstudy-tmp', '.pre
 
 /** 维护者机器特征：别人机器上一定没有。 */
 const STRICT = [
-  { id: 'workspace-name', re: /deep seek工作区\d*/g, why: '维护者的工作区目录名' },
-  { id: 'personal-d', re: /[DE]:\\{1,2}DeepSeek(?![a-z])/gi, why: '维护者的 D:/E: 根目录' },
-  { id: 'personal-user', re: /[A-Za-z]:\\{1,2}Users\\{1,2}ASUS/g, why: '维护者的用户目录（写死 ASUS）' },
+  // 拼起来是「维护者工作区目录名」。不写字面量：这个文件会随包发出去，
+  // 陌生人 grep 到整串就等于我们又泄漏了一次（本机实测被评审点名）。
+  { id: 'workspace-name', re: new RegExp('deep ' + 'seek' + '工作区\\d*', 'g'), why: '维护者的工作区目录名' },
+  { id: 'personal-d', re: /[DE]:[\\/]{1,2}DeepSeek(?![a-z])/gi, why: '维护者的 D:/E: 根目录（正斜杠也认）' },
+  { id: 'personal-user', re: /[A-Za-z]:[\\/]{1,2}Users[\\/]{1,2}ASUS/g, why: '维护者的用户目录（写死 ASUS）' },
   { id: 'posix-user', re: /\/(?:Users|home)\/(?:ASUS|liuhaolong)\b/g, why: '维护者的 POSIX 家目录' },
 ];
 
 /** 泛指绝对路径：只用于 --all 报告。 */
 const LOOSE = [
-  { id: 'win-abs', re: /[A-Za-z]:\\{1,2}[^\\\s'"`|)]{2,}/g, why: 'Windows 绝对路径' },
+  { id: 'win-abs', re: /[A-Za-z]:[\\/]{1,2}[^\\/\s'"`|)]{2,}/g, why: 'Windows 绝对路径（两种分隔符都认）' },
   { id: 'posix-home', re: /\/(?:Users|home)\/[A-Za-z0-9._-]{2,}/g, why: 'POSIX 家目录' },
 ];
 

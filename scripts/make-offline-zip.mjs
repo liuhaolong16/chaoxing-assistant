@@ -38,7 +38,7 @@ import { spawnSync } from 'node:child_process';
 import { writeZip, readZipEntries } from './lib/zip-write.mjs';
 
 // ⚠️ 不能用 new URL(import.meta.url).pathname —— 它会把空格编码成 %20，
-// 这个仓库路径里就有空格（"deep seek工作区3"），会直接 ENOENT。
+// 这个仓库路径里就有空格（作者的目录名带空格），会直接 ENOENT。
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
 /** 目录里永远不打包的东西 */
@@ -84,6 +84,42 @@ const EXCLUDE_FILES = [
 /** 相对的排除路径（前缀匹配） */
 const EXCLUDE_PATHS = ['src/browser/profile', 'profiles', '.vscode', '.idea'];
 
+/**
+ * 只给作者/交接用的内部文档，**一律不进包**。
+ * 为什么单列：它们里面有本机路径、账号说明、内部交接内容（第五位评审 P0 就是这么漏出去的），
+ * 而且对用户没有任何用处 —— 用户要的是 README / 新手三步 / CLIENTS 卡片这几类。
+ */
+const INTERNAL_ONLY_PATHS = [
+  // 纯内部记录：没人链接、对用户无用、正文里有作者环境 → 不进包
+  'docs/HANDOFF.md',
+  'dsh/HANDOFF.md',
+  'docs/DELIVERY-2026-12-01.md',
+  'docs/WORKID-ENTRY.md',
+  // 注意：docs/ 索引里被链接的那些（LIVE-COVERAGE / STUDENT-NEEDS / TOOLCHAIN / RUNTIME-DIR /
+  // REMIND-DELIVERY / ROADMAP / CHANGELOG-ARCHIVE）**不能排除** —— 排了就是死链，
+  // 它们的正文已改成中性占位（<项目目录> / <临时目录>）。
+];
+
+/**
+ * 正文内容扫描：这些字串出现在**任何进包文件的正文里**就说明带上了作者环境。
+ * 只按文件名排除是不够的 —— 这条就是上一轮 P0 的教训。
+ */
+const CONTENT_MARKERS = [
+  { re: new RegExp('deep ' + 'seek' + '工作区'), what: '作者工作区名' },
+  { re: new RegExp('_pro' + 'be[\\\\/]'), what: '作者探测目录' },
+  { re: /D:[\\/]DeepSeek[\\/]_tmp/, what: '作者临时目录' },
+  { re: new RegExp('keyr' + 'ing 有效'), what: '作者账号/凭据状态' },
+];
+
+/** 这些文件里出现上面那些字串是**正当的**（它们就是检测器本身） */
+const MARKER_SCANNER_ALLOWLIST = new Set([
+  'scripts/scan-local-paths.mjs',
+  'scripts/make-offline-zip.mjs',
+  'scripts/fresh-install-test.mjs',
+  'scripts/probe-chapter-fields.mjs',
+  'scripts/find-discuss.mjs',
+]);
+
 function shouldSkip(relPath, name, isDir) {
   const posix = relPath.replace(/\\/g, '/');
   if (isDir) {
@@ -95,6 +131,7 @@ function shouldSkip(relPath, name, isDir) {
     return false;
   }
   for (const p of EXCLUDE_PATHS) if (posix.startsWith(p + '/')) return true;
+  if (INTERNAL_ONLY_PATHS.includes(posix)) return true;
   // 产物 zip 本身
   if (/^dist\//.test(posix) || posix.startsWith('_stage/')) return true;
   if (/^chaoxing-assistant-.*\.zip$/i.test(name)) return true;
@@ -151,6 +188,35 @@ function main() {
     process.exit(1);
   }
   console.log(`  ✓ 没有敏感文件（检查了 ${FORBIDDEN_IN_ZIP.length} 条规则）`);
+
+  // 1b. **正文内容扫描**：只查文件名不够（上一轮 P0：HANDOFF.md 名字没问题，正文里全是作者路径）。
+  const scanExt = /\.(md|mjs|js|json|txt|ya?ml|cmd|ps1|sh|html)$/i;
+  const textViolations = [];
+  for (const rel of files) {
+    const posix = rel.replace(/\\/g, '/');
+    if (MARKER_SCANNER_ALLOWLIST.has(posix)) continue;
+    if (!scanExt.test(posix)) continue;
+    let body;
+    try {
+      body = fs.readFileSync(path.join(ROOT, rel), 'utf8');
+    } catch {
+      continue;
+    }
+    for (const m of CONTENT_MARKERS) {
+      if (m.re.test(body)) textViolations.push({ file: posix, what: m.what });
+    }
+  }
+  if (textViolations.length) {
+    console.error('');
+    console.error('✗ 有 ' + textViolations.length + ' 个文件的**正文里带着作者环境**，拒绝打包：');
+    for (const v of textViolations.slice(0, 20)) console.error('    ' + v.file + '  ← ' + v.what);
+    console.error('');
+    console.error('  修法：① 内部文档 → 加进 INTERNAL_ONLY_PATHS；');
+    console.error('        ② 产品文档 → 把本机路径改成 <你的目录> 或环境变量写法。');
+    process.exit(1);
+  }
+  console.log('  ✓ 正文里没有作者环境（扫了 ' + files.length + ' 个文件 / ' + CONTENT_MARKERS.length + ' 类标记）');
+
 
   // 2. 生成解压后第一眼看的说明
   const first = `超星学习通小助手 ${pkg.version} · 离线包

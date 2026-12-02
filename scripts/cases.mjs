@@ -32,7 +32,10 @@ export const CASES = [
   ['plan', ['--json'], null],
   ['brief', ['--json'], { ok: true }],
   ['pan', ['--json'], null],
-  ['doctor', ['--cid', COURSE_HY.cid, '--clz', COURSE_HY.clz, '--json'], { ok: true, arrays: ['rows'] }],
+  // doctor 的 `ok` 现在是「全部判过且全绿」（与 check/audit 同一口径，第五位评审 P1）。
+  // 带课参数时仍可能有 1 行 skip（扩展心跳 extalive）→ ok:false、exit=3，这是**正确**的诚实状态。
+  // 所以这里只断结构与退出码集合，不断言 ok:true。
+  ['doctor', ['--cid', COURSE_HY.cid, '--clz', COURSE_HY.clz, '--json'], { arrays: ['rows'], allowedExits: [0, 3, 4] }],
   // check 的 `ok` 现在是「全部判据都真判过且全绿」——没登录时必然 false。
   // 这条探针验的是「命令能路由、JSON 形态对」，不该被环境决定的门结果绑架，所以只断 gates 数组。
   // allowedExits 放行 4：那是「没有红项但有门判不了」，是 check 该有的诚实退出码。

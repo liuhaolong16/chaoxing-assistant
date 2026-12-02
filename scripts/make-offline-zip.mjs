@@ -335,7 +335,13 @@ macOS/Linux 用 \`bash install.sh\`。
   const outDir = path.join(ROOT, 'dist', 'release', pkg.version);
   fs.mkdirSync(outDir, { recursive: true });
   const zipName = `chaoxing-assistant-${pkg.version}-offline.zip`;
-  const zipPath = path.join(outDir, zipName);
+  // `--check` 只验证「能不能打出来」，**不碰发布目录里的正式产物**：
+  // 它写临时文件、跑完删掉。否则 verify:all 每次都会重写发布包，
+  // 而 SHA256SUMS 是 pack-release 写的 —— 用户校验必然对不上（第五位评审 P1，本机实测还会把文件弄丢）。
+  const CHECK_ONLY = process.argv.includes('--check');
+  const zipPath = CHECK_ONLY
+    ? path.join(ROOT, 'dist', `.check-${zipName}`)
+    : path.join(outDir, zipName);
   if (fs.existsSync(zipPath)) fs.unlinkSync(zipPath);
 
   const prefix = `chaoxing-assistant-${pkg.version}`;
@@ -401,8 +407,17 @@ macOS/Linux 用 \`bash install.sh\`。
   }
   console.log(`  ✓ ${listed.length} 个条目，零敏感文件，分隔符全为 /`);
 
-  if (process.argv.includes('--check')) {
-    console.log(JSON.stringify({ ok: true, zip: zipPath, entries: listed.length, bytes: size }));
+  if (CHECK_ONLY) {
+    fs.unlinkSync(zipPath); // 只删临时文件；发布目录里那份原样不动
+    console.log(
+      JSON.stringify({
+        ok: true,
+        zip: path.join(outDir, zipName),
+        entries: listed.length,
+        bytes: size,
+        mode: 'check（未写入发布目录）',
+      }),
+    );
   }
 
   console.log(`\n下一步：`);

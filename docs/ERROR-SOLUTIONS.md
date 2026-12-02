@@ -154,7 +154,7 @@
 
 | 现象 | 最可能原因 | 处置 | 判据 |
 |---|---|---|---|
-| `selftest` 某项红 | 改命令/版本/文档后没同步 `manifest.json` 或快照 | 按红项提示补；`manifest` 是能力真源 | 28 项全绿 |
+| `selftest` 某项红 | 改命令/版本/文档后没同步 `manifest.json` 或快照 | 按红项提示补；`manifest` 是能力真源 | 自检全绿（项数以 selftest 打印为准） |
 | `verify:all` 在 fresh-install 偶发红（ENOENT 找不到 tgz） | npm 自己的锁/网络抖动；重试白名单未含 ENOENT | 单跑 `node scripts/fresh-install-test.mjs`；绿了就重跑全链 | 单跑 4/4，全链 15/15 |
 | 文档数字互相矛盾 | 命令/工具数散在多份文档 | 以 `manifest.json` 为准；改完跑 `verify:all` 的 doc 门 | 文档数字与 manifest 一致 |
 | 离线包在 Linux 解不开 | 旧包条目是反斜杠 | 用 0.23.0+ 的自写 zip（固定 `/`） | `unzip -l` 全是 `/` |

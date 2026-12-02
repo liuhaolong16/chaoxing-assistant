@@ -52,8 +52,12 @@
 ```bash
 git clone https://github.com/liuhaolong16/chaoxing-assistant.git
 cd chaoxing-assistant
+git checkout "$(git describe --tags --abbrev=0)"   # 切到最新发布 tag（main 可能落后）
 node src/cli.mjs setup        # 环境 → 登录 → 验证 →（可选）提醒/推送
 ```
+
+> **为什么多一行 checkout**：`main` 是开发线，可能落后于最新发布。切到最新 tag
+> 才是「本文档描述的那个版本」。切完可以 `node src/cli.mjs --version` 核对一眼。
 
 登录后立刻能用的最主要功能是**后台播放过任务点**（真实播放，不是刷课）：
 

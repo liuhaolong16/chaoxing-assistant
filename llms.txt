@@ -5,7 +5,7 @@
 > **注意：只有 Claude Desktop / Cursor / VS Code 三份是「可以照贴」的完整配置**；
 > WorkBuddy / 千问 / 豆包 给的是**通用 stdio 描述符**（字段名以各客户端为准，豆包还要求用它的「云电脑」跑本机命令），
 > 别把这三份当成可直接粘贴的 JSON。它们与 `cxa mcp-config --client <id>` 同源生成。
-> 随包情况：npm 包含 7 份主docs + `docs/AI-CLIENTS/`；离线包包含全部 docs。标「仓库内」的文档不随包发布。
+> 随包情况：npm 包含 `package.json` 里 files 列出的那几份主 docs + `docs/AI-CLIENTS/`（以 files 为准，别数）；离线包包含全部 docs。标「仓库内」的文档不随包发布。
 > 本文件只是索引：告诉你「想做什么 → 读哪份」，不重复操作细节。
 > **授权**：个人自用免费；对外分发/机构部署/商业使用需书面授权 → `COMMERCIAL.md`；0.23.3 及之前的 MIT 副本继续有效。
 > 想要机器可读的能力清单，直接读 `manifest.json`（不用解析 Markdown）。
@@ -40,8 +40,8 @@ node scripts/selftest.mjs     # 怀疑项目坏了（29 项，cwd=toolkit，空�
 |---|---|
 | 装 / 登录 / 第一次跑通 | `docs/AI-安装引导.md`（包内） |
 | 每条命令什么时候用、坏了怎么查 | `dsh/skills/cxstudy/SKILL.md`（包内路径与仓库一致） |
-| 能力边界 / 决策树 / 必踩的坑 / 演进规则 | `AGENT-CONTRACT.md`（`toolkit/`） |
-| 机器可读能力清单（改命令必须同步） | `manifest.json`（`toolkit/`） |
+| 能力边界 / 决策树 / 必踩的坑 / 演进规则 | `AGENT-CONTRACT.md`（离线包/仓库根；启动器内嵌包才在 `toolkit/`） |
+| 机器可读能力清单（改命令必须同步） | `manifest.json`（离线包/仓库根；同上） |
 | 功能分组 / 排障症状表 / 架构（均包内） | `docs/FEATURE-MATRIX.md`、`docs/TROUBLESHOOTING.md`、`docs/ARCHITECTURE.md` |
 | **遇到报错 / 装不上 / 版本对不上 / 历史坑** | **`docs/ERROR-SOLUTIONS.md`（按症状查 + 历史档案，先读这份）** |
 | 宿主适配（仓库内，包里不带） | `docs/LOCAL-BROWSER-POLICY.md` |

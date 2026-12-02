@@ -180,6 +180,8 @@ export function versionDrift(launcherVersion, engineVersion) {
     state: 'launcher-newer',
     launcher: a,
     engine: b,
-    hint: `桌面客户端 ${a} 比引擎 ${b} 新：CLI 可能落后，git pull 一下。`,
+    hint:
+      `桌面客户端 ${a} 比引擎 ${b} 新：你在跑较旧的源码分支（不是故障）。` +
+      `要么切到与你客户端对应的那条分支/版本，要么把客户端重装成 ${b} 的 setup.exe。`,
   };
 }

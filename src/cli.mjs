@@ -534,7 +534,11 @@ function fmtDate(d) {
 
 async function cmdExams() {
   const now = new Date();
-  const wantAll = has('all') || has('json');
+  // `--json` **不等于** `--all`。2026-12-02 第三次外部评审实测：
+  //   `cxa exams`（文本）说「没有未结束的考试」，`cxa exams --json` 却吐出 2 场 2025 年**已结束**的考试，
+  //   且与 `--all` 逐字节相同；同一能力 `cx_exams {}`（MCP）返回 0 条 —— 两个入口两个答案。
+  // 机器可读输出不该改变**取数范围**，只该改变**呈现格式**。
+  const wantAll = has('all');
 
   const r = wantAll ? await listExams({ now }) : await pendingExams({ now });
   if (!r.ok) {
@@ -5307,7 +5311,11 @@ async function cmdDoctor() {
       // 判不了就说判不了，不要算通过：客户端没开时拿不到它的版本是正常的
       add('versions', 'skip', `引擎 ${engineVersion} · 客户端版本取不到（${(launcher && launcher.ok) ? '状态里没有版本字段' : '客户端没开'}）`);
     } else {
-      add('versions', 'fail', drift.hint);
+      // 版本偏斜要**显形但不算失败**：2026-12-02 第三次外部评审实测——
+      // 本机客户端 0.23.4 比这条分支 0.23.0 新，doctor 直接 exit 1 并提示「git pull 一下」，
+      // 而这条分支 pull 不到 0.23.4（它在另一条 release 线上）。
+      // 用户面对的是「入口根本没坏却报红 + 一条做不到的修法」。所以给 warn：说出来，但不判红。
+      add('versions', 'warn', drift.hint);
     }
   } catch (e) {
     add('versions', 'skip', '版本对齐检查失败: ' + e.message);
@@ -5485,7 +5493,7 @@ async function cmdDoctor() {
   log('能力自检 — 每个入口跑一次真实请求\n');
   for (const r of rows) log(`${r.id.padEnd(10)} ${String(r.status).padEnd(6)} ${r.detail}`);
   log('');
-  log('（skip = 判不了/没给参数，不是失败；fail 才真要查）');
+  log('（skip = 判不了/没给参数，不是失败；warn = 要你知道但不影响使用；fail 才真要查）');
   const hostRow = rows.find((r) => r.id === 'host');
   const extRow = rows.find((r) => r.id === 'extension');
   if (hostRow && hostRow.status === 'fail') {

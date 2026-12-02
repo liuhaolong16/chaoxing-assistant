@@ -30,7 +30,7 @@ runtime + toolkit，不依赖 PATH：
 
 ## 3. 用户要“手机提醒 / 推送”时
 
-默认 `notify` 通道是 `file`：只写本机 `~/.cxstudy-toolkit/outbox.jsonl`，**不会弹手机**。
+默认 `notify` 通道是 `file`：只写本机 `%USERPROFILE%\.cxstudy-toolkit\outbox.jsonl`，**不会弹手机**。
 按这个顺序来，别跳步：
 
 1. 先问用户要哪种：

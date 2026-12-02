@@ -216,7 +216,7 @@ cxa signin --watch --windowed [--wait]               只在上述时段里轮询
       --alarm <分钟> / --no-alarm          提醒提前量，默认 20 分钟
   cxa plan [--days 14]                    时间规划：未来 N 天的课 + 考试 + 空闲
   cxa brief [--days 7]                    生成一段 Markdown 简报，粘给任何 AI（豆包/千问/WorkBuddy）
-  cxa notify <channels|set|status|test|brief> [--channel <名>] [--key <token>]  把简报推到手机（企业微信/飞书/钉钉/Server酱/PushPlus）
+  cxa notify <channels|guide|setup|set|status|test|brief> [--channel <名>] [--key <token>]  把简报推到手机（企业微信/飞书/钉钉/Server酱/PushPlus）
   cxa notices [--work] [--all] [--json]   通知中心（--work 只看作业/考试入口）
   cxa exam --course <名> [--out <目录>] [--json]    备考档案：把课件/考试/作业/通知聚合成一份 Markdown
   cxa info <cet|ncre|kaoyan|gongkao|school>  外部考试与学校入口（只给官方链接与一般规律，不编日期）

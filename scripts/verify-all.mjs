@@ -27,6 +27,7 @@ const REQUIRED_VERDICT = new Set([
   'doc-flags',
   'mcp-boundary',
   'defaults',
+  'remind-defaults',
   'local-paths',
   'layering',
 ]);
@@ -53,6 +54,9 @@ const STEPS = [
   { name: 'local-paths', title: '代码里没有写死本机路径（注释不算）', args: ['scripts/scan-local-paths.mjs'] },
   // 默认值一致性（2026-12-02 第九位评审点名的「假门」：manifest 写 2x、代码是 1x，门却全绿）
   { name: 'defaults', title: '代码默认值 = manifest/help 的断言（改一个数字就会红）', args: ['scripts/check-defaults.mjs'] },
+  // 提醒默认值（0.23.6 的 07:30/每小时/窗口30 让 14:00 的课 13:30 才推）：
+  // 从三处代码取值，反查 15 份用户可见文档与 --schedule 配方，带负控单测
+  { name: 'remind-defaults', title: '提醒默认值 07:00/30/70 在代码与文档间一致', args: ['scripts/check-remind-defaults.mjs'] },
   // 文档里的参数必须真存在：`live-matrix` 只管子命令，不管 --flag
   { name: 'doc-flags', title: '文档里的命令行参数都真实存在', args: ['scripts/verify-doc-flags.mjs'] },
   // A 档宿主只读 tools/list：每个 MCP 工具的描述都得写清「什么时候别用」

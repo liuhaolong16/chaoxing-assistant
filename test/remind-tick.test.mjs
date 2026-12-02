@@ -2,7 +2,7 @@
  * 「到点提醒」（tick）的单测。
  *
  * 这里要证明的核心只有两件：
- *   1. 幂等——同一条事件推过就不再推（否则每 15 分钟轰炸一次）；
+ *   1. 幂等——同一条事件推过就不再推（否则每个调度周期轰炸一次）；
  *   2. 不越界——窗口外的事件不能被顺手推出去。
  * 幂等是这类功能最容易假绿的地方：没有状态文件时"看起来在工作"，
  * 有了状态文件却每次新建一个，照样每次都推，而报表上是 ✓。
@@ -92,7 +92,12 @@ test('调度器说明：只给命令，不带任何执行动作', () => {
   assert.match(w, /remind --tick/, '给的是可分发的一次性命令');
   assert.doesNotMatch(w, /已为你创建|已安装/, '不允许声称已经装了');
 
-  assert.match(schedulerRecipes({ kind: 'linux' }), /\*\/15 \* \* \* \*/);
+  const linux = schedulerRecipes({ kind: 'linux' });
+  const windows = schedulerRecipes({ kind: 'windows' });
+  const mo = windows.match(/\/MO (\d+)/);
+  assert.ok(mo, 'Windows 配方里要有 /MO 间隔');
+  // 不硬编码 30：cron 与 /MO 同源，默认值再变也不该让测试失效
+  assert.match(linux, new RegExp(`\\*/${mo[1]} \\* \\* \\* \\*`), 'cron 间隔必须与 /MO 一致');
   assert.match(schedulerRecipes({ kind: 'macos' }), /launchctl/);
 });
 

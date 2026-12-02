@@ -7,13 +7,17 @@
 
 ## [0.23.7] - 2026-12-02
 
-> 这一版只补「分发出去以后，别人的 AI 会不会带用户装推送」，不改提醒引擎。
+> 这一版补「分发出去以后，别人的 AI 会不会带用户装推送」，并补齐提醒默认值与产物一致性的回归门。
 
 ### Added
 - `docs/AI-START-HERE.md`：给用户 AI 的一页入口；含一键安装后的 CLI 真实路径、
   推送决策树、装计划任务前的用户同意边界。
 - Windows 一键包顶层带 `AI-START-HERE.md`、`docs/PUSH-GUIDE.md`、`docs/AI-安装引导.md`，
   不用等装完再翻 `toolkit\docs`。
+- `scripts/check-remind-defaults.mjs`：从三处代码取 `07:00 / 30 / 70`，反查 15 份用户可见文件
+  的 9 类数字断言，判不了算 FAIL；配 `test/check-remind-defaults.test.mjs` 三种漂移负控。
+- `scripts/check-artifacts.mjs`：发版产物新鲜度门（10 项 SHA 自校验 + 6 项产物 mtime
+  不早于最近一次分发内容提交），接入 `release-preflight`，不进日常 CI。
 
 ### Changed
 - `README-FIRST.txt` / `INSTALL.md` 加「可选：手机提醒 / 推送」段：
@@ -24,6 +28,13 @@
   选通道 → 配 token → `notify test` → `remind --tick` → 用户同意再装调度。
 
 ### Fixed
+- **`cxa remind --schedule macos` 的配方仍写 `"--window","30"`**：用户照抄会让 14:00 的课
+  13:30 才推，正是 0.23.7 想修的缺陷。现在统一 70；Windows `/MO`、Linux `*/N`、macOS
+  `StartInterval` 全部从 `every` 默认值变量生成，不再有可漂移的硬编码数字。
+- `cxa notify --help` 漏列 `guide|setup`；`AI-START-HERE.md` 的 outbox 路径改成 Windows 可直用的
+  `%USERPROFILE%\.cxstudy-toolkit\outbox.jsonl`；用户可见的「每 15 分钟」统一为 30 分钟。
+- `release-preflight` 把「本地已有 tag」误述为「这版发过了」——远端 tag / Release 才代表已发布；
+  并新增「发布产物与源码同树」判据。
 - **GUI「装浏览器扩展」按钮点了没反应**（第六位评审 P0）：路径拼成 `appDir\extension`，
   真实位置是 `appDir\toolkit\extension`；文案与动作还指向没装的「豆包浏览器」
   （`doubao://extensions` / `Process.Start("Doubao.exe")`），两个失败都被 `catch {}` 吞掉。

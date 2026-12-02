@@ -26,7 +26,7 @@ cat ~/.cxstudy-toolkit/outbox.jsonl # file 通道：看看有没有写进去
 ### Windows
 
 ```powershell
-schtasks /Create /TN "cxa-remind" /SC MINUTE /MO 15 /TR "cxa remind --tick --window 70" /F
+schtasks /Create /TN "cxa-remind" /SC MINUTE /MO 30 /TR "cxa remind --tick --window 70" /F
 schtasks /Query  /TN "cxa-remind" /V /FO LIST     # 看
 schtasks /Delete /TN "cxa-remind" /F              # 删
 ```
@@ -38,8 +38,8 @@ schtasks /Delete /TN "cxa-remind" /F              # 删
 
 ### macOS
 
-`~/Library/LaunchAgents/com.cxa.remind.plist`，`StartInterval` 填 `900`（秒），
-`ProgramArguments` 写 `["/usr/local/bin/cxa","remind","--tick","--window","30"]`。
+`~/Library/LaunchAgents/com.cxa.remind.plist`，`StartInterval` 填 `1800`（秒），
+`ProgramArguments` 写 `["/usr/local/bin/cxa","remind","--tick","--window","70"]`。
 
 ```
 launchctl load ~/Library/LaunchAgents/com.cxa.remind.plist
@@ -52,7 +52,7 @@ launchd 里拿不到你终端里的 PATH —— `cxa` 必须写绝对路径。
 
 ```
 crontab -e
-*/15 * * * * /usr/local/bin/cxa remind --tick --window 70 >> ~/.cxstudy-toolkit/remind.log 2>&1
+*/30 * * * * /usr/local/bin/cxa remind --tick --window 70 >> ~/.cxstudy-toolkit/remind.log 2>&1
 ```
 
 cron 的环境变量很少，同样要绝对路径。

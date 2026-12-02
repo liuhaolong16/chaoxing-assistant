@@ -11,7 +11,8 @@
  *   2. CHANGELOG 里有当前版本的段落（没写进 changelog 的版本不发）
  *   3. 当前版本还没有 git tag（有 tag 说明发过了，重复发会报错）
  *   4. 离线包与 npm 包都能构建（复用 pack-check / make-offline-zip --check）
- *   5. 工作区没有未提交改动（发出去的东西必须等于仓库里的东西）
+ *   5. 发布产物不早于源码，且 SHA256SUMS 全对（版本号一致 != 代码一致）
+ *   6. 工作区没有未提交改动（发出去的东西必须等于仓库里的东西）
  *
  * 联网的步骤（打印出来，人执行）：
  *   git push → 看 CI 绿 → git tag → git push --tags → npm publish → 发 Release
@@ -48,11 +49,11 @@ add('CHANGELOG 有当前版本段落', hasEntry, hasEntry ? `## [${version}] 已
 
 // 3) 这个版本号还没被 tag 占用（标题写成中性陈述，否则「✗ 还没打 — 已经打过」会自相矛盾）
 const tag = run(`git rev-parse -q --verify refs/tags/v${version}`);
-// 三态：未打 = 可以发；已打 = 已经发过（这不算错，只是别重复发）。只有「取不到 git」才判不了。
+// 本地 tag 只说明本地打过；远端 tag / Release 要另行核对，不能据此判定「已发布」。
 add(
   `tag v${version}`,
   true,
-  tag.ok ? `已经打过 v${version} —— 说明这版发过了，别重复发；要重发请换号` : '还没打 tag，可以发',
+  tag.ok ? `本地已有 v${version}（不等于已发布；远端 tag 与 Release 需另行核对）` : '本地还没打 tag',
 );
 
 // tag 存在 ≠ 这棵树就是被 tag 的那棵：同版本号下若还有提交，「发的是哪棵树」就不唯一。
@@ -78,7 +79,17 @@ add('npm 包预检通过', pack.ok, pack.ok ? pack.out.split('\n').filter(Boolea
 const zip = run('node scripts/make-offline-zip.mjs --check');
 add('离线包可构建', zip.ok, zip.ok ? (zip.out.match(/\{.*\}/) || [zip.out.split('\n').filter(Boolean).pop()])[0] : zip.out.slice(-400));
 
-// 5) 工作区干净
+// 5) 发布产物与源码同树
+const art = run('node scripts/check-artifacts.mjs --json');
+let artResult = null;
+try { artResult = JSON.parse(art.out); } catch { /* 解析不了按 FAIL 报，不静默跳过 */ }
+add(
+  '发布产物与源码同树',
+  Boolean(artResult && artResult.ok),
+  artResult ? artResult.summary : `产物检查无合法 JSON 输出：${art.out.slice(-200)}`,
+);
+
+// 6) 工作区干净
 const st = run('git status --porcelain');
 const dirty = st.out ? st.out.split('\n').filter(Boolean) : [];
 add('工作区没有未提交改动', dirty.length === 0, dirty.length ? dirty.slice(0, 5).join(' / ') : '干净');

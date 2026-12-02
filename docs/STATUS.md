@@ -1,4 +1,4 @@
-# 项目状态 · 2026-12-02（0.23.0）
+# 项目状态 · 2026-12-02（0.23.6）
 
 > 一页看清：能干什么、验到什么程度、什么没做、哪件事等你拍板。
 
@@ -6,7 +6,7 @@
 
 | 项 | 值 | 复核方式 |
 |---|---|---|
-| CLI 命令 | **45** | `node src/cli.mjs` / `manifest.json` |
+| CLI 命令 | **46** | `node src/cli.mjs` / `manifest.json` |
 | MCP 工具 | **29** | `scripts/selftest.mjs` 第 5 项 |
 | 单元测试 | **878 条** | `npm test` |
 | 自检 | **29 项** | `npm run selftest` |
@@ -16,14 +16,14 @@
 > `today.mjs` 18%（要真实课表/作业页）、`quiz-flow.mjs` 15%（要真实做题页）、`login.mjs` 28%（要扫码登录）、
 > `install-remind.mjs` 35%（注册计划任务有副作用）、`cli.mjs` 14%（命令分发层，逻辑在 `api/*` 里已被覆盖）。
 > 给这些写单测只能靠 mock 造页面，**测的是 mock 不是平台**——所以宁可留低覆盖，也不产假测试。
-| 版本 | 0.23.0 | `package.json` |
+| 版本 | 0.23.6 | `package.json` |
 
 ## 二、验证链（什么时候跑哪个）
 
 | 命令 | 查什么 | 耗时 | 什么时候跑 |
 |---|---|---|---|
 | `npm test` | 878 条单测 | ~30s | 每次改动 |
-| `npm run selftest` | 28 项（语法/单测/密钥/命令表/MCP/文档/路径/交付层/**USAGE 参数接线**） | ~40s | 每次提交前 |
+| `npm run selftest` | 29 项（语法/单测/密钥/命令表/MCP/文档/路径/交付层/**USAGE 参数接线**） | ~40s | 每次提交前 |
 | `npm run smoke` | 6 个高频命令的**关键段齐全**（专治「跑通但缺段」） | ~45s | 改了命令输出后 |
 | `npm run live:matrix` | 21 条只读命令真跑 + 形态校验 | ~3.5min | 改了 API 层 |
 | `npm run json:contract` | 21 条 `--json` 输出合法 | ~3.5min | 改了 `--json` |

@@ -62,7 +62,7 @@ const EXCLUDE_DIRS = new Set([
   '.deai-backup',
 ]);
 
-/** 文件名永远不打包（凭据 / 个人记录 / 运行期状态） */
+/** 文件名永远不打包（凭据 / 个人记录 / 运行期状态 / git 指针） */
 const EXCLUDE_FILES = [
   /^cookies\.json$/i,
   /^notify\.json$/i,
@@ -73,6 +73,12 @@ const EXCLUDE_FILES = [
   /^autoplay\.(err\.)?log$/i,
   /\.log$/i,
   /^\.env/i,
+  // `git worktree` 的根上是一个 **文件** `.git`（内容是 `gitdir: D:/作者机器/...`），不是目录。
+  // 旧规则只排 `.git/`，于是作者本机路径被打进公开发布物，而「敏感文件」自检仍报「零敏感文件」
+  // —— 2026-12-02 第四次评审的 P0。
+  /^\.git$/i,
+  /^\.gitignore$/i,
+  /^\.gitattributes$/i,
 ];
 
 /** 相对的排除路径（前缀匹配） */
@@ -115,7 +121,11 @@ const FORBIDDEN_IN_ZIP = [
   { re: /usage\.jsonl/i, what: '使用记录' },
   { re: /notify\.json$/i, what: '推送配置（可能含 webhook）' },
   { re: /^played-.*\.json$/i, what: '播放记录' },
-  { re: /^\.git\//, what: 'git 历史' },
+  // 两种形态都要拦：`.git/` 是普通 clone 的目录；**单个 `.git` 文件**是 worktree 的指针，
+  // 内容就是 `gitdir: D:/作者机器/...`（本机实测就是这样漏出去的）。
+  { re: /(^|\/)\.git(\/|$)/i, what: 'git 历史或 worktree 指针' },
+  { re: /(^|\/)\.gitignore$/i, what: 'git 忽略规则（暴露本机路径线索）' },
+  { re: /(^|\/)\.gitattributes$/i, what: 'git 属性（同上）' },
 ];
 
 function main() {

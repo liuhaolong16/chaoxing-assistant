@@ -77,7 +77,7 @@ export const NUMBER_RULES = [
   {
     id: 'cli-commands',
     // 「16 个命令」「14 个子命令」「N 条 CLI 命令」
-    pattern: /(\d{1,3})\s*(?:个|条)\s*(?:子)?命令/g,
+    pattern: /(\d{1,3})\s*(?:个|条)\s*(?:子)?命令|命令\s*\|\s*\*{0,2}(\d{1,3})\*{0,2}\s*\|/g,
     actualKey: 'cliCommands',
     label: 'CLI 命令数',
   },
@@ -243,7 +243,13 @@ export function extractNumbers(docs) {
           label: rule.label,
           file: doc.file,
           // convert：带单位换算的规则（如「365 KB 的离线包」→ MB）
-          value: typeof rule.convert === 'function' ? rule.convert(m) : Number(m[1]),
+          // 多捕获组：正则同时认两种写法（`46 个命令` / `| CLI 命令 | **46** |`），
+          // 取**第一个非 undefined 的分组**。只用 m[1] 时表格式命中的是 undefined →
+          // Number(undefined)=NaN → 明明写对了也报「写成别的」（本机实测，2026-12-02）。
+          value:
+            typeof rule.convert === 'function'
+              ? rule.convert(m)
+              : Number(m.slice(1).find((v) => v !== undefined)),
           raw: m[0],
           index: m.index,
         });

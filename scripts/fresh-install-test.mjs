@@ -20,7 +20,7 @@ import path from 'node:path';
 import { extractZip } from './lib/zip-write.mjs';
 
 const ROOT = process.cwd();
-const TMP = process.env.CXA_TEST_TMP || path.join(ROOT, '.cxstudy-tmp', 'fresh');
+// TMP 在下面「清场」段里创建（唯一目录，避免 Windows 目录残留导致假红）
 const PKG = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
 const VERSION = PKG.version;
 
@@ -88,8 +88,25 @@ function assertVersion(label, out) {
 }
 
 /* ------------------------------------------------------------------ 0. 清场 */
-fs.rmSync(TMP, { recursive: true, force: true });
-fs.mkdirSync(TMP, { recursive: true });
+// 固定目录名在 Windows 上会撞「目录被占」（上一轮的 node 进程/杀软/索引器还没放开句柄），
+// 表现是 `rmSync` 抛 EPERM，整步 0.1 秒就红 —— **这是环境残留，不是产品缺陷**，
+// 而它的报错长得跟真失败一样（2026-12-02 连撞两次）。
+// 改成「每次一个唯一目录 + 清不掉就换一个」：
+//   · 正常情况：先试删固定目录，删不掉就跳过（不影响判定）
+//   · 无论如何：本次都在一个**新的唯一目录**里跑，互不干扰
+const stamp = `${Date.now()}-${process.pid}`;
+function prepareTmp(base) {
+  try {
+    fs.rmSync(base, { recursive: true, force: true, maxRetries: 3, retryDelay: 200 });
+  } catch {
+    /* 删不掉就算了：下面用唯一子目录 */
+  }
+  const dir = path.join(base, `run-${stamp}`);
+  fs.mkdirSync(dir, { recursive: true });
+  return dir;
+}
+const TMP_BASE = process.env.CXA_TEST_TMP || path.join(ROOT, '.cxstudy-tmp', 'fresh');
+const TMP = prepareTmp(TMP_BASE);
 console.log(`fresh-install-test · 期望版本 ${expected} · 临时目录 ${TMP}\n`);
 
 /* ------------------------------------------------------------------ 1. npm 打包 */

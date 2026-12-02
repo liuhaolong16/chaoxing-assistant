@@ -13,15 +13,18 @@ contractVersion 1.5.0     ← 本契约版本。它变了 = 约定变了，要�
 schemaVersion   1         ← manifest.json 的结构版本
 ```
 
-**包内路径约定**（离线包与仓库结构不同，照这张表找）：
+**包内路径约定**（离线包 = 仓库的**纯拷贝**，没有 `toolkit/` 这一层）：
 
 | 东西 | 离线包内 | 仓库内 |
 |---|---|---|
-| 技能说明 | `SKILL.md`（包根） | `dsh/skills/cxstudy/SKILL.md` |
-| 能力清单 / 本契约 / llms | `toolkit/manifest.json`、`toolkit/AGENT-CONTRACT.md`、`toolkit/llms.txt` | 仓库根同名 |
-| 命令实现 | `toolkit/src/cli.mjs`（cwd 要在 `toolkit/`） | `src/cli.mjs` |
-| 脚本 | `toolkit/scripts/*`（cwd 要在 `toolkit/`） | `scripts/*` |
-| 文档 | `docs/` 全量 16 份 `.md`（8 份主文档 + 8 份 `AI-CLIENTS/` 卡片） | `docs/` 全量（比包里多出扩展/进展等仓内文档） |
+| 技能说明 | `dsh/skills/cxstudy/SKILL.md` | 同（同一路径） |
+| 能力清单 / 本契约 / llms | `manifest.json`、`AGENT-CONTRACT.md`、`llms.txt`（都在**包根**） | 同 |
+| 命令实现 | `src/cli.mjs`（cwd 在**包根**；`node src/cli.mjs --version`） | 同 |
+| 脚本 | `scripts/*`（cwd 在**包根**） | 同 |
+| 文档 | `docs/` 全量（含 8 份 `AI-CLIENTS/` 卡片、`新手三步.md`、`TROUBLESHOOTING.md`） | 同，且比包里多出扩展/进展等仓内文档 |
+
+> 2026-12-02 更正：此前这张表写成「`toolkit/manifest.json`、`toolkit/src/cli.mjs`」，那是**启动器内嵌包**（`cxstudy-launcher-*.zip` 里的 `cxstudy-assistant\toolkit\`）的布局，
+> 不是 `chaoxing-assistant-<ver>-offline.zip` 的布局；照旧版找会**必然找不到**。判断办法：包根有 `package.json` 就是本表这种平铺结构。
 
 ---
 

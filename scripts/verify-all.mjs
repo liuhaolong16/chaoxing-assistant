@@ -33,6 +33,8 @@ const STEPS = [
   { name: 'offline-zip', title: '离线包构建并复验（分隔符/敏感文件/必需条目）', args: ['scripts/make-offline-zip.mjs', '--check'] },
   // 架构：HTTP 层不许依赖 CDP、引擎不许依赖脚本、MCP 不许套 CLI
   { name: 'layering', title: '分层门（4 条依赖规则，0 违例）', args: ['scripts/layering-check.mjs'] },
+  // 客户端接入文档必须是**代码生成的**：手写会漂，漂了用户照着贴就不生效
+  { name: 'client-docs', title: 'AI 客户端文档与 mcp-config 一致（无本机路径）', args: ['scripts/gen-client-docs.mjs', '--check'] },
 ];
 
 const argv = process.argv.slice(2);

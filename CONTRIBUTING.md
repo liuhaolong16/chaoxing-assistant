@@ -55,6 +55,8 @@ npm run check:layering  # 只看分层（4 条依赖规则）
 - [ ] `src/` 里实现（纯函数优先，能单测）
 - [ ] 接 CLI（`src/cli.mjs` 的 `case` + `USAGE` 一行）
 - [ ] 接 MCP（`mcp/server.mjs` 的工具表，含 `inputSchema`）
+- [ ] 若动了「接别人的 AI」的配置形状：`node scripts/gen-client-docs.mjs` 重新生成
+      `docs/AI-CLIENTS/`（8 份，由 `src/mcp-config.mjs` 生成，**不要手改**）
 - [ ] `manifest.json` 加一条能力（`cli` / `mcp` / `kind` / `inputs` / `returns`）
 - [ ] `dsh/skills/cxstudy/SKILL.md` 写一句（**它有 9000 字符上限**，先想清楚删什么）
 - [ ] 启动器「功能中心」加一个入口（否则 `gui-coverage` 会红）

@@ -125,4 +125,4 @@ CX_COOKIE_FILE   ─┤
                                                         └─→ CDP Network.setCookie
 ```
 
-`auth/login.mjs` 负责唯一的「写入」路径：起有头浏览器 → 用户手动登录 → 轮询 `Network.getAllCookies` 直到出现 `_uid` + `uf` → 落盘 600。
+`auth/login.mjs` 负责唯一的「写入」路径：起有头浏览器 → 用户手动登录 → 轮询 `Network.getAllCookies` 直到出现 `_uid` + `uf` → 落盘并收紧权限：POSIX 用 `chmod 0600`；**Windows 用 `icacls /inheritance:r /grant:r <user>:F`**（`chmod` 在 NTFS 上基本无效，早先只写了个注释等于没做）。收紧失败不静默：`hardenCookieFile()` 返回 `degraded` 并带原因。

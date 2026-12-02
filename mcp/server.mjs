@@ -481,11 +481,15 @@ const tools = {
           classId: args.classId,
           personId,
         });
+        const empty = (data.chapters || []).length === 0;
         return {
           personId,
           progress: data.progress,
-          count: data.chapters.length,
+          count: (data.chapters || []).length,
           chapters: data.chapters,
+          // 0 个有两种可能，必须显形：真没有任务点 / 页面没解析出来。
+          // 不写这一句时，AI 会把 count:0 直接当成「这课没内容」。（2026-12-02 外部评审 P2）
+          ...(empty && data.reason ? { suspicious: true, reason: data.reason } : {}),
         };
       } finally {
         await session.close();

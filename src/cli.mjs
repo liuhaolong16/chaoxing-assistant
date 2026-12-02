@@ -2456,12 +2456,17 @@ async function cmdChapters() {
   const session = await ChromeSession.launch({ headless: !has('headed'), cookies: loadCookies() });
   try {
     const data = await listChapters(session, { courseId, classId, personId });
+    // 「0 个知识点」有两种：这门课真的没有任务点，或者页面没解析出来。
+    // 两种都返回 ok:true 会让 AI 直接把 0 当成结论，所以这里带 suspicious + reason 显形。
+    const empty = (data.chapters || []).length === 0;
     if (has('json')) {
       log(
         JSON.stringify({
           ok: true,
           progress: data.progress || null,
+          count: (data.chapters || []).length,
           chapters: data.chapters,
+          ...(empty && data.reason ? { suspicious: true } : {}),
           // 解析失败时带 reason，避免调用方把「读不到」当成「没有知识点」
           ...(data.reason ? { reason: data.reason } : {}),
         }),
@@ -2472,6 +2477,11 @@ async function cmdChapters() {
       log(`课程进度: 已完成任务点 ${data.progress.done}/${data.progress.total}`);
     } else {
       log('课程进度: (页面未给出，可能该课无任务点)');
+    }
+    if (empty && data.reason) {
+      log(`知识点: 0 个 ⚠ ${data.reason}`);
+      log('');
+      return 0;
     }
     log(`知识点: ${data.chapters.length} 个\n`);
     data.chapters.forEach((c, i) => {

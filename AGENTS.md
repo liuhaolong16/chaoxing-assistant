@@ -183,7 +183,7 @@ cxa heal --with-tests --apply --yes   连文档数字一起修
 
 ```bash
 node scripts/selftest.mjs   # 28 项全绿（含交付层一致性门）
-npm run verify:all          # 13 步（打包体积 / 陌生人安装 / 离线包自跑自检 / 分层 / 客户端文档 / 本机路径 / 文档参数 / MCP 工具边界 / 两个入口的体检行对齐）—— 推送前必跑
+npm run verify:all          # 14 步（打包体积 / 陌生人安装 / 离线包自跑自检 / 分层 / 客户端文档 / 本机路径 / 文档参数 / MCP 工具边界 / 两个入口的体检行对齐 / 启动器 MCP 配置一致）—— 推送前必跑
 ```
 
 **改了命令/工具/版本号，`manifest.json` 必须同步**，否则第 8 阶段会红。

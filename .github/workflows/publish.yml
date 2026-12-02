@@ -40,7 +40,7 @@ jobs:
       - name: 单测
         run: node --test test/*.test.mjs
 
-      - name: 自检（21 项）
+      - name: 自检（28 项）
         run: node scripts/selftest.mjs
 
       - name: 文档断链

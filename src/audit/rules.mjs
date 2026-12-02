@@ -58,6 +58,12 @@ export const AUDIT_DOC_FILES = [
   'docs/AI-CLIENT-INTEGRATION.md',
   'docs/README.md',
   'docs/STATUS.md',
+  // 2026-12-02 补：这几份也在讲「多少条单测 / 多少项自检」，但一直在审计白名单外，
+  // 于是它们写着 821 / 832 条单测（实际 837）也没人管。实测就抓到 4 处。
+  'CONTRIBUTING.md',
+  'docs/INSTALL-WITHOUT-GH.md',
+  'docs/TROUBLESHOOTING.md',
+  'docs/RELEASE-NOTES-0.23.0.md',
   'manifest.json',
 ];
 

@@ -9,6 +9,8 @@
 >
 > `cxa check` 的 `skip` **不等于通过**；`progress` 说「数字变了没」，`authentic` 说「是不是我们的
 > `cxa play` 播的」——两门要一起看，单看 `progress` 会把「别人自己刷的进度」算成你的成功。
+>
+> 本文是**快速表**；按现象查更全的处置、以及迭代以来的真实坑，读 [`ERROR-SOLUTIONS.md`](ERROR-SOLUTIONS.md)。
 
 ---
 

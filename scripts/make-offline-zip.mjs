@@ -173,6 +173,9 @@ Node.js 需要 22 或更高；没有就去 https://nodejs.org/ 装 LTS 版
 
 零依赖，不用 npm install，不会改全局 PATH。
 
+**必须在解压出来的包根目录里跑**（能看到 \`src\\cli.mjs\` 的那一层）。在别的目录里跑会报
+\`MODULE_NOT_FOUND\`；先 \`cd\` 回包目录再试。
+
 ## 要全局命令 cxa 再装
 
     cd 这个文件夹
@@ -185,15 +188,15 @@ macOS/Linux 用 \`bash install.sh\`。
 
 - 想让它帮你干什么 → 读 README.md
 - 想让 AI 帮你操作 → 把 llms.txt 整个粘给 AI，或读 AGENT-CONTRACT.md
-- 装不上 / 报错 → 读 docs/INSTALL-WITHOUT-GH.md 的「常见错误」一节
+- 装不上 / 报错 → **先读 docs/ERROR-SOLUTIONS.md**（按症状查，含迭代以来的真实坑）；装不上另看 docs/INSTALL-WITHOUT-GH.md 的「常见错误」
 
 ## 包里还有一份「给 AI 的说明书」
 
 \`给AI的-cxstudy-说明书.md\` —— 如果你要把这个项目交给 AI（豆包 / 千问 / ChatGPT / 任意聊天 AI）去用，
 把那份文件**整个上传或粘贴**给它就够了。
 
-它把「每条命令什么时候用」+「能力边界与五个坑」拼成了一份**自包含**文档，
-并专门写清了：AI 能执行命令时要怎么直接干、只能聊天时**不许假装已经查到了**。
+它把「每条命令什么时候用」+「能力边界与五个坑」+「错误解决方案库」拼成了一份**自包含**文档，
+并专门写清了：AI 能执行命令时要怎么直接干、只能聊天时**不许假装已经查到了**、遇到报错先按症状查。
 
 ## 这个包里没有什么
 
@@ -202,6 +205,9 @@ macOS/Linux 用 \`bash install.sh\`。
 - 使用记录 / 推送配置
 
 ## 出问题怎么办
+
+**第一站：\`docs/ERROR-SOLUTIONS.md\`** —— 按“现象”查（装不上 / 登录 / 浏览器 / 进度 / 数据 / 提醒 / 客户端 / MCP），
+每条都带“先跑什么、看哪个字段、怎么判”。里面有「历史坑档案」，别人踩过的这里基本都有。
 
 这个包是 ${new Date().toISOString().slice(0, 10)} 从主仓库打的。
 如果你是从别人那里拿到的，可能不是最新版。
@@ -283,6 +289,7 @@ macOS/Linux 用 \`bash install.sh\`。
     'src/cli.mjs',
     'mcp/server.mjs',
     'dsh/skills/cxstudy/SKILL.md',
+    'docs/ERROR-SOLUTIONS.md',
   ];
   for (const need of REQUIRED_IN_ZIP) {
     if (!listed.includes(`${prefix}/${need}`)) problems.push(`包里缺 ${need}`);

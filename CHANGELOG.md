@@ -5,6 +5,43 @@
 
 ---
 
+## [0.23.2] - 2026-12-02
+
+> 这一版只做一件事：**让别人（和别人的 AI）拿到包后，遇到问题能自己查、自己修**。
+> 不改功能，只补“错误知识”和分发入口。
+
+### 新增
+
+- **`docs/ERROR-SOLUTIONS.md`**：错误解决方案库，按症状分 9 类（安装/版本、登录、浏览器与扩展、
+  播放与任务点、数据与解析、提醒/日历/推送、客户端/MCP、发版/自检），每条给“先跑什么、看哪个字段、
+  怎么判”；另有「历史坑档案」把迭代以来真实发生过的故障按版本归档，以及给 AI 的处置协议和报错收集模板。
+- **说明书自包含**：`scripts/make-ai-bundle.mjs` 把 `ERROR-SOLUTIONS.md` 拼进「给 AI 的说明书」，
+  只粘一份文件也能查错；相对链接在拼装时转成纯文本，避免单文件里的断链。
+- **分发入口补齐**：`README-FIRST`、`llms.txt`、`docs/README.md`、`docs/AI-安装引导.md`、
+  `docs/TROUBLESHOOTING.md`、根 `README.md` 都加上错误库入口；离线包必需文件清单加上
+  `docs/ERROR-SOLUTIONS.md`，缺了打包门会红。
+
+### 修复
+
+- **陌生人会装到同名包**：npm 上 `cxstudy-toolkit@0.13.0`、`chaoxing-assistant@1.0.2`、`cxa@0.0.3`
+  都不是本项目 0.23.x；错误库/说明书明写“只认本包目录的 `install.cmd` / `npm i -g .`”。
+- **`check-env` 只报错不给下一步**：FAIL/WARN 结论后补“关窗重开 → 复核 → 再 install.cmd / start.cmd”；
+  本机 `cxa` 版本不一致时明确提示“双击 install.cmd 覆盖，装完核 `cxa --version`”。
+- **`install.cmd` 没 Node 时只退出、不指路**：补“装完 Node 关窗重开，先 `check-env.cmd` 再 `install.cmd`”。
+- **不在包根目录跑会报 `MODULE_NOT_FOUND`**：`README-FIRST` 和错误库都补“先 cd 到能看到 `src\\cli.mjs` 的那层”。
+- **离线包体积旧口径 365 KB**：实际约 1.6 MB（376 条目），README 与契约改正。
+- **`chapters` 的 `count:0` 与解析失败不再长得一样**：0.23.2 起真 0 个知识点返回
+  `ok:true,count:0`，解析没命中返回 `ok:false,reason`；旧版无法区分，别把 0 当“没有”。
+- **`doctor` 的扩展版本与 `cxa ext status` 不一致**：旧版用路径目录名推版本，解压加载会显示
+  「版本未知」；0.23.2 起两处一致，旧版以 `cxa ext status` 为准。
+
+### 验证
+
+- `node scripts/selftest.mjs`：28 项全绿（851 单测 / 45 命令 / 29 MCP 工具 / 0 断链）。
+- 说明书生成 30,623 字符 / 861 行，已含错误库 11,850 字。
+
+---
+
 ## [0.23.0] - 2026-12-02
 
 > 这一版的主题是**「发得出去、别人装得上、AI 接得进」**。没有加花哨功能，主要是把

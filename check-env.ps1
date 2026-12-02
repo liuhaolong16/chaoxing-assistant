@@ -121,6 +121,7 @@ if ($cxa) {
     if ($installed -and $installed.Trim() -ne $pkgVersion) {
       $warn++
       Item "WARN" "本机已装 cxa $installed，包内是 $pkgVersion；安装会覆盖旧版，装完务必再核一次。" Yellow
+      Item "提示" "下一步：双击 install.cmd 覆盖安装；装完 cxa --version 必须等于 $pkgVersion。若 where cxa 指向别的目录，先处理 PATH。" DarkGray
     } else {
       Item "OK" "本机 cxa 版本与包一致：$installed" Green
     }
@@ -136,11 +137,14 @@ if ($cxa) {
 Write-Host ""
 if ($hard -gt 0) {
   Write-Host "结论：有 $hard 个硬项不过，先按上面的 FAIL 修，再安装。" -ForegroundColor Red
+  Write-Host "下一步：修完后关闭本窗口 → 重新打开 → 再双击 check-env.cmd 复核；需要全局命令再双击 install.cmd。" -ForegroundColor DarkGray
   exit 1
 }
 if ($warn -gt 0) {
   Write-Host "结论：可以继续，但有 $warn 个提醒（见 WARN）；不影响先试 start.cmd。" -ForegroundColor Yellow
+  Write-Host "下一步：先双击 start.cmd 零安装试跑；要全局 cxa 再双击 install.cmd（会覆盖旧版，装完核 cxa --version）。" -ForegroundColor DarkGray
   exit 0
 }
 Write-Host "结论：环境就绪。建议先双击 start.cmd 零安装试跑，再决定要不要 install.cmd。" -ForegroundColor Green
+Write-Host "下一步：start.cmd 跑通后，要全局命令再双击 install.cmd；装完 cxa --version 应等于包内版本。" -ForegroundColor DarkGray
 exit 0

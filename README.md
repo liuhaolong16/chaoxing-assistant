@@ -100,7 +100,7 @@ node src/cli.mjs play --cid <id> --clz <id> --rate 2  # 默认后台 headless（
 
 > **拉不下 GitHub？**（没有加速工具 / 公司网络 / 只想要个 zip）
 > 看 [`docs/INSTALL-WITHOUT-GH.md`](docs/INSTALL-WITHOUT-GH.md) —— 三条路：离线包 / 镜像站 / jsDelivr 单文件。
-> 有仓库的人跑 `node scripts/make-offline-zip.mjs` 能打一个 **365 KB** 的离线包传给别人；
+> 有仓库的人跑 `node scripts/make-offline-zip.mjs` 能打一个 **约 1.6 MB** 的离线包传给别人；
 > 跑 `node scripts/mirror-push.mjs --to <镜像地址>` 能推一份到 Gitee/GitCode。
 
 ---
@@ -476,7 +476,7 @@ node scripts/selftest.mjs    # 全量自检（语法/单测/密钥/命令/MCP/�
 
 ## 文档索引
 
-### 交付层（给其他 AI 客户端看，四份互相引用）
+### 交付层（给其他 AI 客户端看，互相引用）
 
 | 文档 | 给谁 | 讲什么 |
 |---|---|---|
@@ -484,6 +484,7 @@ node scripts/selftest.mjs    # 全量自检（语法/单测/密钥/命令/MCP/�
 | [`AGENT-CONTRACT.md`](AGENT-CONTRACT.md) | **所有 AI** | **契约**：能力边界、决策树、五个必踩的坑、演进规则 |
 | [`manifest.json`](manifest.json) | **机器** | 能力清单（JSON）：命令、MCP 工具、参数、`kind`、弃用、边界 |
 | [`dsh/skills/cxstudy/SKILL.md`](dsh/skills/cxstudy/SKILL.md) | **DSH** | 技能：45 条命令什么时候用、坏了怎么查 |
+| [`docs/ERROR-SOLUTIONS.md`](docs/ERROR-SOLUTIONS.md) | **人 + 任何 AI** | **错误库**：按症状查、迭代以来的真实坑、报错收集模板 |
 | [`llms.txt`](llms.txt) | **任何 AI** | 索引：想做什么 → 读哪份（不再复述操作细节） |
 
 `CLAUDE.md` / `.cursorrules` / `GEMINI.md` 是三个客户端的导流文件（各一行，指向契约）。

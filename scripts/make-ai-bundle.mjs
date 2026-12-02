@@ -3,7 +3,7 @@
  *
  * 为什么拼而不是手写一份新的：
  *   手写等于造第四份重复文档，源一改就漂移。
- *   这里只做**纯拼接**（SKILL.md + AGENT-CONTRACT.md），
+ *   这里只做**纯拼接**（SKILL.md + AGENT-CONTRACT.md + ERROR-SOLUTIONS.md），
  *   所以内容永远和仓库里的真源一致，不需要额外维护。
  *
  * 产物放 dist/（已 gitignore）——它是**交付物**，不是仓库文档，不参与数字一致性门。
@@ -105,6 +105,17 @@ const contractIntro = `
 
 `;
 
+const errorsIntro = `
+
+---
+
+# 第三部分 · 错误解决方案库（按症状查 + 历史坑档案）
+
+> 遇到报错先在这里按“现象”找；找不到再看第一部分的「坏了怎么查」。
+> **skip 不是通过，count:0 不等于没有，HTTP 200 不等于成功。**
+
+`;
+
 const footer = `
 
 ---
@@ -117,7 +128,7 @@ const footer = `
 | MCP 工具 | ${mcpCount} |
 | 单测 | 见仓库 \`npm test\` 实跑输出（不要在对话里报具体条数，除非刚跑过） |
 
-**这份文件由 \`scripts/make-ai-bundle.mjs\` 从 \`dsh/skills/cxstudy/SKILL.md\` 与 \`AGENT-CONTRACT.md\` 拼接生成**，
+**这份文件由 \`scripts/make-ai-bundle.mjs\` 从 \`dsh/skills/cxstudy/SKILL.md\`、\`AGENT-CONTRACT.md\` 与 \`docs/ERROR-SOLUTIONS.md\` 拼接生成**，
 不手改；源文件更新后重跑脚本即可。
 `;
 
@@ -126,6 +137,11 @@ const body = [
   stripFrontMatter(read('dsh/skills/cxstudy/SKILL.md')).trim(),
   contractIntro.trim(),
   read('AGENT-CONTRACT.md').trim(),
+  errorsIntro.trim(),
+  // 说明书是单文件，去掉相对链接（否则 dist 里的 md 会被文档断链门判红）
+  read('docs/ERROR-SOLUTIONS.md')
+    .replace(/\[([^\]]+)\]\(([^)]+\.md)(#[^)]*)?\)/g, '$1（仓库 $2）')
+    .trim(),
   footer.trim(),
 ].join('\n\n');
 
@@ -135,4 +151,4 @@ fs.writeFileSync(outFile, `${body}\n`, 'utf8');
 
 console.log(`已生成：${outFile}`);
 console.log(`  ${body.length} 字符 / ${body.split('\n').length} 行`);
-console.log(`  拼了：SKILL.md（${read('dsh/skills/cxstudy/SKILL.md').length} 字）+ AGENT-CONTRACT.md（${read('AGENT-CONTRACT.md').length} 字）`);
+console.log(`  拼了：SKILL.md（${read('dsh/skills/cxstudy/SKILL.md').length} 字）+ AGENT-CONTRACT.md（${read('AGENT-CONTRACT.md').length} 字）+ ERROR-SOLUTIONS.md（${read('docs/ERROR-SOLUTIONS.md').length} 字）`);

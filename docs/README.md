@@ -1,6 +1,6 @@
 # docs 索引
 
-> **30 份文档**，按「你想知道什么」分组。**不知道读哪份就从这里进**。
+> **三十余份文档**，按「你想知道什么」分组。**不知道读哪份就从这里进**。
 
 ## 一、想知道「现在能干什么 / 到什么程度」
 
@@ -44,6 +44,7 @@
 | 文档 | 一句话 |
 |---|---|
 | 根目录 `README.md` | 快速开始 + 能力表 |
+| [`ERROR-SOLUTIONS.md`](ERROR-SOLUTIONS.md) | **错误解决方案库**：按症状查 + 迭代以来的真实坑 + 报错收集模板（遇到问题先读这份） |
 | [`AI-CLIENT-INTEGRATION.md`](AI-CLIENT-INTEGRATION.md) | 各家 AI 客户端（Claude Code / Cursor / WorkBuddy…）怎么接 |
 | [`INSTALL-WITHOUT-GH.md`](INSTALL-WITHOUT-GH.md) / [`AUTO-INSTALL.md`](AUTO-INSTALL.md) | 安装：无 GitHub / 自动安装 |
 | [`REMIND-DELIVERY.md`](REMIND-DELIVERY.md) / [`REMIND-SCHEDULE.md`](REMIND-SCHEDULE.md) / [`PUSH-GUIDE.md`](PUSH-GUIDE.md) | 提醒与推送（定时、通道、消息格式） |

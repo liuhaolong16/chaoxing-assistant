@@ -108,6 +108,9 @@ cxa check           # 判据门；红项一定带 evidence，别自己猜原因
 | 浏览器起不来 / 白屏 | 没装 Chrome/Edge，或在云沙箱里 | `cxa doctor`，按提示装浏览器或切回本机 |
 | 播了但进度不涨 | 平台没记账 / 不是本机浏览器 / 被风控 | `cxa check` 看 `progress` 与 `authentic` 两门 |
 
+**完整错误库**：上面 5 条是入口；按现象查更多（登录、扩展、数据为空、提醒、客户端、MCP、历史坑）读
+[`ERROR-SOLUTIONS.md`](ERROR-SOLUTIONS.md)。原则：`skip` 不是通过，`count:0` 不等于没有，HTTP 200 不等于成功。
+
 ---
 
 ## 6. 不要做的事

@@ -39,6 +39,7 @@ node scripts/selftest.mjs     # 怀疑项目坏了（28 项，cwd=toolkit，空�
 | 能力边界 / 决策树 / 必踩的坑 / 演进规则 | `AGENT-CONTRACT.md`（`toolkit/`） |
 | 机器可读能力清单（改命令必须同步） | `manifest.json`（`toolkit/`） |
 | 功能分组 / 排障症状表 / 架构（均包内） | `docs/FEATURE-MATRIX.md`、`docs/TROUBLESHOOTING.md`、`docs/ARCHITECTURE.md` |
+| **遇到报错 / 装不上 / 版本对不上 / 历史坑** | **`docs/ERROR-SOLUTIONS.md`（按症状查 + 历史档案，先读这份）** |
 | 宿主适配（仓库内，包里不带） | `docs/LOCAL-BROWSER-POLICY.md` |
 | 提醒/推送/备考（**仓库内，包里不带**） | `docs/REMIND-DELIVERY.md`、`docs/AUTO-INSTALL.md`、`docs/PUSH-GUIDE.md`、`docs/EXAM-PREP-PRIORITY.md` |
 

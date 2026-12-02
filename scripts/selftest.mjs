@@ -195,13 +195,15 @@ const REQUIRED_DOCS = [
   'llms.txt',
   'AGENTS.md',
   'DISCLAIMER.md',
-  // 交付层：AI 客户端靠这四份接入
+  // 交付层：AI 客户端靠这些接入
   'AGENT-CONTRACT.md',
   'manifest.json',
   'dsh/skills/cxstudy/SKILL.md',
   'docs/ARCHITECTURE.md',
   'docs/API.md',
   'docs/AI-CLIENT-INTEGRATION.md',
+  // 错误库：拿到包的人/AI 按症状查，缺了就是“别人遇到问题只能翻聊天记录”
+  'docs/ERROR-SOLUTIONS.md',
 ];
 const missingDocs = [];
 const emptyDocs = [];

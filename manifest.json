@@ -87,8 +87,13 @@
         "onMissing": "报错退出，不猜课程"
       },
       "returns": {
-        "ok": "{ok, chapters:[{knowledgeId,name,jobs:[{jobid,type,status}]}], progress:{done,total}}",
-        "caveat": "需要浏览器，约 5-10 秒"
+        "ok": "boolean — 这份数据能不能直接当结论用（0 个且说不清为什么时为 false）",
+        "count": "number — 知识点个数",
+        "progress": "{ done, total } | null",
+        "chapters": "Array<{ knowledgeId, title }>",
+        "suspicious": "boolean（可选）— count=0 且给出了 reason 时出现",
+        "reason": "string（可选）— 为什么是 0：真没任务点 / 页面结构变了 / 像登录页",
+        "hint": "string（可选）— ok=false 时告诉你下一步怎么查（--headed / auth status）"
       }
     },
     {

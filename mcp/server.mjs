@@ -16,7 +16,7 @@ import { loadCookies } from '../src/auth/cookies.mjs';
 import { launcherInfo, versionDrift } from '../src/api/launcher-info.mjs';
 import { launcherDataDir } from '../src/launcher-paths.mjs';
 import { listCourses } from '../src/api/courses.mjs';
-import { listChapters, rankDash } from '../src/api/chapters.mjs';
+import { listChapters, rankDash, summarizeChapters } from '../src/api/chapters.mjs';
 import { request } from '../src/api/client.mjs';
 import { listExams, pendingExams } from '../src/api/exams.mjs';
 import { listMaterials, findMaterials, downloadMaterial } from '../src/api/materials.mjs';
@@ -481,16 +481,9 @@ const tools = {
           classId: args.classId,
           personId,
         });
-        const empty = (data.chapters || []).length === 0;
-        return {
-          personId,
-          progress: data.progress,
-          count: (data.chapters || []).length,
-          chapters: data.chapters,
-          // 0 个有两种可能，必须显形：真没有任务点 / 页面没解析出来。
-          // 不写这一句时，AI 会把 count:0 直接当成「这课没内容」。（2026-12-02 外部评审 P2）
-          ...(empty && data.reason ? { suspicious: true, reason: data.reason } : {}),
-        };
+        // 与 CLI 共用 summarizeChapters：ok 的语义只能有一处定义，
+        // 否则「0 个且说不清」在 CLI 是 ok:false、在 MCP 是 ok:true（正是评审 P1 #2）。
+        return { personId, ...summarizeChapters(data) };
       } finally {
         await session.close();
       }

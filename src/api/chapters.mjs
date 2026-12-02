@@ -53,6 +53,33 @@ export async function listChapters(session, { courseId, classId, personId, waitM
 }
 
 /**
+ * 把 listChapters 的结果折成**对外可用的结论**（CLI 与 MCP 共用，别再各拼一份）。
+ *
+ * `ok` 的语义：这份数据能不能直接当结论用。
+ *  - 有知识点 → ok:true
+ *  - 0 个知识点但**能说清为什么**（例如这门课确实没任务点）→ ok:true, count:0, reason 附上
+ *  - 0 个知识点且**说不清**（页面空/像登录页/正文里没有章节字样）→ **ok:false**
+ *    —— AGENTS.md 的契约就是这么写的：解析失败返回 {ok:false, reason}，
+ *    多给一个 suspicious 字段不算显形（2026-12-02 第二次评审点名 P1）。
+ */
+export function summarizeChapters(data = {}) {
+  const chapters = Array.isArray(data.chapters) ? data.chapters : [];
+  const reason = data.reason || '';
+  // 「说不清」的三种措辞来自 diagnoseEmpty 的前三个分支；「可能确实没有任务点」那个分支算能说清。
+  // 注意：正则要对着 diagnoseEmpty 的真实输出写（第一版漏了「像是登录页」的「是」，导致登录页被当成 ok:true）——
+  // 这类「措辞对不上」在本项目已出现过三次，改完必须用 probe 把四种输入都打一遍。
+  const unknowable = chapters.length === 0 && /正文是空的|登录页|没有任何章节/.test(reason);
+  return {
+    ok: chapters.length > 0 || !unknowable,
+    count: chapters.length,
+    progress: data.progress || null,
+    chapters,
+    ...(chapters.length === 0 && reason ? { suspicious: true, reason } : {}),
+    ...(unknowable ? { hint: '用 `cxa chapters --headed` 复现一次，或先确认登录态（cxa auth status）' } : {}),
+  };
+}
+
+/**
  * 纯函数：为什么这一页一个知识点都没解析出来？
  *
  * 三态，而不是「空数组」：

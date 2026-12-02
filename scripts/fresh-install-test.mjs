@@ -156,7 +156,18 @@ check('offline-zip', () => {
   const out = run(process.execPath, ['src/cli.mjs', '--version'], { cwd: inner });
   if (out.code !== 0) throw new Error(`离线包里的 cxa --version 失败（exit ${out.code}）：${out.out.slice(-200)}`);
   const first = assertVersion('离线包 cxa --version', out.out);
-  return `${files} 个文件 · ${first}`;
+
+  // 「别人拿到就能用」的**最强证据**：解压出来的目录是自足的 ——
+  // 在没有网络、没有 npm install、没有仓库 git 历史的条件下，
+  // 它自己的 28 项自检能跑绿。只验 --version 太弱：那只证明入口不崩。
+  const st = run(process.execPath, ['scripts/selftest.mjs'], { cwd: inner });
+  if (st.code !== 0) {
+    throw new Error(`离线包解压后自检不是绿的（exit ${st.code}）——包不自足：${st.out.slice(-400)}`);
+  }
+  const green = (st.out.match(/自检全绿（(\d+) 项）/) || [])[1];
+  if (!green) throw new Error(`离线包自检输出里没有「自检全绿（N 项）」：${st.out.slice(-300)}`);
+
+  return `${files} 个文件 · ${first} · 包内自检 ${green} 项全绿`;
 });
 
 /* ------------------------------------------------------------------ 4. 离线包里的安装入口真的在 */

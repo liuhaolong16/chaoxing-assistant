@@ -46,9 +46,13 @@ const changelog = fs.readFileSync(path.join(ROOT, 'CHANGELOG.md'), 'utf8');
 const hasEntry = changelog.includes(`## [${version}]`);
 add('CHANGELOG 有当前版本段落', hasEntry, hasEntry ? `## [${version}] 已写` : `CHANGELOG.md 里没有 ## [${version}]`);
 
-// 3) tag 还没打过
+// 3) 这个版本号还没被 tag 占用（标题写成中性陈述，否则「✗ 还没打 — 已经打过」会自相矛盾）
 const tag = run(`git rev-parse -q --verify refs/tags/v${version}`);
-add(`tag v${version} 尚未存在`, !tag.ok, tag.ok ? `已存在 tag v${version}（可能已经发过）` : '未打 tag，可以发');
+add(
+  `tag v${version} 可新建（这个号没被打过）`,
+  !tag.ok,
+  tag.ok ? `v${version} 已经打过 tag —— 已发过就别重复发；真要重发请换号` : '未打 tag，可以发',
+);
 
 // 4) 两个包都能构建
 const pack = run('node scripts/pack-check.mjs');

@@ -41,9 +41,14 @@ for (const [id, args, expect] of CASES) {
   }
   const ms = Date.now() - t0;
 
-  // 形态检查：只有在 exit 0 时才解析（失败时 stdout 可能不是 JSON）
+  // 允许的退出码：默认只认 0。`check` 例外 —— 它的 4 表示「没有红项但有门判不了」，
+  // 那正是它该有的诚实结果（2026-12-02 第二次评审 P1：旧实现 3 门 skip 也 exit 0）。
+  const allowedExits = Array.isArray(expect?.allowedExits) ? expect.allowedExits : [0];
+  const okExit = allowedExits.includes(exit);
+
+  // 形态检查：exit 允许时解析（失败时 stdout 可能不是 JSON）
   let shapeErr = [];
-  if (exit === 0) {
+  if (okExit) {
     try {
       const j = JSON.parse(out);
       shapeErr = checkExpect(j, expect);
@@ -51,12 +56,13 @@ for (const [id, args, expect] of CASES) {
       shapeErr = ['stdout 不是合法 JSON'];
     }
   }
-  const pass = exit === 0 && shapeErr.length === 0;
+  const pass = okExit && shapeErr.length === 0;
   const first = (out || '').trim().split(/\r?\n/)[0] || '';
   rows.push({ id, exit, ms, pass, shapeErr, first: first.slice(0, 110) });
 
   const tag = pass ? '✓' : '✗';
-  const err = pass ? '' : `  ← ${exit !== 0 ? `exit=${exit}` : shapeErr.join('; ')}`;
+  const exitNote = okExit ? (exit === 0 ? '' : `exit=${exit}(允许)`) : `exit=${exit}`;
+  const err = pass ? '' : `  ← ${!okExit ? `exit=${exit}` : shapeErr.join('; ')}`;
   console.log(`${tag} ${id.padEnd(12)} ${String(ms).padStart(6)}ms  ${first.slice(0, 70)}${err}`);
 }
 

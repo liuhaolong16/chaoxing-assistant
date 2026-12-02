@@ -29,10 +29,16 @@ test('0.9.0 vs 0.10.0 → 客户端旧（按数字段比，不是字符串比）
   assert.ok('0.9.0' > '0.10.0', '字符串比较确实是反的，这条用例才有意义');
 });
 
-test('客户端新（0.24.0 vs 0.23.0）→ launcher-newer，提示 git pull', () => {
+// 标准变更（2026-12-02 第三次外部评审，P2）：旧断言要求提示里出现 `git pull`。
+// 但实测那条修法**做不到**——本机客户端 0.23.4 在另一条 release 线上，`git pull` 到不了。
+// 现在提示必须同时满足三件事：①说清「你在跑较旧的源码分支，不是故障」；
+// ②给出两条真能走的路（切分支 / 重装客户端）；③**不再承诺 `git pull` 能解决**。
+test('客户端新（0.24.0 vs 0.23.0）→ launcher-newer，提示要可行且不承诺 git pull', () => {
   const r = versionDrift('0.24.0', '0.23.0');
   assert.equal(r.state, 'launcher-newer');
-  assert.match(r.hint, /git pull/);
+  assert.match(r.hint, /较旧的源码分支/);
+  assert.match(r.hint, /重装/);
+  assert.doesNotMatch(r.hint, /git pull/, 'git pull 在这条线上到不了更新版本，不能当修法');
 });
 
 test('带 v 前缀也能比（v0.23.0 vs 0.23.0）', () => {

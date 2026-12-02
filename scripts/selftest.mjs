@@ -51,7 +51,7 @@ const results = [];
  * 现在：常量是唯一真源，运行结束再断言 `results.length === SELFTEST_ITEMS`。
  * 加了一条检查 → 这里会红，逼你同时改常量和文档，而不是悄悄漂。
  */
-const SELFTEST_ITEMS = 28;
+const SELFTEST_ITEMS = 29;
 
 function record(name, ok, detail = '') {
   results.push({ name, ok, detail });
@@ -409,6 +409,19 @@ const manifestCli = [
       ? '缺字段：' + missingIo.map((c) => c.id).join('、')
       : manifestIo.capabilities.length + ' 条都有入参/返回约定',
   );
+
+  // kind：AI 客户端靠它判断「这条会改平台状态吗」——缺了就只能猜。
+  // 2026-12-02 第二次外部评审指出：第 8 阶段只校验 inputs/returns，
+  // 于是 `agent` 一条缺 kind 也没红（其余 45 条都有）。
+  const KINDS = new Set(['setup', 'read', 'write']);
+  const badKind = manifestIo.capabilities.filter((c) => !KINDS.has(c.kind));
+  record(
+    '每个能力都标了 kind（read/write/setup）',
+    badKind.length === 0,
+    badKind.length
+      ? '缺 kind 或不认识的取值：' + badKind.map((c) => `${c.id}${c.kind ? `(${c.kind})` : ''}`).join('、')
+      : manifestIo.capabilities.length + ' 条都有 kind',
+  );
 }
 
 /* ---------------------------------------------------------------- 9. USAGE 参数接线 */
@@ -538,6 +551,23 @@ const manifestCli = [
       unitTests: testsN, // 第 2 阶段真跑出来的**条数**（skip 不影响条数）
       selftestItems: SELFTEST_ITEMS,
       verifySteps,
+      // 离线包体积：拿 dist 里**最新那份**实际字节数当期望值（不是文档里写的数字）。
+      // 没有离线包时给 undefined → 该规则显形为 skip，不冒充通过。
+      ...(() => {
+        try {
+          const dir = path.join(ROOT, 'dist');
+          const zips = fs
+            .readdirSync(dir)
+            .filter((f) => /-offline\.zip$/i.test(f))
+            .map((f) => ({ f, t: fs.statSync(path.join(dir, f)).mtimeMs }))
+            .sort((a, b) => b.t - a.t);
+          if (!zips.length) return {};
+          const bytes = fs.statSync(path.join(dir, zips[0].f)).size;
+          return { offlineZipMb: Math.round((bytes / 1024 / 1024) * 100) / 100 };
+        } catch {
+          return {};
+        }
+      })(),
     },
   });
 

@@ -36,8 +36,8 @@
 ## 四、本地怎么跑
 
 ```bash
-npm run verify:all      # CI 的全部判据（15 步，约 40 秒）—— 推送前必须绿
-npm run selftest        # 只跑 28 项自检（含 851 条单测）
+npm run verify:all      # CI 的全部判据（17 步，约 40 秒）—— 推送前必须绿
+npm run selftest        # 只跑 29 项自检（含 858 条单测）
 npm run check:layering  # 只看分层（4 条依赖规则）
 ```
 

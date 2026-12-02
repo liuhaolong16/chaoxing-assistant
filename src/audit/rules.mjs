@@ -64,6 +64,12 @@ export const AUDIT_DOC_FILES = [
   'docs/INSTALL-WITHOUT-GH.md',
   'docs/TROUBLESHOOTING.md',
   'docs/RELEASE-NOTES-0.23.0.md',
+  // 2026-12-02 全仓自查再补：这两份在讲「仓库现状」，一直在白名单外，
+  // 于是自检从 28 漂到 29 时它们照样写着 28 没人管。
+  // **`docs/HANDOFF.md` 故意不收**：它是 2026-12-01 的交接快照（43 命令 / 807 单测都是当时的真值），
+  // 把它塞进白名单只会逼着人去改历史——历史文档的正确做法是标明「这是快照」。
+  'docs/RELEASE.md',
+  'docs/STATUS-SNAPSHOT.md',
   'manifest.json',
 ];
 
@@ -143,6 +149,47 @@ export const NUMBER_RULES = [
     label: '自检项数',
   },
   {
+    id: 'selftest-items-bold',
+    // 「检查 **28 项**：」「自检 **28 项** 全绿」「| 自检 | 28 项 |」
+    // 2026-12-02 全仓自查发现：这类「加粗/表格里只写 N 项」的写法前面几条规则都抓不到，
+    // 于是文档从 28 漂到 29 时审计照样全绿（同一个坑已经踩过三次：
+    // 「N 个工具」省略 MCP、「N 项，」、现在是加粗 N 项）。
+    pattern: /\*\*(\d{1,3})\s*项\*\*|\|\s*自检\s*\|\s*(\d{1,3})\s*项\s*\|/g,
+    convert: (m) => Number(m[1] ?? m[2]),
+    actualKey: 'selftestItems',
+    label: '自检项数（加粗/表格写法）',
+    onlyFiles: [
+      'llms.txt',
+      'README.md',
+      'AGENTS.md',
+      'QUICKSTART.md',
+      'CONTRIBUTING.md',
+      'docs/STATUS.md',
+      'docs/STATUS-SNAPSHOT.md',
+      'docs/HANDOFF.md',
+      'docs/RELEASE.md',
+      'docs/AI-安装引导.md',
+      'docs/AI-CLIENT-INTEGRATION.md',
+      'docs/FEATURE-MATRIX.md',
+      'docs/TROUBLESHOOTING.md',
+    ],
+  },
+  {
+    id: 'offline-zip-size',
+    // 「打一个 **365 KB** 的离线包」——这是**对外承诺的下载体积**。
+    // 2026-12-02 第二次外部评审指出：8 条数字规则里没有体积，于是「365 KB」与实际 1.6 MB
+    // 差了 4.4 倍，23 项审计照样全绿。教训：审计覆盖的是「你想得到的数字」，
+    // 不是「对外承诺的数字」——加规则前先问「我们对外承诺过哪些量」。
+    // 单位换算：KB → MB；体积会随内容增减，所以给 25% 容差（其余规则一律严格相等）。
+    // 注意 markdown 的星号：「打一个 **365 KB** 的离线包」中间隔着 `**`，
+    // 第一版正则漏了它 → 命不中 → 规则静默 skip（这种「规则没命中」正是审计最擅长的假绿）。
+    pattern: /(\d+(?:\.\d+)?)\s*(KB|MB)\*{0,2}\s*的离线包/g,
+    convert: (m) => (String(m[2]).toUpperCase() === 'KB' ? Number(m[1]) / 1024 : Number(m[1])),
+    actualKey: 'offlineZipMb',
+    tolerance: 0.25,
+    label: '离线包体积（MB）',
+  },
+  {
     id: 'verify-steps',
     // 「verify:all 14 步」/「发版门 | 14 步」
     //
@@ -195,7 +242,8 @@ export function extractNumbers(docs) {
           ruleId: rule.id,
           label: rule.label,
           file: doc.file,
-          value: Number(m[1]),
+          // convert：带单位换算的规则（如「365 KB 的离线包」→ MB）
+          value: typeof rule.convert === 'function' ? rule.convert(m) : Number(m[1]),
           raw: m[0],
           index: m.index,
         });
@@ -247,7 +295,12 @@ export function auditNumbers(docs, actual) {
       continue;
     }
 
-    const wrong = list.filter((h) => h.value !== expected);
+    const wrong = list.filter((h) =>
+      // 允许量级类数字有容差（体积会随内容增减）；其余一律严格相等
+      typeof rule.tolerance === 'number'
+        ? Math.abs(h.value - expected) / Math.max(expected, 1e-9) > rule.tolerance
+        : h.value !== expected,
+    );
     if (wrong.length) {
       results.push({
         ruleId: rule.id,

@@ -35,7 +35,8 @@ export const CASES = [
   ['doctor', ['--cid', COURSE_HY.cid, '--clz', COURSE_HY.clz, '--json'], { ok: true, arrays: ['rows'] }],
   // check 的 `ok` 现在是「全部判据都真判过且全绿」——没登录时必然 false。
   // 这条探针验的是「命令能路由、JSON 形态对」，不该被环境决定的门结果绑架，所以只断 gates 数组。
-  ['check', ['--cid', COURSE_HY.cid, '--clz', COURSE_HY.clz, '--json'], { arrays: ['gates'] }],
+  // allowedExits 放行 4：那是「没有红项但有门判不了」，是 check 该有的诚实退出码。
+  ['check', ['--cid', COURSE_HY.cid, '--clz', COURSE_HY.clz, '--json'], { arrays: ['gates'], allowedExits: [0, 4] }],
   ['audit', ['--json'], { ok: true }],
   ['library', ['--json'], null],
 ];

@@ -25,7 +25,7 @@ import { loginInteractive } from './auth/login.mjs';
 import { runKeepalive } from './auth/keepalive.mjs';
 import { listCourses, matchCourse } from './api/courses.mjs';
 import { fetchNotesFeed } from './api/note.mjs';
-import { listChapters, rankDash } from './api/chapters.mjs';
+import { listChapters, rankDash, summarizeChapters } from './api/chapters.mjs';
 import { shouldHintHeaded, hintLines } from './play/hint.mjs';
 import { request, ENDPOINTS } from './api/client.mjs';
 import { fetchDiscuss, fetchPostForm, buildPostPayload, maskPayload, submitPost } from './api/discuss.mjs';
@@ -310,7 +310,8 @@ play 选项：
       powershell -ExecutionPolicy Bypass -File scripts\install-extension.ps1
   装在你**自己登录过**的 Chrome 里，然后打开课程视频页即可自动连播。
 
-  详见 docs/EXTENSION.md 与 docs/PROGRESS-FINDINGS.md。
+  详见 docs/EXTENSION.md 与 docs/PROGRESS-FINDINGS.md（这两份**只在仓库里**，npm 包里没有；
+  装了 npm 包的人看 GitHub：https://github.com/liuhaolong16/chaoxing-assistant/tree/main/docs ）。
 `;
 
 /**
@@ -533,7 +534,11 @@ function fmtDate(d) {
 
 async function cmdExams() {
   const now = new Date();
-  const wantAll = has('all') || has('json');
+  // `--json` **不等于** `--all`。2026-12-02 第三次外部评审实测：
+  //   `cxa exams`（文本）说「没有未结束的考试」，`cxa exams --json` 却吐出 2 场 2025 年**已结束**的考试，
+  //   且与 `--all` 逐字节相同；同一能力 `cx_exams {}`（MCP）返回 0 条 —— 两个入口两个答案。
+  // 机器可读输出不该改变**取数范围**，只该改变**呈现格式**。
+  const wantAll = has('all');
 
   const r = wantAll ? await listExams({ now }) : await pendingExams({ now });
   if (!r.ok) {
@@ -2456,32 +2461,24 @@ async function cmdChapters() {
   const session = await ChromeSession.launch({ headless: !has('headed'), cookies: loadCookies() });
   try {
     const data = await listChapters(session, { courseId, classId, personId });
-    // 「0 个知识点」有两种：这门课真的没有任务点，或者页面没解析出来。
-    // 两种都返回 ok:true 会让 AI 直接把 0 当成结论，所以这里带 suspicious + reason 显形。
-    const empty = (data.chapters || []).length === 0;
+    // ok 语义交给 summarizeChapters（CLI 与 MCP 共用一份）：
+    // 「0 个且说不清为什么」→ ok:false（契约：解析失败返回 {ok:false, reason}）；
+    // 「0 个但能说清」→ ok:true + reason。多给一个 suspicious 字段**不算**显形。
+    const out = summarizeChapters(data);
     if (has('json')) {
-      log(
-        JSON.stringify({
-          ok: true,
-          progress: data.progress || null,
-          count: (data.chapters || []).length,
-          chapters: data.chapters,
-          ...(empty && data.reason ? { suspicious: true } : {}),
-          // 解析失败时带 reason，避免调用方把「读不到」当成「没有知识点」
-          ...(data.reason ? { reason: data.reason } : {}),
-        }),
-      );
-      return 0;
+      log(JSON.stringify(out));
+      return out.ok ? 0 : 1;
     }
-    if (data.progress) {
-      log(`课程进度: 已完成任务点 ${data.progress.done}/${data.progress.total}`);
+    if (out.progress) {
+      log(`课程进度: 已完成任务点 ${out.progress.done}/${out.progress.total}`);
     } else {
       log('课程进度: (页面未给出，可能该课无任务点)');
     }
-    if (empty && data.reason) {
-      log(`知识点: 0 个 ⚠ ${data.reason}`);
+    if (out.count === 0 && out.reason) {
+      log(`${out.ok ? '知识点: 0 个 ⚠' : '✗ 读不出知识点：'} ${out.reason}`);
+      if (out.hint) log(`  ${out.hint}`);
       log('');
-      return 0;
+      return out.ok ? 0 : 1;
     }
     log(`知识点: ${data.chapters.length} 个\n`);
     data.chapters.forEach((c, i) => {
@@ -2943,7 +2940,7 @@ async function cmdPlay() {
           log('⚠ 提交了 ' + handled + ' 个，但计数没涨。可能是：');
           log('  ① 这些任务点其实早就完成了（平台幂等，重复提交不重复计数）');
           log('  ② 服务端延迟记账 —— 隔几分钟再看一次');
-          log('  ③ 会话可信度不足（见 docs/PROGRESS-FINDINGS.md）');
+          log('  ③ 会话可信度不足（细节见仓库 docs/PROGRESS-FINDINGS.md，npm 包内不含这份）');
           log('  **不要只看「提交成功」就以为清了，以这里的计数为准。**');
           // 「后台跑 + 等了够久」两个条件同时成立才提示。
           // 只满足一个都会变噪音：刚跑 10 秒就提示太吵；已经 --headed 的人不需要再被告知。
@@ -5314,7 +5311,11 @@ async function cmdDoctor() {
       // 判不了就说判不了，不要算通过：客户端没开时拿不到它的版本是正常的
       add('versions', 'skip', `引擎 ${engineVersion} · 客户端版本取不到（${(launcher && launcher.ok) ? '状态里没有版本字段' : '客户端没开'}）`);
     } else {
-      add('versions', 'fail', drift.hint);
+      // 版本偏斜要**显形但不算失败**：2026-12-02 第三次外部评审实测——
+      // 本机客户端 0.23.4 比这条分支 0.23.0 新，doctor 直接 exit 1 并提示「git pull 一下」，
+      // 而这条分支 pull 不到 0.23.4（它在另一条 release 线上）。
+      // 用户面对的是「入口根本没坏却报红 + 一条做不到的修法」。所以给 warn：说出来，但不判红。
+      add('versions', 'warn', drift.hint);
     }
   } catch (e) {
     add('versions', 'skip', '版本对齐检查失败: ' + e.message);
@@ -5492,7 +5493,7 @@ async function cmdDoctor() {
   log('能力自检 — 每个入口跑一次真实请求\n');
   for (const r of rows) log(`${r.id.padEnd(10)} ${String(r.status).padEnd(6)} ${r.detail}`);
   log('');
-  log('（skip = 判不了/没给参数，不是失败；fail 才真要查）');
+  log('（skip = 判不了/没给参数，不是失败；warn = 要你知道但不影响使用；fail 才真要查）');
   const hostRow = rows.find((r) => r.id === 'host');
   const extRow = rows.find((r) => r.id === 'extension');
   if (hostRow && hostRow.status === 'fail') {
@@ -5577,7 +5578,10 @@ async function cmdCheck() {
           2,
         ),
       );
-      return summary.fail > 0 ? 3 : 0;
+      // 退出码要能区分三种状态，否则 `cxa check && ...` / cron / AI 包装器
+      // 会把「3 门没判」当成「可用」。0=全绿，3=有红项，4=没有红项但**有门没判**。
+      // （2026-12-02 第二次外部评审 P1：旧实现在 2 pass / 3 skip 时仍 exit 0。）
+      return summary.fail > 0 ? 3 : summary.skip > 0 ? 4 : 0;
     }
 
     for (const r of results) {
@@ -5588,11 +5592,54 @@ async function cmdCheck() {
       }
     }
     const summary = summarize(results);
-    log(`\n合计 ${summary.total} · 通过 ${summary.pass} · 失败 ${summary.fail} · 跳过 ${summary.skip}`);
-    return summary.fail > 0 ? 3 : 0;
+    log(`\n合计 ${summary.total} · 通过 ${summary.pass} · 失败 ${summary.fail} · 跳过 ${summary.skip}（真判了 ${summary.total - summary.skip} 门）`);
+    if (summary.skip > 0 && summary.fail === 0) {
+      log('注意：有门判不了 —— 这不是「通过」。退出码 4；全部判绿才是 0。');
+    }
+    // 0=全绿；3=有红项；4=没有红项但有门没判（判不了不当通过）
+    return summary.fail > 0 ? 3 : summary.skip > 0 ? 4 : 0;
   } finally {
     if (context._session) await context._session.close();
   }
+}
+
+/**
+ * 从 USAGE 里截出**某个子命令**的那一段（给 `cxa <cmd> --help` 用）。
+ *
+ * 为什么需要它：2026-12-02 第二次外部评审实测 `cxa play --help` 直接报「需要 --cid 与 --clz」、
+ * `cxa courses --help` 直接去查课表 —— 子命令的 `--help` 被当成普通参数吞掉了。
+ * 用户最常见的求助动作（「这条命令怎么用」）反而会触发真实副作用，这是硬伤。
+ *
+ * 实现就是「找以 `cxa <cmd>` 开头的那一行，往下收到下一个同级 `cxa ` 条目为止」，
+ * 不引入新的帮助系统（USAGE 仍是唯一真源）。
+ */
+export function usageSection(cmd, usage = USAGE) {
+  if (!cmd) return '';
+  const lines = String(usage).split('\n');
+  const startRe = new RegExp(`^(\\s*)cxa\\s+${cmd.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`);
+  for (let i = 0; i < lines.length; i++) {
+    const m = startRe.exec(lines[i]);
+    if (!m) continue;
+    const indent = m[1].length;
+    const out = [lines[i]];
+    for (let j = i + 1; j < lines.length; j++) {
+      const line = lines[j];
+      if (!line.trim()) {
+        // 空行：只有在后面还有缩进更深的续行时才保留
+        if (j + 1 < lines.length && /^\s{2,}\S/.test(lines[j + 1]) && (lines[j + 1].match(/^\s*/) || [''])[0].length > indent) {
+          out.push(line);
+          continue;
+        }
+        break;
+      }
+      const ind = (line.match(/^\s*/) || [''])[0].length;
+      if (/^\s*cxa\s+\S/.test(line) && ind <= indent) break; // 下一个同级条目
+      if (ind <= indent) break; // 同级说明（如「用法：」）也停
+      out.push(line);
+    }
+    return out.join('\n');
+  }
+  return '';
 }
 
 async function main() {
@@ -5605,6 +5652,13 @@ async function main() {
   if (cmd === '--version' || cmd === '-v') {
     const pkg = JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
     log(pkg.version);
+    return 0;
+  }
+  // 子命令的 --help：**必须先于任何真实动作**，否则 `cxa play --help` 会去开浏览器、
+  // `cxa courses --help` 会去查接口（2026-12-02 评审实测）。
+  if (has('help') || has('-h')) {
+    const section = usageSection(cmd);
+    log(section || `cxa ${cmd}：USAGE 里没有单独说明，跑 cxa --help 看全部。`);
     return 0;
   }
 

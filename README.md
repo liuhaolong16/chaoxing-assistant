@@ -444,8 +444,8 @@ cxa exam --course <名> [--out <目录>] [--json]
 
 ```bash
 cxa play --cid <id> --clz <id>
-cxa play --dry-run          # 只看会播什么
-cxa play --rate 2           # 倍速
+cxa play --dry-run          # 只看会播什么（什么都没改之前先看这个）
+cxa play --rate 2           # 可选：2 倍速（默认 1x；平台会记录倍率，自己权衡）
 ```
 
 ### 推送

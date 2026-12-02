@@ -31,6 +31,8 @@ const STEPS = [
   // 这条是「拿到就能用」唯一的机器证明（本机永远不会暴露 npm 停旧版这类问题）。
   { name: 'fresh-install', title: '陌生人安装：npm 与离线包两条路各跑一次', args: ['scripts/fresh-install-test.mjs'] },
   { name: 'offline-zip', title: '离线包构建并复验（分隔符/敏感文件/必需条目）', args: ['scripts/make-offline-zip.mjs', '--check'] },
+  // 架构：HTTP 层不许依赖 CDP、引擎不许依赖脚本、MCP 不许套 CLI
+  { name: 'layering', title: '分层门（4 条依赖规则，0 违例）', args: ['scripts/layering-check.mjs'] },
 ];
 
 const argv = process.argv.slice(2);

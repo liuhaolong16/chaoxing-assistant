@@ -5,6 +5,55 @@
 
 ---
 
+## [0.23.0] - 2026-12-02
+
+> 这一版的主题是**「发得出去、别人装得上、AI 接得进」**。没有加花哨功能，主要是把
+> 分发面与架构上的窟窿补掉 —— 每一项都有能翻红的判据。
+
+### 新增
+
+- **`cxa mcp-config`**：一条命令生成「把助手接进你的 AI」的配置。支持
+  `claude-desktop` / `cursor` / `vscode` / `workbuddy` / `qwen` / `doubao` / `generic`。
+  只产出两种形状（`mcpServers` 与通用 `stdio` 描述符），**不编造各家私有字段名**；
+  生成前校验 `mcp/server.mjs` 真实存在。
+- **`cxa assets` / MCP `cx_assets`**：用户 AI 的资产库（学分表 / 绩点公式 / 学校字段差异），
+  存 `$CXA_HOME/assets/<slug>.json`，带 `source(user|ai)` 与 `confidence(stated|inferred)`。
+  项目**不预置**这类数据 —— 各校算法不同，写死就是错的。
+- **`docs/AI-安装引导.md`**：给 AI 的装载顺序（`llms.txt` 第一条一直指向它，此前文件不存在）。
+- **`install.sh`**：macOS / Linux / WSL 的安装入口（此前文档反复提到、文件却没有）。
+- **`scripts/verify-all.mjs`**：一条命令跑完 CI 的全部判据（8 步）。此前 `pack-check`
+  只写在 CI 里，导致「本机 28 项全绿、CI 连红四次」。
+- **`scripts/fresh-install-test.mjs`**：当一次陌生人 —— `npm pack → npm i -g --prefix →
+  跑装好的 CLI`，以及离线包解压后直接跑。
+- **`scripts/layering-check.mjs`**：分层门（4 条规则）。`src/api` 不得依赖 `src/browser`、
+  `src` 不得依赖 `scripts`、`mcp` 不得套 `src/cli.mjs`、`src` 不得依赖 `test`。
+- **`scripts/lib/zip-write.mjs`**：零依赖 ZIP 写入/解包（分隔符固定 `/`、时间戳固定可复现）。
+
+### 修复
+
+- **CI 连续红（2026-11-30 起）**：打包体积门量的是**解包体积**（1798KB），而用户下载的
+  tarball 只有 565KB —— 改用压缩体积后 CI 首次转绿。连带后果：`publish` 从未成功，
+  npm 上最新还是 0.13.0。
+- **离线包在 Linux/macOS 上不可用**：`Compress-Archive` 把 268/268 个条目写成反斜杠，
+  改用自写 zip 写入器后全部为 `/`。
+- **`cx_install` 永远失败**：探测条件要求 `install-node.mjs`（全仓不存在）→ 改为任一安装入口；
+  `check` 模式只回 `wouldRun`、不执行。
+- **启动器数据目录与官方「学习通」客户端撞名**：`%LOCALAPPDATA%\cxstudy` 正是官方客户端
+  的数据目录（853MB），卸载学习通可能连带删掉我们的推送配置 → 改名 `cxstudy-assistant`
+  并做幂等迁移（只搬白名单文件、不删旧目录、不覆盖新文件）。
+- **交付面审计的项数推导错误**：用 `results.length + 1` 推算「实际自检项数」时只跑了 22 项，
+  报「实际 23」，把正确的「28 项」判成错 → 改用 `SELFTEST_ITEMS` 常量 + 运行结束断言。
+- **`probe-usage-args` 的处理器名推导**：只大写首字母，`mcp-config` 被推成
+  `cmdMcp-config`，永远找不到 → 改为按 `-` 分段 camelCase。
+
+### 文档
+
+- 数字统一到「45 命令 / 29 MCP 工具 / 46 能力」（此前 21/23/28 三种说法并存）。
+- 新增 `docs/TROUBLESHOOTING.md`（现象 → 原因 → 处置，8 类）。
+- `npm run verify:all` 写进 QUICKSTART / STATUS / README。
+
+---
+
 ## [0.14.0] - 2026-11-30
 
 ### 新增

@@ -1,17 +1,19 @@
 /**
- * 今日聚合（纯数据层，CLI 与 MCP 共用）。
+ * 今日聚合（**流程层**，CLI 与 MCP 共用）。
  *
- * 组成：今天课表（schedule 接口）+ 最近考试（pendingExams）+ 待办/作业（通知附件 pickWorkItems）
- *      + （可选 courseId/classId 时）签到状态（fetchSignin）。
+ * 为什么在 `src/flows/` 而不在 `src/api/`：它需要开浏览器读章节进度（ChromeSession），
+ * 而 `src/api/**` 的约定是**纯 HTTP、不依赖 CDP**（分层门 `api-no-browser` 会拦）。
+ * 聚合天然是"流程"：组合 api + browser，所以放这一层。
  *
+ * 组成：今天课表 + 最近考试 + 待办/作业 +（可选 courseId/classId 时）签到状态。
  * 三态纪律：每个来源失败只进 warnings，不让整个 today 失败；签到不给 id 就显形 null。
  */
-import { request as clientRequest } from './client.mjs';
-import { fetchSchedule, expandOccurrences, lessonsOnDate } from './schedule.mjs';
-import { pendingExams } from './exams.mjs';
-import { fetchAllNotices, pickWorkItems } from './notices.mjs';
-import { fetchSignin } from './signin.mjs';
-import { fetchInbox } from './inbox.mjs';
+import { request as clientRequest } from '../api/client.mjs';
+import { fetchSchedule, expandOccurrences, lessonsOnDate } from '../api/schedule.mjs';
+import { pendingExams } from '../api/exams.mjs';
+import { fetchAllNotices, pickWorkItems } from '../api/notices.mjs';
+import { fetchSignin } from '../api/signin.mjs';
+import { fetchInbox } from '../api/inbox.mjs';
 import { ChromeSession } from '../browser/cdp.mjs';
 import { loadCookies } from '../auth/cookies.mjs';
 

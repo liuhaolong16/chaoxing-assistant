@@ -28,7 +28,7 @@ import { scanExtensionStatus, defaultRoots } from '../src/browser/extstatus.mjs'
 import { playKnowledge, inspectKnowledge } from '../src/browser/player.mjs';
 import { fetchCourseStats } from '../src/api/stats.mjs';
 import { fetchSignin } from '../src/api/signin.mjs';
-import { fetchToday } from '../src/api/today.mjs';
+import { fetchToday } from '../src/flows/today.mjs';
 import { fetchWorkList, isDueSoon, formatDue, parseDeadline } from '../src/api/work.mjs';
 import { fetchExamList } from '../src/api/examlist.mjs';
 import { fetchScoreSummary } from '../src/api/score.mjs';

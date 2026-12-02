@@ -87,7 +87,7 @@ import { fetchSignin } from './api/signin.mjs';
 import { fetchWorkList, workToICS, rankUrgent, formatDue, isDueSoon } from './api/work.mjs';
 import { fetchExamList, examToICS } from './api/examlist.mjs';
 import { fetchScoreSummary } from './api/score.mjs';
-import { fetchToday } from './api/today.mjs';
+import { fetchToday } from './flows/today.mjs';
 import { fetchPbl } from './api/pbl.mjs';
 import { fetchInbox } from './api/inbox.mjs';
 import { runGates, summarize } from './gates/index.mjs';

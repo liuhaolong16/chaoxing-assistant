@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Drawing;
@@ -47,10 +47,12 @@ namespace CxStudyLauncher
             cliPath = Path.Combine(appDir, "toolkit", "src", "cli.mjs");
 
             Text = "功能中心 · 超星小助手 " + host.AppVersion;
-            ClientSize = new Size(1080, 820);
+            AutoScaleMode = AutoScaleMode.None;
+            ClientSize = new Size(1080, 680);
             StartPosition = FormStartPosition.CenterParent;
             BackColor = Bg;
             Font = new Font("Microsoft YaHei UI", 9f);
+            MinimumSize = new Size(880, 560);
 
             var head = new Panel();
             head.Dock = DockStyle.Top;
@@ -151,6 +153,55 @@ namespace CxStudyLauncher
 
             BuildTabs();
             UpdateCtx();
+
+            float ui;
+            using (var g = Graphics.FromHwnd(IntPtr.Zero)) ui = g.DpiX / 96f;
+            if (ui > 1.01f)
+            {
+                ClientSize = new Size((int)(1080 * ui), (int)(680 * ui));
+                ScaleLayoutFC(this, ui);
+            }
+        }
+
+        static void ScaleLayoutFC(Control parent, float f)
+        {
+            foreach (Control c in parent.Controls)
+            {
+                if (c is TabPage) { ScaleLayoutFC(c, f); continue; }
+                if (c.Dock == DockStyle.Top || c.Dock == DockStyle.Bottom)
+                {
+                    c.Height = (int)Math.Round(c.Height * f);
+                }
+                else if (c.Dock == DockStyle.None)
+                {
+                    var b = c.Bounds;
+                    c.Bounds = new Rectangle((int)Math.Round(b.X * f), (int)Math.Round(b.Y * f),
+                                             (int)Math.Round(b.Width * f), (int)Math.Round(b.Height * f));
+                }
+                if (c is TabControl)
+                {
+                    var tc = (TabControl)c;
+                    tc.ItemSize = new Size((int)Math.Round(tc.ItemSize.Width * f), (int)Math.Round(tc.ItemSize.Height * f));
+                }
+                if (c.Controls.Count > 0) ScaleLayoutFC(c, f);
+            }
+        }
+
+        protected override void OnShown(EventArgs e)
+        {
+            base.OnShown(e);
+            FitDpi();
+            var t = new System.Windows.Forms.Timer();
+            t.Interval = 400;
+            t.Tick += delegate { t.Stop(); t.Dispose(); FitDpi(); };
+            t.Start();
+        }
+
+        void FitDpi()
+        {
+            var wa = Screen.FromControl(this).WorkingArea;
+            Location = new Point(wa.Left + Math.Max(0, (wa.Width - Width) / 2),
+                                 wa.Top + Math.Max(0, (wa.Height - Height) / 2));
         }
 
         Image LoadAsset(string name)
@@ -748,3 +799,4 @@ new Item("四六级 / 考研 / 考公资讯", "报名、时间、政策（只读
         }
     }
 }
+

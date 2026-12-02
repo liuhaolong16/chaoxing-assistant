@@ -193,7 +193,7 @@ export async function cmdWatch({ log, has, arg, num, sub }) {
     cid: num('cid'),
     clz: num('clz'),
     cpi: num('cpi'),
-    rate: num('rate', 2),
+    rate: num('rate', 1), // 与 play、与 help 一致（默认 1x；要快显式 --rate 2）
     ratio: num('ratio', 1),
     limit: num('limit', 0),
     kid: arg('kid'),

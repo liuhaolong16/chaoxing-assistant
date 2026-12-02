@@ -30,7 +30,12 @@ const watch = read('src/commands/watch.mjs');
 const manifest = read('manifest.json');
 
 const mPlayRate = cli.match(/const rate = num\('rate',\s*([\d.]+)\)/);
-const mWatchRate = watch.match(/const rate = Number\(flags\.rate\) \|\|\s*([\d.]+)/);
+// **真实默认值在 cmdWatch 的 flags 里**（watch.mjs 的 `rate: num('rate', X)`）。
+// 之前抓的是 worker 里那行 `Number(flags.rate) || 1` —— 那是兜底，不是默认值，
+// 结果门打印的「watch=1x」是假事实，还把写对的 help 判成错（第十位评审实测）。
+const mWatchRate = watch.match(/rate:\s*num\('rate',\s*([\d.]+)\)/);
+// worker 侧的兜底也要读出来，单独断言「兜底 == 默认」
+const mWatchFallback = watch.match(/const rate = Number\(flags\.rate\) \|\|\s*([\d.]+)/);
 
 expect(
   '能从源码读到 play 的默认倍率',
@@ -51,6 +56,14 @@ expect(
   'play 与 watch 的默认倍率一致',
   playRate === watchRate,
   `play 默认 ${playRate}x，watch 默认 ${watchRate}x —— 同一件事两个默认值`,
+);
+
+// worker 的兜底值必须与 flags 默认值一致，否则「没传参时」和「传了默认」会得到两个数
+const watchFallback = mWatchFallback ? Number(mWatchFallback[1]) : NaN;
+expect(
+  'watch 的 worker 兜底与命令默认值一致',
+  watchFallback === watchRate,
+  `cmdWatch 默认 ${watchRate}x，但 worker 兜底是 ${watchFallback}x`
 );
 
 // —— 2. manifest 里的断言必须与代码一致 ——

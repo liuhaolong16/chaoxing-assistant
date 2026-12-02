@@ -69,6 +69,11 @@ const cliText = fs.readFileSync(CLI, 'utf8');
 const globalFlags = new Set();
 for (const m of cliText.matchAll(/^\s{2,}--([a-z0-9-]+)/gm)) globalFlags.add(m[1]);
 
+// `--json` / `--help` 由 cli.mjs 入口统一处理，每个命令都认，但不会出现在「参数表」的独立行里。
+// 不收进来会把「文档里写 cxa xxx --json」误判成未知参数（行内扫描一开就暴露了）。
+globalFlags.add('json');
+globalFlags.add('help');
+
 /** 每个子命令的 USAGE 行（`cxa <sub> ...`），取其出现的全部 flag。 */
 const usageFlags = new Map(); // sub -> Set(flag)
 for (const line of cliText.split('\n')) {
@@ -79,6 +84,20 @@ for (const line of cliText.split('\n')) {
   const set = usageFlags.get(sub) || new Set();
   for (const f of rest.matchAll(/--([a-z0-9-]+)/g)) set.add(f[1]);
   usageFlags.set(sub, set);
+}
+
+/**
+ * 从 markdown 里抽**行内 code** 里的 cxa 命令（第十位评审实测：
+ * 只扫 fenced 会漏掉 docs 里 489 处 `cxa ... --flag` 行内写法，门因此假绿）。
+ */
+function inlineCxa(md) {
+  const out = [];
+  md.split('\n').forEach((line, i) => {
+    for (const m of line.matchAll(/`(cxa\s+[^`]+)`/g)) {
+      out.push({ no: i + 1, text: m[1], inline: true });
+    }
+  });
+  return out;
 }
 
 /** 从 markdown 里抽 fenced 代码块的行。 */
@@ -114,6 +133,30 @@ for (const rel of DOCS) {
     const flags = [...cmd.matchAll(/--([a-z0-9-]+)/g)].map((m) => m[1]);
     if (!flags.length) continue;
 
+    const known = usageFlags.get(sub);
+    if (!known) {
+      missingSub.add(sub);
+      continue;
+    }
+    for (const f of flags) {
+      checked.push(`${sub} --${f}`);
+      if (known.has(f) || globalFlags.has(f)) continue;
+      problems.push({ doc: rel, line: no, sub, flag: `--${f}`, cmd: cmd.trim() });
+    }
+  }
+
+  // 行内 code 也是声明（同一套校验，标 inline 便于报错时区分）
+  for (const { no, text } of inlineCxa(md)) {
+    // 只认真正以 cxa 开头的命令行（注释/占位行跳过）
+    const cmd = text.replace(/^\s*\$?\s*/, '');
+    if (!/^cxa\s/.test(cmd)) continue;
+    if (cmd.includes('<') && !/--[a-z]/i.test(cmd)) continue;
+    const subMatch = cmd.match(/^cxa\s+([a-z][a-z0-9-]*)/);
+    if (!subMatch) continue;
+    const sub = subMatch[1];
+    const flags = [...cmd.matchAll(/--([a-z0-9-]+)/g)].map((m) => m[1]);
+    if (!flags.length) continue;
+  
     const known = usageFlags.get(sub);
     if (!known) {
       missingSub.add(sub);

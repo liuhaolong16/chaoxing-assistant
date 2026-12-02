@@ -114,10 +114,22 @@ check('npm-install', () => {
   const r = run('npm', ['i', '-g', '--prefix', prefix, '--no-audit', '--no-fund', tarball]);
   if (r.code !== 0) throw new Error(`npm i -g 失败（exit ${r.code}）：${r.out.slice(-400)}`);
 
-  // 入口必须是装好的那一份，不是仓库里的那份
-  const installedCli = path.join(prefix, 'node_modules', 'cxstudy-toolkit', 'src', 'cli.mjs');
-  if (!fs.existsSync(installedCli)) {
-    throw new Error(`装完没有 src/cli.mjs（期望在 ${installedCli}）—— 说明 files 白名单漏了东西`);
+  // 入口必须是装好的那一份，不是仓库里的那份。
+  //
+  // **全局安装布局在两种系统上不一样**（CI 在 ubuntu 上实测踩到）：
+  //   Windows: <prefix>/node_modules/<pkg>
+  //   POSIX  : <prefix>/lib/node_modules/<pkg>   ← npm 的全局前缀约定
+  // 只认 Windows 那条会让 CI 红在「装完没有 src/cli.mjs」，看起来像 files 白名单漏了，
+  // 其实包是好的、只是路径找错了地方。两个都试，报错时把两处都打出来。
+  const cliCandidates = [
+    path.join(prefix, 'node_modules', 'cxstudy-toolkit', 'src', 'cli.mjs'),
+    path.join(prefix, 'lib', 'node_modules', 'cxstudy-toolkit', 'src', 'cli.mjs'),
+  ];
+  const installedCli = cliCandidates.find((p) => fs.existsSync(p));
+  if (!installedCli) {
+    throw new Error(
+      `装完没有 src/cli.mjs —— 说明 files 白名单漏了东西。找过：\n  ${cliCandidates.join('\n  ')}`,
+    );
   }
   const out = run(process.execPath, [installedCli, '--version']);
   if (out.code !== 0) throw new Error(`装好的 CLI 跑不起来（exit ${out.code}）：${out.out.slice(-300)}`);

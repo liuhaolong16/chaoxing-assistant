@@ -43,6 +43,8 @@ const STEPS = [
   { name: 'mcp-boundary', title: '每个 MCP 工具都写了「什么时候别用」', args: ['scripts/check-mcp-boundary.mjs'] },
   // 同一件事两个入口（CLI / MCP）各写一份行清单，已经漏过两次 → 让机器比
   { name: 'doctor-parity', title: 'CLI 与 MCP 的能力自检行一致', args: ['scripts/check-doctor-parity.mjs'] },
+  // 桌面客户端自己拼了一份 MCP JSON（第二份实现）→ 与 CLI 生成的比名字/路径
+  { name: 'launcher-mcp', title: '启动器复制的 MCP 配置与 cxa mcp-config 一致', args: ['scripts/check-launcher-mcp-config.mjs'] },
 ];
 
 const argv = process.argv.slice(2);

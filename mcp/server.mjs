@@ -601,8 +601,13 @@ const tools = {
 
       // host + extension 与 CLI 的 `cxa doctor` 对齐：AI 在动浏览器之前最该知道的两件事
       // ——「这台机器能不能托管播」和「扩展在不在、是不是这一版」。
+      //
+      // **extension 行必须和 CLI 一样带守卫**：CLI 只在「不是云端/沙箱」时才探扩展
+      // （云环境里没有用户的 Chrome，探了也没意义）。第一版 MCP 无条件加，
+      // 于是 ubuntu CI 上出现「只有 MCP 有 extension」——doctor-parity 门当场把它抓出来。
+      let envInfo = null;
       try {
-        const envInfo = describeBrowserEnv();
+        envInfo = describeBrowserEnv();
         add(
           'host',
           envInfo.likelyCloud ? 'fail' : 'pass',
@@ -615,25 +620,29 @@ const tools = {
       }
 
       try {
-        const ext = scanExtensionStatus();
-        const ready = (ext.found || []).filter((r) => r.ok).length;
-        let detail = ready ? `${ready} 个 profile 已挂扩展且路径有效` : '没挂扩展或路径失效：让用户跑 `cxa ext doctor`';
-        let status = ready ? 'pass' : 'fail';
-        if (ready) {
-          try {
-            const bundled = JSON.parse(fs.readFileSync(new URL('../extension/manifest.json', import.meta.url), 'utf8')).version;
-            const installed = [...new Set((ext.found || []).filter((r) => r.ok).map((r) => extensionVersionFromPath(r.extPath)).filter(Boolean))];
-            if (!installed.length) detail += ' · 版本未知（开发者模式加载）';
-            else if (installed.includes(bundled)) detail += ` · v${bundled}`;
-            else {
-              status = 'fail';
-              detail += ` · 已装 v${installed.join('/')} ≠ 仓库 v${bundled}：让用户在 chrome://extensions 重载`;
+        if (envInfo && envInfo.likelyCloud) {
+          // 与 CLI 一致：云环境里不加 extension 行（不是漏，是这一项无从探起）
+        } else {
+          const ext = scanExtensionStatus();
+          const ready = (ext.found || []).filter((r) => r.ok).length;
+          let detail = ready ? `${ready} 个 profile 已挂扩展且路径有效` : '没挂扩展或路径失效：让用户跑 `cxa ext doctor`';
+          let status = ready ? 'pass' : 'fail';
+          if (ready) {
+            try {
+              const bundled = JSON.parse(fs.readFileSync(new URL('../extension/manifest.json', import.meta.url), 'utf8')).version;
+              const installed = [...new Set((ext.found || []).filter((r) => r.ok).map((r) => extensionVersionFromPath(r.extPath)).filter(Boolean))];
+              if (!installed.length) detail += ' · 版本未知（开发者模式加载）';
+              else if (installed.includes(bundled)) detail += ` · v${bundled}`;
+              else {
+                status = 'fail';
+                detail += ` · 已装 v${installed.join('/')} ≠ 仓库 v${bundled}：让用户在 chrome://extensions 重载`;
+              }
+            } catch {
+              /* 读不到 extension/manifest.json 就不比版本 */
             }
-          } catch {
-            /* 读不到 extension/manifest.json 就不比版本 */
           }
+          add('extension', status, detail);
         }
-        add('extension', status, detail);
       } catch (e) {
         add('extension', 'skip', '扩展扫描失败: ' + e.message);
       }

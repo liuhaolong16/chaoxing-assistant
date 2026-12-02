@@ -6,24 +6,29 @@
 // 文档把两者写成同一能力的两个入口，用户/接进来的 AI 却会拿到相反结论。
 // 这类缺陷**任何单侧门都发现不了**，只能对账。
 //
-// 判据：对每一对（CLI 命令, MCP 工具），取一个**条数**或**门数**，两边必须相等。
-// 取不到（未登录/超时）→ 这一对判「未验证」，并且**退出码非 0**（判不了不算通过）。
+// 2026-12-02 晚修了两处**探针自身**的错（都是「看着像服务端坏了」的假红）：
+//   1. 统计回执时把 initialize（id=1）也算一条 → 第二对永远拿不到 → 报「MCP=null 取不到」
+//   2. 判据门只比**条数**（CLI 6 / MCP 4）→ 红，但那 4 门是文档写明的子集
+//      （cx_gates 明确不含 reachable/authentic）。条数不同不等于答案不同。
+//      ⇒ 改成**按门 id 比状态**：共同覆盖的门必须逐条一致；两边各自独有的门如实列出（不算失败）。
 import { spawn, spawnSync } from 'node:child_process';
 
 const pairs = [
   {
     name: '考试条数',
+    kind: 'count',
     cli: ['src/cli.mjs', 'exams', '--json'],
     cliPick: (j) => (Array.isArray(j.exams) ? j.exams.length : null),
     mcp: 'cx_exams',
     mcpPick: (j) => (Array.isArray(j.exams) ? j.exams.length : null),
   },
   {
-    name: '判据门数',
+    name: '判据门状态',
+    kind: 'gates',
     cli: ['src/cli.mjs', 'check', '--json'],
-    cliPick: (j) => (Array.isArray(j.gates) ? j.gates.length : null),
+    cliPick: (j) => (Array.isArray(j.gates) ? j.gates : null),
     mcp: 'cx_gates',
-    mcpPick: (j) => (Array.isArray(j.results) ? j.results.length : null),
+    mcpPick: (j) => (Array.isArray(j.results) ? j.results : null),
   },
 ];
 
@@ -50,7 +55,8 @@ function rpcAll(calls) {
         if (!line) continue;
         try {
           const m = JSON.parse(line);
-          if (m.id && !got.has(m.id)) {
+          // 只统计 **tools/call 的回执**（id 从 2 起）；initialize 的回执是 id=1。
+          if (m.id >= 2 && !got.has(m.id)) {
             got.set(m.id, m);
             if (got.size === calls.length) {
               server.stdin.end();
@@ -89,19 +95,45 @@ let unverified = 0;
 for (let i = 0; i < pairs.length; i++) {
   const p = pairs[i];
   const cliJson = runCli(p.cli);
-  const cliN = cliJson ? p.cliPick(cliJson) : null;
-  const mcpPayload = payload(mcpMsgs[i]) || {};
-  const mcpN = p.mcpPick(mcpPayload);
-  const ok = typeof cliN === 'number' && typeof mcpN === 'number' && cliN === mcpN;
-  if (!ok && (cliN === null || mcpN === null)) unverified += 1;
-  else if (!ok) failed += 1;
-  console.log(
-    `${ok ? '✓' : cliN === null || mcpN === null ? '○' : '✗'} ${p.name}：CLI=${cliN} / MCP=${mcpN}` +
-      (ok ? '' : cliN === null || mcpN === null ? '（取不到 → 判不了，不算通过）' : '（两个入口给出不同答案）'),
-  );
-  // 判不了时**把拿到的字段名打出来**，否则下一个人只能靠猜（本项目已踩过多次）
-  if (!ok) console.log(`   实际拿到：CLI keys=${cliJson ? Object.keys(cliJson).join(',') : '(不是 JSON)'} / MCP keys=${Object.keys(mcpPayload).join(',') || '(空)'}`);
+  const mcpJson = payload(mcpMsgs[i]);
+  const cliVal = cliJson ? p.cliPick(cliJson) : null;
+  const mcpVal = mcpJson ? p.mcpPick(mcpJson) : null;
+
+  if (cliVal == null || mcpVal == null) {
+    unverified += 1;
+    console.log(`○ ${p.name}：取不到 → 判不了，不算通过（CLI=${JSON.stringify(cliVal)} / MCP=${JSON.stringify(mcpVal)}）`);
+    continue;
+  }
+
+  if (p.kind === 'count') {
+    const same = cliVal === mcpVal;
+    console.log(`${same ? '✓' : '✗'} ${p.name}：CLI=${cliVal} / MCP=${mcpVal}${same ? '' : '（两个入口给出不同答案）'}`);
+    if (!same) failed += 1;
+    continue;
+  }
+
+  // gates：按门 id 逐条比状态
+  const cliMap = new Map(cliVal.map((g) => [g.id, g.status]));
+  const mcpMap = new Map(mcpVal.map((g) => [g.id, g.status]));
+  const shared = [...cliMap.keys()].filter((id) => mcpMap.has(id));
+  const onlyCli = [...cliMap.keys()].filter((id) => !mcpMap.has(id));
+  const onlyMcp = [...mcpMap.keys()].filter((id) => !cliMap.has(id));
+  const diffs = shared.filter((id) => cliMap.get(id) !== mcpMap.get(id));
+
+  if (diffs.length) {
+    failed += 1;
+    console.log(`✗ ${p.name}：共同覆盖的 ${shared.length} 门里有 ${diffs.length} 门状态不一致`);
+    for (const id of diffs) console.log(`    ${id}：CLI=${cliMap.get(id)} / MCP=${mcpMap.get(id)}`);
+  } else if (!shared.length) {
+    unverified += 1;
+    console.log(`○ ${p.name}：两边没有共同覆盖的门 → 判不了`);
+  } else {
+    console.log(`✓ ${p.name}：共同覆盖 ${shared.length} 门状态一致（${shared.join(' ')}）`);
+  }
+  if (onlyCli.length) console.log(`    仅 CLI 有（文档已声明）：${onlyCli.join(' ')}`);
+  if (onlyMcp.length) console.log(`    仅 MCP 有：${onlyMcp.join(' ')}`);
 }
 
-console.log(`\n${pairs.length - failed - unverified}/${pairs.length} 一致（未验证 ${unverified}）`);
-process.exit(failed || unverified ? 1 : 0);
+console.log('');
+console.log(`${pairs.length - failed - unverified}/${pairs.length} 一致（未验证 ${unverified}）`);
+process.exit(failed === 0 && unverified === 0 ? 0 : 1);

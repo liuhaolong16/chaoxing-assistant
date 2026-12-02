@@ -53,6 +53,9 @@ const STEPS = [
   { name: 'mcp-errors', title: 'MCP 工具失败时回 isError（不是把错误藏在正文里）', args: ['scripts/probe-mcp-errors.mjs'] },
   // 「这条命令怎么用」是用户最常见的求助动作，它不该触发真实副作用。
   { name: 'help', title: 'cxa <cmd> --help 只打用法、不执行动作', args: ['scripts/probe-help.mjs'] },
+  // 同一能力两个入口必须给同一个答案（第三次评审实测 exams 两入口相反）。
+  // 2026-12-02 修了探针自身两处假红：initialize 回执被计数、以及拿条数比「文档写明的子集」。
+  { name: 'parity', title: 'CLI 与 MCP 对同一能力给出同一答案', args: ['scripts/probe-parity.mjs'] },
 ];
 
 const argv = process.argv.slice(2);

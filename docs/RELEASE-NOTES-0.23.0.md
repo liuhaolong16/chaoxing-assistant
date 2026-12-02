@@ -71,6 +71,6 @@ node scripts/selftest.mjs    # 29 项，绿了再信
 |---|---|
 | 命令 / MCP 工具 | 45 / 29 |
 | 单测 / 自检 | 878 条 / 29 项 |
-| 发版门 | 17 步（`npm run verify:all`） |
+| 发版门 | 18 步（`npm run verify:all`） |
 | npm 包 | 200 文件 / tarball ≈612KB |
 | 离线包 | 365 条目 / ≈1.6MB |

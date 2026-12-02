@@ -5291,6 +5291,25 @@ async function cmdDoctor() {
     add('env', 'fail', '运行环境门异常: ' + e.message);
   }
 
+  // 版本对齐：桌面客户端与 CLI 是**两个独立产物**。只升 CLI 不重装客户端时，
+  // 表现成「你说有这个功能，我这没有」——这类困惑用户最难自查，所以进体检。
+  try {
+    const engineVersion = JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version;
+    const launcher = await launcherInfo({ dir: launcherDataDir() });
+    const lv = launcher && launcher.version;
+    const drift = versionDrift(lv, engineVersion);
+    if (drift.state === 'same') {
+      add('versions', 'pass', `引擎 ${engineVersion} · 客户端 ${lv}（一致）`);
+    } else if (drift.state === 'unknown') {
+      // 判不了就说判不了，不要算通过：客户端没开时拿不到它的版本是正常的
+      add('versions', 'skip', `引擎 ${engineVersion} · 客户端版本取不到（${(launcher && launcher.ok) ? '状态里没有版本字段' : '客户端没开'}）`);
+    } else {
+      add('versions', 'fail', drift.hint);
+    }
+  } catch (e) {
+    add('versions', 'skip', '版本对齐检查失败: ' + e.message);
+  }
+
   // host：这台机器到底能不能托管播。云端/沙箱一律红——不是"配差了"，是根本不该在这儿播。
   try {
     const envInfo = describeBrowserEnv();

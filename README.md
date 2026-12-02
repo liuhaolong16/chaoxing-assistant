@@ -119,7 +119,7 @@ node src/cli.mjs play --cid <id> --clz <id>            # 默认 1x、后台 head
 
 > **表里是常用场景，不是全部命令**：完整清单看 `cxa --help` 与 `dsh/skills/cxstudy/SKILL.md`（这两处由代码生成，不会漂）。表里没出现、但常被问到的有：`setup`（环境+登录向导）、`remind`（提醒）、`inbox`（站内信）、`ai-card`（把「该跟 AI 说什么」打出来）、`mcp-config`（接入 AI 客户端的 JSON）、`audit`（文档一致性）、`heal`（自愈预演）、`library`（学校数据源）。
 
-**46 个命令，29 个 MCP 工具，886 条单测，29 项自检。**
+**46 个命令，29 个 MCP 工具，884 条单测，29 项自检。**
 
 > **拉不下 GitHub？**（没有加速工具 / 公司网络 / 只想要个 zip）
 > 看 [`docs/INSTALL-WITHOUT-GH.md`](docs/INSTALL-WITHOUT-GH.md) —— 三条路：离线包 / 镜像站 / jsDelivr 单文件。

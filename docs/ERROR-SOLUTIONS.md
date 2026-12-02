@@ -52,6 +52,8 @@
 | `setup --silent` 像卡住 | GUI 进程链会挂住 `-Wait` | 不要用 `Start-Process -Wait` 判完成；看退出码 + `BUILD-INFO.json` + exe 时间戳 | `installed: D:\...` 且 `/status` 可访问 |
 | 安装被拒：不能装 C 盘 | 默认只允许 D/E | `--dest D:\你的目录`；确实要 C 盘加 `--allow-c-drive` | 安装目录在 D/E |
 | 解压后 `node src/cli.mjs` 报 `MODULE_NOT_FOUND` / 找不到 `src/cli.mjs` | 不在包根目录；或压缩工具把目录层级拍平，或旧包条目用反斜杠 | 先 `cd` 到能看到 `src/cli.mjs` 的目录；再用系统自带解压；换 0.23.0+ 的新包 | 当前目录有 `src/cli.mjs`、`mcp/server.mjs` |
+| 解压离线包找不到 `Launcher.exe` / 双击没反应 | **离线包是源码/CLI 包，本来就不含 exe** | 普通 Windows 用户用 `...-windows.zip` 或 `cxstudy-setup-<ver>.exe`；源码用户跑 `node src\cli.mjs` | 包内有 `src/cli.mjs`、无 `Launcher.exe` 属正常 |
+| 装完 `install.ps1` 说能跑，但 `cxa --version` 还是旧版 | 旧版 smoke 只测裸 `cxa`，PATH 先命中了别的旧 shim（假绿） | 0.23.3 起会测 `npm prefix -g` 下的入口并报 PATH 冲突；旧版用 `where cxa` 自查 | 显式路径的 `cxa.cmd` 版本 = 包内版本 |
 | PowerShell 里中文乱码 / 报 `Unexpected token` | `.ps1` 无 BOM，PowerShell 5.1 按 ANSI 读 | 用包内 `check-env.ps1`（已带 UTF-8 BOM）；自己写脚本也要 BOM | 中文正常显示、脚本能解析 |
 | Linux/macOS 上 `npm i -g` 后找不到包 | 全局布局是 `lib/node_modules`，旧代码只认 Windows | 用 0.23.0+；或 `node src/cli.mjs` 零安装 | `which cxa` / `cxa --version` |
 | 在豆包云电脑里装完不能用 | 云端没有用户本机 Chrome 登录态；浏览器动作会被拒 | 停；在工作任务 → 云电脑 → 添加本地电脑，切到本机再解压 | `cxa doctor` 的 `host` 行 = 本机 |
@@ -141,6 +143,7 @@
 | MCP 工具看不到 | 配置路径错 / 没重启客户端 / 客户端不支持 | `cxa mcp-config --client <id>` 重新生成；完全退出再开 | 能调出 `cx_status` |
 | MCP 一调就失败 | 登录态过期 / node 路径不对 | 先 `cxa auth status`；`command` 用 node 绝对路径 | `cx_status` 返回 `ok:true` |
 | `cx_install` 永远失败 | 旧版探测 `install-node.mjs`（不存在） | 0.23.0 起改为任一安装入口；用 `pkg` 指向解压目录 | `check:true` 只回 `wouldRun`，不改盘 |
+| `cx_install` 调用后一直不返回 / 像挂死 | 旧版在 Windows 走 `install.cmd`，结尾 `pause` 等按键，AI 非交互调用会挂 | 0.23.3 起 MCP 直连 `install.ps1`，不经过 `pause`；旧版改用 `node src\cli.mjs` 或 `install.ps1` | 调用返回 `code:0` 或在超时前明确失败 |
 | 客户端数据目录和官方学习通撞名 | 旧版写 `%LOCALAPPDATA%\cxstudy` | 0.23.0 起改 `cxstudy-assistant` 并幂等迁移；**旧目录里官方文件不要删** | `cxa agent --json` 的 `dataDir` 是新目录 |
 | AI 读到的文档是旧版 | 包/仓库版本不一致，或 npm 旧包 | 核 `manifest.json` 的 `pkgVersion`；用包内 `llms.txt` / `AI-安装引导.md` | 文档版本 = 包版本 |
 | AI 按说明书装成 0.13.0 | 旧说明书让跑 `npm i -g cxstudy-toolkit` | 0.23.1 起已改：不要用 registry 那条；用包内 `install.cmd` / `npm i -g .` / 零安装 | `cxa --version` = 包版本 |
@@ -178,6 +181,7 @@
 | 0.23.1 | 说明书让 AI 跑 `npm i -g cxstudy-toolkit`，装成 0.13.0 | 生成器里的旧命令没跟分发渠道同步 | 已改为“不要用 registry 那条”，走包内安装/零安装 |
 | 0.23.2 | `chapters` 的 0 条与解析失败长得一样 | 旧实现返回空章节不带 `reason` | 已区分 `ok:true,count:0` 与 `ok:false,reason` |
 | 0.23.2 | `doctor` 说扩展版本未知，`ext status` 报 v0.3.1 | doctor 用目录名推版本，解压加载推不出 | 两处统一；旧版以 `ext status` 为准 |
+| 0.23.3 | 冷启动实测：MCP 仍教 AI 装 0.13.0；`install.ps1` 只测裸 cxa 造成假绿；离线包 0 个 exe | 代码里的安装建议没跟分发渠道同步；smoke 读的是 PATH 第一个 cxa；源码包被当成“完整包” | 已修：MCP 改 `npm i -g .`；smoke 测包内 CLI + `npm prefix -g` 入口；新增 Windows 一键包，文档明确源码包不含 exe |
 | 0.23.2 | 本错误库 | 用户/AI 遇到报错只能翻聊天记录 | 本文按症状 + 历史归档；随包和说明书一起发 |
 
 ---

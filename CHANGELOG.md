@@ -5,6 +5,39 @@
 
 ---
 
+## [0.23.3] - 2026-12-02
+
+> 这一版按**陌生人冷启动实测**收口：不让 AI 读错安装指令、不让 PATH 旧 shim 造成“装好了”的假绿、
+> 不让普通 Windows 用户拿到一个没有 exe 的“完整包”。
+
+### 新增
+
+- **Windows 一键包** `chaoxing-assistant-<ver>-windows.zip`：里面只有 `cxstudy-setup-<ver>.exe`
+  和一页说明，给“只会双击”的用户；源码离线包保持轻量，不再承诺内含 exe。
+- **发布目录补齐**：`dist/release/<ver>/` 现在同时放 setup exe、绿色包、源码离线包、Windows 一键包、
+  `INSTALL.md`；`SHA256SUMS.txt` 连离线 zip 和 Windows 一键包一起校验，不再漏离线包。
+
+### 修复
+
+- **MCP 的 `cx_install` 仍教 AI 装 `cxstudy-toolkit`（=0.13.0）**：改为“在包目录 `npm i -g .`”，
+  并明确不要用 registry 那条；`pkg` 参数说明同步改成 `install.cmd / install.sh / install.ps1`。
+- **`cx_install` 在 Windows 走 `install.cmd` 会挂死**：`install.cmd` 结尾有 `pause`，AI 非交互调用等按键；
+  0.23.3 起 MCP 直接调 `install.ps1`，不经过 `pause`。
+- **装完 `install.ps1` 的假绿**：旧版 smoke 只测裸 `cxa`，PATH 先命中旧 shim 就误报成功；
+  现在先测本包 `src/cli.mjs`，再测 `npm prefix -g` 下真实注册的 `cxa.cmd`，裸 `cxa` 只提示冲突不判成功。
+- **离线包承诺“解压就能用”但里面 0 个 exe**：README-FIRST / AI 安装引导 / README / 安装说明全部改成
+  “源码/CLI 包，不含 exe；普通 Windows 用户走 Windows 一键包或 setup.exe”。
+
+### 验证
+
+- `node scripts/selftest.mjs`：28 项全绿（851 单测 / 45 命令 / 29 MCP 工具 / 0 断链）。
+- `node scripts/verify-all.mjs`：15/15 步全绿；fresh-install 4/4（npm 与离线包都装出 0.23.3）。
+- 离线包 376 条 / 1.63 MB；Windows 一键包 33.1 MB（内含 setup 33.33 MB）；setup 产物门通过。
+- 假绿复测：在 PATH 最前面放一个假的 `cxa 0.23.1`，`install.ps1` 不再报“安装完成”，
+  而是明确报 `PATH still resolves cxa ... (0.23.1), not 0.23.3` 并非 0 退出。
+
+---
+
 ## [0.23.2] - 2026-12-02
 
 > 这一版只做一件事：**让别人（和别人的 AI）拿到包后，遇到问题能自己查、自己修**。

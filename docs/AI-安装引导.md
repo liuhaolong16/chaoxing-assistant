@@ -54,6 +54,9 @@ cxa --version                                      # 应当看到较新的版本
 
 ### B. 离线包（拉不下 GitHub / 没 npm）
 
+> `chaoxing-assistant-<版本>-offline.zip` 是**源码/CLI 包，不含 exe**。
+> 普通 Windows 用户要桌面客户端，用 C 的 `cxstudy-setup-<版本>.exe`，或 `...-windows.zip` 一键包。
+
 ```bash
 # Windows：解压后先双击 check-env.cmd（只读检查），再双击 install.cmd
 # macOS/Linux：

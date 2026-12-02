@@ -15,6 +15,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import zlib from 'node:zlib';
 import { execFileSync } from 'node:child_process';
+import { writeZip } from './lib/zip-write.mjs';
 
 const ROOT = process.cwd();
 const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
@@ -24,6 +25,7 @@ const OUT = path.join(DIST, 'release', version);
 
 const setup = path.join(DIST, `cxstudy-setup-${version}.exe`);
 const zip = path.join(DIST, `cxstudy-launcher-${version}.zip`);
+const offline = path.join(DIST, `chaoxing-assistant-${version}-offline.zip`);
 
 const checkOnly = process.argv.includes('--check');
 
@@ -37,6 +39,9 @@ if (!fs.existsSync(setup)) {
 }
 if (!fs.existsSync(zip)) {
   fail(`dist 里没有 cxstudy-launcher-${version}.zip —— 先跑 node scripts/build-launcher.mjs`);
+}
+if (!fs.existsSync(offline)) {
+  fail(`dist 里没有 chaoxing-assistant-${version}-offline.zip —— 先跑 node scripts/make-offline-zip.mjs`);
 }
 
 const mb = (f) => `${(fs.statSync(f).size / 1024 / 1024).toFixed(1)} MB`;
@@ -112,23 +117,28 @@ if (checkOnly) {
 fs.rmSync(OUT, { recursive: true, force: true });
 fs.mkdirSync(OUT, { recursive: true });
 
-for (const f of [setup, zip]) {
+for (const f of [setup, zip, offline]) {
   fs.copyFileSync(f, path.join(OUT, path.basename(f)));
 }
-
-const files = fs.readdirSync(OUT).filter((f) => f !== 'SHA256SUMS.txt' && f !== 'INSTALL.md').sort();
-const sums = files.map((f) => `${sha256(path.join(OUT, f))}  ${f}`).join('\n') + '\n';
-fs.writeFileSync(path.join(OUT, 'SHA256SUMS.txt'), sums, 'utf8');
 
 const install = `# 超星小助手 ${version} · 安装说明
 
 > 一个桌面客户端 + 一套本地 CLI/MCP。**只在你自己的电脑上跑**，用你自己的 Chrome/Edge 和登录态。
 > 不做代签到、不代写作业、不代考；能做的只有「读」和「真实播放」。
 
+## 〇、先选对包（发错会装不上）
+
+| 包 | 给谁 | 里面是什么 |
+|---|---|---|
+| \`chaoxing-assistant-${version}-windows.zip\` | **普通 Windows 用户** | 一个文件：\`cxstudy-setup-${version}.exe\` + 说明；双击安装，**不用装 Node** |
+| \`cxstudy-setup-${version}.exe\` | 普通 Windows 用户 | 安装器本体；和上面那个 zip 二选一 |
+| \`cxstudy-launcher-${version}.zip\` | 不想写注册表的人 | 绿色版，解压双击 \`Launcher.exe\` |
+| \`chaoxing-assistant-${version}-offline.zip\` | AI / 开发者 / macOS / Linux | **源码 + CLI**，不含 exe；解压后 \`node src/cli.mjs\` |
+
 ## 一、装（两种任选）
 
-### A. 安装包（推荐）
-1. 双击 \`cxstudy-setup-${version}.exe\`
+### A. 安装包（推荐给普通用户）
+1. 双击 \`cxstudy-setup-${version}.exe\`（或 \`...-windows.zip\` 里的那个）
 2. 安装目录默认探测 **D 盘 → E 盘**；都没有才回退 C 盘并在界面提示
 3. 要指定目录：\`cxstudy-setup-${version}.exe --silent --dest <你的目录>\`
 4. 装完桌面会有「超星小助手」快捷方式
@@ -136,6 +146,11 @@ const install = `# 超星小助手 ${version} · 安装说明
 ### B. 绿色包（不写注册表）
 1. 解压 \`cxstudy-launcher-${version}.zip\`
 2. 双击里面的 \`Launcher.exe\`
+
+### C. 源码 / CLI（给 AI 或非 Windows）
+1. 解压 \`chaoxing-assistant-${version}-offline.zip\`
+2. 在包根目录跑 \`node src/cli.mjs --version\`；要全局命令就 \`install.cmd\` / \`npm i -g .\`
+3. **不要** \`npm i -g cxstudy-toolkit\`：registry 上是 0.13.0 旧版
 
 ## 二、第一次用
 
@@ -152,7 +167,7 @@ const install = `# 超星小助手 ${version} · 安装说明
 - **客户端状态**：\`cxa agent --json\` 能看到版本 / pid / 已选课 / cli 路径
 
 ### 回传（可选，默认关）
-默认只写本地 \`%LOCALAPPDATA%\\cxstudy\\launcher-events.jsonl\`，不联网。
+默认只写本地 \`%LOCALAPPDATA%\\cxstudy-assistant\\launcher-events.jsonl\`，不联网。
 想推到自己的端点：\`cxa push set https://你的地址/hook\`，或让 AI 自己配（\`cxa agent --json\` 里有 \`pushCli\` 字段）。
 **地址只存本机，不内置、不进报告。**
 
@@ -160,8 +175,9 @@ const install = `# 超星小助手 ${version} · 安装说明
 
 \`\`\`
 certutil -hashfile cxstudy-setup-${version}.exe SHA256
+certutil -hashfile chaoxing-assistant-${version}-offline.zip SHA256
 \`\`\`
-与 \`SHA256SUMS.txt\` 里那一行对比，一致再用。
+与 \`SHA256SUMS.txt\` 里对应那一行对比，一致再用。**离线 zip 也在校验清单里**。
 
 ## 五、已知限制（先看，别踩）
 
@@ -172,13 +188,51 @@ certutil -hashfile cxstudy-setup-${version}.exe SHA256
 
 ## 六、卸载
 
-控制面板卸载，或删除安装目录；数据目录 \`%LOCALAPPDATA%\\cxstudy\` 可保留（挂课进度在里面）。
+控制面板卸载，或删除安装目录；数据目录 \`%LOCALAPPDATA%\\cxstudy-assistant\` 可保留（挂课进度在里面）。
 `;
 
 fs.writeFileSync(path.join(OUT, 'INSTALL.md'), install, 'utf8');
 
+// Windows 一键包：只放安装器 + 说明，给“只会双击”的人。源码离线包保持轻量，不背 33MB exe。
+const winName = `chaoxing-assistant-${version}-windows.zip`;
+const winDir = `chaoxing-assistant-${version}-windows`;
+const winReadme = `超星小助手 ${version} · Windows 一键安装包
+========================================
+
+这个包只有一个作用：让普通 Windows 用户双击就能装。
+
+## 怎么装
+
+1. 解压本 zip。
+2. 双击 ${winDir}\\cxstudy-setup-${version}.exe。
+3. 安装器默认装到 D 盘（没有就 E 盘）；要指定目录用：
+   cxstudy-setup-${version}.exe --silent --dest <你的目录>
+4. 装完桌面出现「超星小助手」，双击它。
+
+不需要装 Node，安装器自带运行环境。
+
+## 注意
+
+- Windows 可能弹 SmartScreen「未知发布者」→ 更多信息 → 仍要运行（没有代码签名）。
+- 装之前先关掉正在运行的「超星小助手」，否则 exe 不会被替换。
+- 这个包不含源码/CLI；要给 AI 或 macOS/Linux 用，拿
+  chaoxing-assistant-${version}-offline.zip。
+
+SHA256 见同目录 SHA256SUMS.txt。
+`;
+
+writeZip(path.join(OUT, winName), [
+  { name: `${winDir}/README-FIRST.txt`, data: `\uFEFF${winReadme}` },
+  { name: `${winDir}/INSTALL.md`, data: install },
+  { name: `${winDir}/cxstudy-setup-${version}.exe`, data: fs.readFileSync(setup) },
+]);
+
+const files = fs.readdirSync(OUT).filter((f) => f !== 'SHA256SUMS.txt').sort();
+const sums = files.map((f) => `${sha256(path.join(OUT, f))}  ${f}`).join('\n') + '\n';
+fs.writeFileSync(path.join(OUT, 'SHA256SUMS.txt'), sums, 'utf8');
+
 console.log(`\n✓ 发布包已生成：${OUT}`);
-for (const f of [...files, 'SHA256SUMS.txt', 'INSTALL.md']) {
+for (const f of [...files, 'SHA256SUMS.txt']) {
   console.log(`  ${f}  ${mb(path.join(OUT, f))}`);
 }
 console.log('\n下一步（需要你的账号）：把这个目录里的文件上传到 GitHub Release 或你的站点。');

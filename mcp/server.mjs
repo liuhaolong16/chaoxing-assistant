@@ -1487,7 +1487,7 @@ const tools = {
           enum: ['cli', 'extension', 'skill', 'all'],
           description: '装哪一部分，默认 all',
         },
-        pkg: { type: 'string', description: '解压后的安装包目录（含 install-node.mjs / SKILL.md）' },
+        pkg: { type: 'string', description: '解压后的安装包目录（含 install.cmd / install.sh / install.ps1）' },
         check: { type: 'boolean', description: 'true = 只探测不写盘' },
       },
       additionalProperties: false,
@@ -1524,7 +1524,8 @@ const tools = {
           tried: candidates.map((c) => path.resolve(String(c))),
           next:
             '把离线包（chaoxing-assistant-<版本>-offline.zip）解压到任意目录，再用 pkg 参数指向它；' +
-            '或直接 `npm i -g cxstudy-toolkit` 装 CLI（装完核 `cxa --version` 是否等于 manifest 的 pkgVersion）。',
+            '或在该包目录跑 `npm i -g .`（不要用 `npm i -g cxstudy-toolkit`：registry 上是 0.13.0 旧版）。' +
+            '装完核 `cxa --version` 是否等于 manifest 的 pkgVersion。',
         };
       }
 
@@ -1542,9 +1543,14 @@ const tools = {
         via = hasBoot ? 'cx-boot.mjs' : 'install-node.mjs';
         if (check) argv.push('--check');
         argv.push('--json');
+      } else if (process.platform === 'win32' && fs.existsSync(path.join(pkgDir, 'install.ps1'))) {
+        // 直连 install.ps1，不经过 install.cmd：后者结尾有 pause，AI 非交互调用会挂死。
+        cmd = 'powershell';
+        argv = ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', path.join(pkgDir, 'install.ps1')];
+        via = 'install.ps1';
       } else if (process.platform === 'win32' && fs.existsSync(path.join(pkgDir, 'install.cmd'))) {
         cmd = 'cmd.exe';
-        argv = ['/c', 'install.cmd'];
+        argv = ['/c', path.join(pkgDir, 'install.cmd')];
         via = 'install.cmd';
       } else if (fs.existsSync(path.join(pkgDir, 'install.sh'))) {
         cmd = 'bash';

@@ -132,6 +132,8 @@ install.cmd
 |---|---|
 | `cxstudy-setup-<ver>.exe` | 双击 → 点「开始安装」→ 桌面/开始菜单出现「超星小助手」 |
 | `cxstudy-launcher-<ver>.zip` | 便携版，解压双击 `Launcher.exe` |
+| `chaoxing-assistant-<ver>-windows.zip` | **普通 Windows 一键包**：里面只有 `cxstudy-setup-<ver>.exe` + 说明，双击安装 |
+| `chaoxing-assistant-<ver>-offline.zip` | **源码/CLI 包**，给 AI / 开发者 / macOS / Linux；不含 exe |
 
 - 图标/名称：窗口、任务栏、桌面快捷方式统一叫「超星小助手」，自带书本+播放键图标（`launcher/assets/app.ico`）。
 - 登录二选一：扫码（拉起浏览器用学习通 App 扫）或保存账号密码（密码只走 stdin，引擎用 DPAPI 加密存本机）。

@@ -146,7 +146,9 @@ function main() {
   const first = `超星学习通小助手 ${pkg.version} · 离线包
 ========================================
 
-这是一个**不需要联网安装**的完整包。解压后就能用。
+这是一个**源码/CLI 包**，解压后能用命令行；**不含 exe**。
+普通 Windows 用户：拿同目录的 \`chaoxing-assistant-${pkg.version}-windows.zip\`（里面是安装器），
+或直接拿 \`cxstudy-setup-${pkg.version}.exe\`，双击安装，不需要 Node。
 
 ## 第 0 步：先确认你在哪台电脑（30 秒）
 

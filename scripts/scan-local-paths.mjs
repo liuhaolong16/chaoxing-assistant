@@ -59,6 +59,23 @@ const ALLOW = [
   },
 ];
 
+/**
+ * 历史记录类文档：记录「某天在这台机器上发生了什么」，里面的路径是**事实**，不是指令。
+ * 改它等于篡改记录（还会让当初的实测结论失去可追溯性），所以 --all 报告把这类单列。
+ */
+const HISTORICAL = [
+  'dsh/HANDOFF.md',
+  'docs/HANDOFF.md',
+  'docs/LIVE-',
+  'docs/DELIVERY-',
+  'docs/ROADMAP.md',
+  'docs/STUDENT-NEEDS.md',
+  'docs/STATUS-SNAPSHOT.md',
+  'docs/STATUS.md',
+];
+
+const isHistorical = (rel) => HISTORICAL.some((p) => (p.endsWith('/') ? rel.startsWith(p) : rel === p || rel.startsWith(p)));
+
 const allowedBy = (rel) =>
   ALLOW.find((a) => (a.prefix.endsWith('/') ? rel.startsWith(a.prefix) : rel === a.prefix));
 
@@ -136,7 +153,7 @@ for (const abs of listFiles()) {
   if (ALL) {
     for (const h of scanWith(LOOSE, scanText)) {
       if (scanText.includes('scan-local-paths')) continue;
-      looseAll.push({ file: rel, ...h, isCode });
+      looseAll.push({ file: rel, ...h, isCode, historical: isHistorical(rel) });
     }
   }
 }
@@ -155,9 +172,20 @@ if (AS_JSON) {
     console.log('✓ 代码里没有写死维护者的本机路径');
   }
   if (ALL) {
-    console.log(`\n· 全量绝对路径 ${looseAll.length} 处（只报告；占位符与系统路径是正确写法）：`);
-    for (const h of looseAll.slice(0, 12)) console.log(`  ${h.file}:${h.line}  ${h.match}`);
-    if (looseAll.length > 12) console.log(`  …还有 ${looseAll.length - 12} 处`);
+    const actionable = looseAll.filter((h) => !h.historical);
+    const historical = looseAll.filter((h) => h.historical);
+    console.log(`\n· 全量绝对路径 ${looseAll.length} 处 = 可清理 ${actionable.length} + 历史记录 ${historical.length}`);
+    console.log('  （占位符/系统路径也是绝对路径，但它们是**正确写法**；这里只供人看一眼）');
+    if (actionable.length) {
+      console.log('\n  可清理（面向用户的指令/示例里出现维护者路径）：');
+      for (const h of actionable.slice(0, 12)) console.log(`    ${h.file}:${h.line}  ${h.match}`);
+      if (actionable.length > 12) console.log(`    …还有 ${actionable.length - 12} 处`);
+    }
+    if (historical.length) {
+      console.log('\n  历史记录（记录某天在这台机器上发生了什么，改了等于篡改）：');
+      for (const h of historical.slice(0, 5)) console.log(`    ${h.file}:${h.line}  ${h.match}`);
+      if (historical.length > 5) console.log(`    …还有 ${historical.length - 5} 处`);
+    }
   }
 }
 

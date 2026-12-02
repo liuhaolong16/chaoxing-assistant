@@ -31,7 +31,7 @@ innerText:  宔宒宖合物不能宓饱宓宧硫酸氢実反应的宥
   "type": "quiz",
   "courseId": "260630099",
   "chapterId": "1115217487",
-  "screenshot": "D:\\cxstudy-toolkit\\.cxstudy-questions\\quiz-1115217487\\page.png",
+  "screenshot": "<你的仓库>\\.cxstudy-questions\\quiz-<chapterId>\\page.png",
   "questions": [
     { "no": 1, "options": ["A", "B", "C", "D"], "qtype": "0" }
   ],

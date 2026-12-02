@@ -28,7 +28,8 @@ cxstudy-setup-<ver>.exe --silent --dest D:\某个目录   # 静默安装（AI �
 cxstudy-setup-<ver>.exe --dest C:\某个目录 --allow-c-drive  # 装 C 盘要显式放行
 ```
 
-- **默认装到 `D:\DeepSeek\cxstudy-app`**（本机规则：字节只落 D/E）。装 C 盘需 `--allow-c-drive`。
+- **默认探测 D 盘 → E 盘，装到 `<盘>:\cxstudy-app`**；都没有才回退 C 盘，且装 C 盘需显式 `--allow-c-drive`。
+  （0.19.2 之前是写死 `D:\DeepSeek\cxstudy-app`，别的机器很可能没有 D 盘 —— 已改成探测。）
 - 装完写 `<dest>\.install-path`，卸载脚本靠它找目录，不再假设 `%LOCALAPPDATA%`。
 - 桌面 / 开始菜单快捷方式由安装器创建；卸载跑 `uninstall-launcher.cmd`（学习数据在服务端，不受影响）。
 

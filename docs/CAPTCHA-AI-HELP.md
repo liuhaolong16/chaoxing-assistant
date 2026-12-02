@@ -30,8 +30,8 @@
 ```json
 {
   "id": "cap-1795836000000",
-  "image": "D:\\cxstudy\\cxstudy-toolkit\\.captcha-tmp\\latest.png",
-  "imageAbs": "D:\\cxstudy\\cxstudy-toolkit\\.captcha-tmp\\latest.png",
+  "image": "<你的仓库>\\\\.captcha-tmp\\\\latest.png",
+  "imageAbs": "<你的仓库>\\\\.captcha-tmp\\\\latest.png",
   "url": "https://mooc1.chaoxing.com/mycourse/studentstudy?...",
   "createdAt": "2026-11-27T20:30:00+08:00",
   "attempt": 1,
@@ -96,7 +96,7 @@ CDP 填进输入框
 import fs from 'node:fs';
 import path from 'node:path';
 
-const REPO = process.env.CXSTUDY_REPO || 'D:\\cxstudy-toolkit';
+const REPO = process.env.CXSTUDY_REPO || '<你的仓库绝对路径>';
 const TMP = path.join(REPO, '.captcha-tmp');
 const HELP = path.join(TMP, 'HELP.json');
 const SOL = path.join(TMP, 'SOLUTION.json');

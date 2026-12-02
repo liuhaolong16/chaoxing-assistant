@@ -111,8 +111,9 @@ CLI 侧 `cxa ext alive` 去 profile 的 `Local Extension Settings\<ID>\` 里读�
 未解压扩展的 ID = `sha256(路径)` 前 16 字节映射到 `a`–`p`，由 Chromium 内部完成，路径还经过一次规范化，**离线算不准**。已用本机安装记录反验：同一份内容换个目录，ID 就变了。
 
 ```
-D:\deep seek工作区3\cxstudy-toolkit\extension  → ifncmmbnoohhmdocfneaplcooeodiini
-D:\cxid\extension                             → kabhpnnigmmcbeddihhdnecahbocmgmn
+# 同一个扩展 ID 会对应多个目录：装过几份、哪份在生效，看「扩展详情」里的
+<你的仓库>\extension  → ifncmmbnoohhmdocfneaplcooeodiini
+D:\<另一份仓库>\extension    → kabhpnnigmmcbeddihhdnecahbocmgmn
 ```
 
 后果有两条：

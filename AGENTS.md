@@ -125,7 +125,7 @@ dsh/skills/cxstudy/SKILL.md            DSH 技能（操作手册）
    （router 只看 frontmatter，正文里的反例对它无效）
 8. **接口层完备**（0.9.0 加）：`manifest.capabilities[]` 每条必须有 `inputs` 与 `returns`
 
-**这些已经逐条证伪过**（`D:\deep seek工作区3\.cxstudy-tmp\prove-gates.mjs`）：
+**这些已经逐条证伪过**（`.cxstudy-tmp/prove-gates.mjs`，仓内临时目录、不进版本库）：
 往 manifest 写 `coursez`、往 SKILL.md 写 `cxa <不存在的命令>`、版本号漂移，
 各自都能让对应项变红。**加新判据时也要这么做，不然等于没加。**
 
@@ -181,7 +181,7 @@ cxa heal --with-tests --apply --yes   连文档数字一起修
 
 ```bash
 node scripts/selftest.mjs   # 28 项全绿（含交付层一致性门）
-npm run verify:all          # 8 步（含打包体积 / 陌生人安装 / 离线包 / 分层门）—— 推送前必跑
+npm run verify:all          # 10 步（打包体积 / 陌生人安装 / 离线包 / 分层 / 客户端文档 / 本机路径）—— 推送前必跑
 ```
 
 **改了命令/工具/版本号，`manifest.json` 必须同步**，否则第 8 阶段会红。

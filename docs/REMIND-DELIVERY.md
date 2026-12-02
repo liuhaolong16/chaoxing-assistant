@@ -47,7 +47,7 @@ cxa schedule --ics "D:\你的日历目录\教务日历" --alarm 20
 Windows 装法（当前用户，不需要管理员）：
 
 ```bat
-schtasks /Create /TN "cxa-remind" /SC MINUTE /MO 15 /TR "node \"D:\deep seek工作区3\cxstudy-toolkit\src\cli.mjs\" remind --tick --window 30" /F
+schtasks /Create /TN "cxa-remind" /SC MINUTE /MO 15 /TR "node \"<纯ASCII无空格的CLI路径>\src\cli.mjs\" remind --tick --window 30" /F
 ```
 
 查看 / 删除：

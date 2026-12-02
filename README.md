@@ -120,7 +120,7 @@ node src/cli.mjs      # 等价于 cxa
 install.cmd
 ```
 
-**要求**：Node >= 22。Windows / macOS / Linux 都行。路径里有空格也没问题（实测 `D:\deep seek工作区3\...`）。
+**要求**：Node >= 22。Windows / macOS / Linux 都行。路径里有空格也没问题（实测 `D:\my project\...`）。
 
 ---
 
@@ -144,7 +144,7 @@ install.cmd
 - 固定入口：`cxa agent --json` 看现状（版本/pid/已选课/播放进度/cli/node/事件路径/推送主机），MCP 工具 `cx_launcher` 同源。
 
 ```bash
-# 静默安装（AI 可驱动）；默认装 D:\DeepSeek\cxstudy-app
+# 静默安装（AI 可驱动）；默认探测 D 盘 → E 盘，装到 <盘>:\cxstudy-app
 cxstudy-setup-<ver>.exe --silent --dest D:\某个目录
 ```
 

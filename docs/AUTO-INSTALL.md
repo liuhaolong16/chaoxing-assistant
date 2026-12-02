@@ -51,7 +51,7 @@ node scripts/install-remind.mjs --uninstall --yes
 
 | 坑 | 现象 | 脚本怎么处理 |
 |---|---|---|
-| `/TR` 路径含空格 | schtasks 把 `Command` 截成 `D:\deep`，任务建成功但**永不执行** | 强制用 ASCII 无空格目录；项目目录不安全时**自动建 junction** 指过去 |
+| `/TR` 路径含空格 | schtasks 把 `Command` 截成第一个空格前那段（如 `D:\my`），任务建成功但**永不执行** | 强制用 ASCII 无空格目录；项目目录不安全时**自动建 junction** 指过去 |
 | `.bat` 里写中文 | cmd 按 ANSI 解码乱码，报 `'读' is not recognized` | bat 内容全 ASCII（单测断言） |
 | `/DU 12` 裸小时 | schtasks 报「无效持续时间值，格式应为 [HHH]H:[m]m」 | 统一输出 `12:00` 这种格式（单测断言） |
 | 60 分钟写成 `PT60M` | 验证时误判「没有重复间隔」 | 认 `PT1H` 与 `PT60M` 两种 |

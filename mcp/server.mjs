@@ -1639,10 +1639,18 @@ async function handle(message) {
       const tool = tools[params?.name];
       if (!tool) throw new Error('未知工具: ' + params?.name);
       const output = await tool.run(params?.arguments || {});
+      // 失败要按协议显形：MCP 客户端读的是 `isError`，不是正文里的 JSON。
+      // 2026-12-02 第二次外部评审实测：`cx_chapters` 缺参会返回 content 里的 {"error":...}
+      // 但**没有 isError**，客户端按协议判成功 —— 这是「HTTP 200 假成功」的 MCP 版。
+      // 判据：工具自己的结果说 ok:false 或带 error，就标 isError（正文照旧带上，方便人读原因）。
+      const failed = output && (output.ok === false || (typeof output.error === 'string' && output.error.length > 0));
       send({
         jsonrpc: '2.0',
         id,
-        result: { content: [{ type: 'text', text: JSON.stringify(output, null, 2) }] },
+        result: {
+          content: [{ type: 'text', text: JSON.stringify(output, null, 2) }],
+          ...(failed ? { isError: true } : {}),
+        },
       });
       return;
     }

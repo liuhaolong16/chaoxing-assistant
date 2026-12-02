@@ -5577,7 +5577,10 @@ async function cmdCheck() {
           2,
         ),
       );
-      return summary.fail > 0 ? 3 : 0;
+      // 退出码要能区分三种状态，否则 `cxa check && ...` / cron / AI 包装器
+      // 会把「3 门没判」当成「可用」。0=全绿，3=有红项，4=没有红项但**有门没判**。
+      // （2026-12-02 第二次外部评审 P1：旧实现在 2 pass / 3 skip 时仍 exit 0。）
+      return summary.fail > 0 ? 3 : summary.skip > 0 ? 4 : 0;
     }
 
     for (const r of results) {
@@ -5588,8 +5591,12 @@ async function cmdCheck() {
       }
     }
     const summary = summarize(results);
-    log(`\n合计 ${summary.total} · 通过 ${summary.pass} · 失败 ${summary.fail} · 跳过 ${summary.skip}`);
-    return summary.fail > 0 ? 3 : 0;
+    log(`\n合计 ${summary.total} · 通过 ${summary.pass} · 失败 ${summary.fail} · 跳过 ${summary.skip}（真判了 ${summary.total - summary.skip} 门）`);
+    if (summary.skip > 0 && summary.fail === 0) {
+      log('注意：有门判不了 —— 这不是「通过」。退出码 4；全部判绿才是 0。');
+    }
+    // 0=全绿；3=有红项；4=没有红项但有门没判（判不了不当通过）
+    return summary.fail > 0 ? 3 : summary.skip > 0 ? 4 : 0;
   } finally {
     if (context._session) await context._session.close();
   }

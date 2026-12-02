@@ -48,6 +48,9 @@ const STEPS = [
   { name: 'doctor-parity', title: 'CLI 与 MCP 的能力自检行一致', args: ['scripts/check-doctor-parity.mjs'] },
   // 桌面客户端自己拼了一份 MCP JSON（第二份实现）→ 与 CLI 生成的比名字/路径
   { name: 'launcher-mcp', title: '启动器复制的 MCP 配置与 cxa mcp-config 一致', args: ['scripts/check-launcher-mcp-config.mjs'] },
+  // 失败要按协议显形：MCP 客户端读 isError，不读正文里的 JSON。
+  // 2026-12-02 第二次外部评审实测：缺参时错误藏在 content 里、isError 缺失 → 客户端判成功。
+  { name: 'mcp-errors', title: 'MCP 工具失败时回 isError（不是把错误藏在正文里）', args: ['scripts/probe-mcp-errors.mjs'] },
 ];
 
 const argv = process.argv.slice(2);

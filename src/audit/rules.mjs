@@ -529,6 +529,20 @@ export const STALE_CLAIMS = [
     allowFiles: ['CHANGELOG.md'],
   },
   {
+    // 第十一位评审发现：英文段落照样在说「CLI 不记账」，而旧规则只认中文。
+    id: 'cli-no-credit-en',
+    pattern: /\bCLI\b[^.]{0,80}\b(?:does\s+not|doesn't|do\s+not|won't)\s+(?:get\s+)?credit/i,
+    why: '2026-11-28 已验证 CLI 能记账；英文段落同样不能写反',
+    allowFiles: ['CHANGELOG.md'],
+  },
+  {
+    // 「计数通常不会变化 / 计数可能变化」这类**软断言**也在传递旧结论。
+    id: 'cli-count-unchanged',
+    pattern: /计数[^。；\n]{0,12}(?:通常|一般|通常都)?\s*(?:不会|不)\s*变化/,
+    why: 'CLI 播放计数可以变化（38→43）；写「不会变化」会把读者引向扩展唯一论',
+    allowFiles: ['CHANGELOG.md'],
+  },
+  {
     id: 'no-focus-evidence',
     pattern: /不生成\s*复习重点/,
     why: '已改为给「分级证据包」（作业/教案/习题/视频时长），并明确不替 AI 下结论',

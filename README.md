@@ -132,7 +132,8 @@ node src/cli.mjs play --cid <id> --clz <id>            # 默认 1x、后台 head
 
 ```bash
 # 方式 A：全局装（推荐）
-npm install -g github:liuhaolong16/chaoxing-assistant
+# 装「某个已发布的版本」而不是默认分支（默认分支可能落后）：
+npm install -g github:liuhaolong16/chaoxing-assistant#v0.23.6
 
 # 方式 B：clone 后直接用
 git clone https://github.com/liuhaolong16/chaoxing-assistant.git

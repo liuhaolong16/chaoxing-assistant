@@ -56,9 +56,11 @@ This toolkit is a **personal study-management and browser-automation tool** for 
 
 **Read this first**:
 
-> **Whether a task point becomes "completed" depends on which browser runs it.**
-> The CLI (headless or headed) plays the video but Chaoxing does **not** credit it — the browser lacks the course-scoped cookies the platform issues.
-> The `extension/` loaded into **your own logged-in browser** **does** get credited.
+> **Whether a task point becomes "completed" depends on which browser runs it** — and on that browser having the
+> course-scoped cookies Chaoxing issues (`<courseid>enc / ut / cpi / t`).
+> `cxa play` (CLI, headless or headed) **can** get credited: measured 2026-11-28, platform counter 38 → 43.
+> The `extension/` loaded into **your own logged-in browser** also works and shows a live overlay.
+> Both still play in real time — no claim of "finish a whole course overnight" is true.
 > See [docs/PROGRESS-FINDINGS.md](docs/PROGRESS-FINDINGS.md) for the measurements.
 > No claim of "finish a whole course overnight" is true — the video still plays in real time.
 

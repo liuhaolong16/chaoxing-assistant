@@ -110,9 +110,9 @@ export async function gateReachable({ session, courseId, classId, personId, know
  * 判据本身只做一件事：比较两次读数。它不预设结论。
  *
  * 已知事实（详见 docs/PROGRESS-FINDINGS.md）：
- *   - 用本工具的 CLI（headless 或有头）播放，计数通常**不会**变化
- *   - 用 extension/ 里的浏览器扩展，在用户自己登录过的浏览器里播放，计数**可能**变化
- *   - 差异与浏览器是否持有平台下发的课程级 cookie（<courseid>enc / ut / cpi / t）有关
+ *   - 用本工具的 CLI（headless 或有头）播放，计数**可以**变化（2026-11-28 实测 38→43）
+ *   - 用 extension/ 里的浏览器扩展，在用户自己登录过的浏览器里播放，也会变化
+ *   - 变不变的关键是那次运行是否拿到了平台下发的课程级 cookie（<courseid>enc / ut / cpi / t）
  *
  * 所以这里不写"恒红"也不写"恒绿"——有读数就按读数判，没读数就说没读数。
  */

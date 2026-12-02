@@ -193,10 +193,17 @@ fs.writeFileSync(path.join(appDir, 'BUILD-INFO.json'), JSON.stringify(buildInfo,
 const csCommon = ['/nologo', '/target:winexe', '/optimize', '/codepage:65001'];
 const launcherExe = path.join(appDir, 'Launcher.exe');
 const artResources = ART.map((f) => `/resource:${path.join(ROOT, 'launcher', 'assets', f)},${f}`);
+// 版本号来自 package.json，生成临时 AssemblyInfo，避免 exe 属性里永远是 0.0.0.0
+const versionCs = path.join(DIST, '.version.g.cs');
+fs.writeFileSync(versionCs, `using System.Reflection;
+[assembly: AssemblyVersion("${VER}.0")]
+[assembly: AssemblyFileVersion("${VER}.0")]
+`, 'utf8');
 log('编译 Launcher.exe …');
 try {
-  execFileSync(CSC, [...csCommon, '/win32icon:' + iconIco, '/resource:' + iconIco + ',appicon.ico', '/resource:' + iconPng + ',appicon.png', ...artResources, '/r:System.Windows.Forms.dll', '/r:System.Drawing.dll', '/r:System.Web.Extensions.dll', `/out:${launcherExe}`, launcherCs, featureCs], { stdio: 'inherit' });
+  execFileSync(CSC, [...csCommon, '/win32icon:' + iconIco, '/resource:' + iconIco + ',appicon.ico', '/resource:' + iconPng + ',appicon.png', ...artResources, '/r:System.Windows.Forms.dll', '/r:System.Drawing.dll', '/r:System.Web.Extensions.dll', `/out:${launcherExe}`, launcherCs, featureCs, versionCs], { stdio: 'inherit' });
 } catch {
+  try { fs.unlinkSync(versionCs); } catch {}
   die('Launcher 编译失败（若报 CS0016，先关掉正在运行的 Launcher.exe / setup.exe）');
 }
 const launcherSigned = signFile(launcherExe);
@@ -222,12 +229,15 @@ try {
       `/resource:${launcherZip},payload.zip`,
       `/out:${setupExe}`,
       installerCs,
+      versionCs,
     ],
     { stdio: 'inherit' },
   );
 } catch {
+  try { fs.unlinkSync(versionCs); } catch {}
   die('Setup 编译失败');
 }
+try { fs.unlinkSync(versionCs); } catch {}
 const setupSigned = signFile(setupExe);
 
 // ---------- 5. 产物门 ----------

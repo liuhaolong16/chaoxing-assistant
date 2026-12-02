@@ -62,7 +62,7 @@ node src/cli.mjs courses                              # 拿 cid / clz
 node src/cli.mjs play --cid <id> --clz <id> --rate 2  # 默认后台 headless（屏幕看不见）；加 --headed 才把窗口显示出来
 ```
 
-**新人只需读 [QUICKSTART.md](QUICKSTART.md)（70 行内）**；提醒/推送都是可选项，不要也能用。
+**新人只需读 [QUICKSTART.md](QUICKSTART.md)（70 行内）**；**完全不想碰命令行的人读 [docs/新手三步.md](docs/新手三步.md)**（双击装 → 窗口里点登录 → 装一次扩展，全程不开黑窗口）；提醒/推送都是可选项，不要也能用。
 细节按需查：[命令手册](dsh/skills/cxstudy/SKILL.md) · [能力边界](AGENT-CONTRACT.md) · [提醒两条路](docs/REMIND-DELIVERY.md)
 
 > **必须在本机跑**：`play` / `auth login` 用的是**你电脑上的 Chrome/Edge**，不用云端虚拟桌面。

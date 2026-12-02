@@ -14,6 +14,10 @@
 export const SHIP_DOCS = [
   // 给 AI 的装载顺序（llms.txt 第一条就指向它）
   'docs/AI-安装引导.md',
+  // 给**不想碰命令行的人**的三步：双击装 → 窗口里点登录 → 装一次扩展。
+  // 加它是因为「包里有 QUICKSTART，但 QUICKSTART 要求你会 git clone + 敲 node」——
+  // 对电脑小白等于没有入口。
+  'docs/新手三步.md',
   // 人读的功能清单
   'docs/FEATURE-MATRIX.md',
   // 架构与分层

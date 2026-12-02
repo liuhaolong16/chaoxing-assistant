@@ -9,7 +9,7 @@
 | CLI 命令 | **45** | `node src/cli.mjs` / `manifest.json` |
 | MCP 工具 | **29** | `scripts/selftest.mjs` 第 5 项 |
 | 单元测试 | **858 条** | `npm test` |
-| 自检 | **28 项** | `npm run selftest` |
+| 自检 | **29 项** | `npm run selftest` |
 | 测试覆盖率 | **72.45% 行 / 81.86% 分支 / 87.33% 函数**（0.12 时实测，**此后未复测**） | `node --test --experimental-test-coverage test/*.test.mjs` |
 
 > **低覆盖集中在「网络 / 浏览器 / 安装」类，是有意为之**，不是漏测：

@@ -96,7 +96,7 @@ node src/cli.mjs play --cid <id> --clz <id> --rate 2  # 默认后台 headless（
 
 > **表里是常用场景，不是全部命令**：另有 9 个没列——`setup`（环境+登录向导）、`remind`（提醒）、`inbox`（站内信）、`digest`（课件→复习手册）、`quiz`（取题/提交）、`library`（学校数据源）、`audit`（文档一致性）、`heal`（自愈预演）、`feedback`（标记用得对/错）。无参运行 `cxa` 或看 `dsh/skills/cxstudy/SKILL.md` 有完整说明。
 
-**45 个命令，29 个 MCP 工具，858 条单测，28 项自检。**
+**45 个命令，29 个 MCP 工具，858 条单测，29 项自检。**
 
 > **拉不下 GitHub？**（没有加速工具 / 公司网络 / 只想要个 zip）
 > 看 [`docs/INSTALL-WITHOUT-GH.md`](docs/INSTALL-WITHOUT-GH.md) —— 三条路：离线包 / 镜像站 / jsDelivr 单文件。
@@ -460,7 +460,7 @@ node scripts/selftest.mjs    # 全量自检（语法/单测/密钥/命令/MCP/�
 记账需要四个条件同时成立：
 
 1. **从 `studentcourse` 章节列表点击进入** —— 直接跳 `cards` 不记账
-2. **`enc` 是客户端 MD5 签名**，不是服务端发的
+2. **`enc` 由平台页面在加载时下发，必须从真实页面取、不可自行构造**（见 `src/browser/player.mjs` 的 `startPlayback`；仓内没有任何一处自己算 enc）
 3. **真实 Chrome profile + cookies**（无痕/临时 profile 的 cookie 不完整）
 4. **关掉后台节流**（否则后台标签页被降频到 1Hz）
 
@@ -555,7 +555,7 @@ workbuddy/      跨客户端协作模板（验证码/答题）
 ## 开发
 
 ```bash
-node scripts/selftest.mjs     # 全量自检（28 项，改完代码先跑这个）
+node scripts/selftest.mjs     # 全量自检（29 项，改完代码先跑这个）
 node --test test/*.test.mjs   # 只跑单测
 node scripts/scan-secrets.mjs # 只跑密钥扫描
 ```
@@ -564,7 +564,7 @@ node scripts/scan-secrets.mjs # 只跑密钥扫描
 
 1. **夹具必须是真实响应裁剪**，不能手写理想 HTML——那样只能证明"正则匹配我编的结构"
 2. **中文文本只用 edit/write 改**，不要用 PowerShell 回写（会双层破坏）
-3. **改了命令必须同步 `manifest.json`**，否则自检第 28 项（交付层一致性门）会红
+3. **改了命令必须同步 `manifest.json`**，否则自检第 29 项（交付层一致性门）会红
 
 ---
 

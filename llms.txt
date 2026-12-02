@@ -30,7 +30,7 @@
 cxa setup                     # 新人向导：环境 → 登录 → 验证 → （可选）提醒/推送
 cxa auth status               # 任何异常先跑这个（90% 是登录态过期）
 cxa check                     # 现在能不能用（5 道判据门，红项带 evidence）
-node scripts/selftest.mjs     # 怀疑项目坏了（28 项，cwd=toolkit，空输出算失败）
+node scripts/selftest.mjs     # 怀疑项目坏了（29 项，cwd=toolkit，空输出算失败）
 ```
 
 ## 想做什么 → 读哪份

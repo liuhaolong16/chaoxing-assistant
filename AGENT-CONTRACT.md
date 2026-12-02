@@ -19,7 +19,7 @@ schemaVersion   1         ← manifest.json 的结构版本
 | 能力清单 / 本契约 / llms | `toolkit/manifest.json`、`toolkit/AGENT-CONTRACT.md`、`toolkit/llms.txt` | 仓库根同名 |
 | 命令实现 | `toolkit/src/cli.mjs`（cwd 要在 `toolkit/`） | `src/cli.mjs` |
 | 脚本 | `toolkit/scripts/*`（cwd 要在 `toolkit/`） | `scripts/*` |
-| 文档 | `docs/` 仅 5 份（功能清单/架构说明/排障/宿主适配/AI-安装引导） | `docs/` 全量 |
+| 文档 | `docs/` 全量 16 份 `.md`（8 份主文档 + 8 份 `AI-CLIENTS/` 卡片） | `docs/` 全量（比包里多出扩展/进展等仓内文档） |
 
 ---
 
@@ -182,8 +182,8 @@ AI 能直接用的结构化材料；能后台播放视频过任务点；能按�
 | 播放了但进度没涨 | `cxa check` | 四条件链缺哪条（见第五节） |
 | 推送没收到 | `cxa notify test` | 看返回的业务码，不是 HTTP 状态 |
 | MCP 连不上 | `node mcp/server.mjs` | 手工发一个 `initialize` 看有没有回包 |
-| 怀疑项目坏了 | `node scripts/selftest.mjs` | 28 项（含交付层一致性门） |
-| **根本装不上** | 读 `docs/INSTALL-WITHOUT-GH.md`（仓库内；包里看 `docs/AI-安装引导.md`） | 三条路：离线包 / 镜像站 / jsDelivr（**只能下单文件，不能 clone**） |
+| 怀疑项目坏了 | `node scripts/selftest.mjs` | 29 项（含交付层一致性门） |
+| **根本装不上** | 读 `docs/INSTALL-WITHOUT-GH.md`（**包内也有**，`npm pack` 清单里可见） | 三条路：离线包 / 镜像站 / jsDelivr（**只能下单文件，不能 clone**） |
 
 **「装不上」是必须单独处理的一类**，不是「失败了看哪里」的子项：
 用户的网络环境（没有加速工具、公司防火墙、校园网）决定了他们**连代码都拿不到**。

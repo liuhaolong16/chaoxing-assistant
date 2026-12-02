@@ -48,7 +48,7 @@ add('CHANGELOG 有当前版本段落', hasEntry, hasEntry ? `## [${version}] 已
 
 // 3) tag 还没打过
 const tag = run(`git rev-parse -q --verify refs/tags/v${version}`);
-add(`tag v${version} 尚未存在`, !tag.ok, tag.ok ? `已存在 tag v${version}（可能已经发过）` : '未打 tag，可以发');
+add(`tag v${version} 还没打（发版前置）`, !tag.ok, tag.ok ? `这个版本已经打过 tag（发过就别重复发）` : '未打 tag，可以发');
 
 // 4) 两个包都能构建
 const pack = run('node scripts/pack-check.mjs');

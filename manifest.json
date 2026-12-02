@@ -1027,6 +1027,7 @@
       "id": "agent",
       "name": "客户端状态（exe → AI）",
       "cli": "cxa agent",
+      "kind": "read",
       "mcp": "cx_launcher",
       "since": "0.22.11",
       "summary": "把桌面客户端（exe）的现状读给 AI：版本 / pid / 登录方式 / 已选课 / 播放进度 / 最近刷新时间。来源 127.0.0.1:8799/status，取不到再读 launcher-status.json（带 ageMs、stale）。",

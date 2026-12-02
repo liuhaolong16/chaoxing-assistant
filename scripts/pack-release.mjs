@@ -40,7 +40,9 @@ if (!fs.existsSync(setup)) {
 if (!fs.existsSync(zip)) {
   fail(`dist 里没有 cxstudy-launcher-${version}.zip —— 先跑 node scripts/build-launcher.mjs`);
 }
-if (!fs.existsSync(offline)) {
+// 允许「dist 根没有、但上次已经发布到 dist/release/<ver>/」的情况：重跑 pack-release 不该失败。
+const offlineInOut = path.join(OUT, `chaoxing-assistant-${version}-offline.zip`);
+if (!fs.existsSync(offline) && !fs.existsSync(offlineInOut)) {
   fail(`dist 里没有 chaoxing-assistant-${version}-offline.zip —— 先跑 node scripts/make-offline-zip.mjs`);
 }
 for (const f of ['LICENSE', 'COMMERCIAL.md', 'NOTICE.md', 'COMMERCIAL-LICENSE-TEMPLATE.md', 'licenses/NODE-LICENSE.txt']) {
@@ -117,11 +119,31 @@ if (checkOnly) {
   process.exit(0);
 }
 
+// 清场前先保住「唯一一份」离线包（它就住在 OUT 里，直接 rmSync(OUT) 会把它删掉）。
+const stash = path.join(DIST, `.offline-stash-${version}.zip`);
+const offlineInOutBefore = path.join(OUT, `chaoxing-assistant-${version}-offline.zip`);
+if (fs.existsSync(offlineInOutBefore) && !fs.existsSync(offline)) {
+  fs.mkdirSync(DIST, { recursive: true });
+  fs.copyFileSync(offlineInOutBefore, stash);
+}
 fs.rmSync(OUT, { recursive: true, force: true });
 fs.mkdirSync(OUT, { recursive: true });
+if (fs.existsSync(stash)) {
+  fs.copyFileSync(stash, path.join(OUT, `chaoxing-assistant-${version}-offline.zip`));
+  fs.rmSync(stash, { force: true });
+  console.log('✓ 复用发布目录里已有的离线包（未重新生成）');
+}
 
 for (const f of [setup, zip, offline]) {
-  fs.copyFileSync(f, path.join(OUT, path.basename(f)));
+  const dest = path.join(OUT, path.basename(f));
+  if (fs.existsSync(f) && path.resolve(f) !== path.resolve(dest)) fs.copyFileSync(f, dest);
+}
+
+// **只留一份**：dist 根的离线包副本删掉，避免「同名两个、哈希不同」。
+// 保留发布目录那份（SHA256SUMS 校验的就是它）。
+if (fs.existsSync(offline)) {
+  fs.rmSync(offline, { force: true });
+  console.log('✓ 已删除 dist 根的离线包副本（只保留 dist/release/<ver>/ 那份）');
 }
 
 // 授权文件随发布目录一起发；否则下载者只拿到 exe，看不到条款。

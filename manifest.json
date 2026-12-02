@@ -721,7 +721,7 @@
       "kind": "read",
       "since": "0.1.0",
       "stability": "stable",
-      "summary": "5 道判据门（env / auth / target / reachable / progress），红项带 evidence。查的是**运行时环境**。",
+      "summary": "6 道判据门（env / auth / target / reachable / progress / authentic），红项带 evidence。查的是**运行时环境**。",
       "inputs": {
         "required": [],
         "optional": [
@@ -729,12 +729,12 @@
           "--clz",
           "--json"
         ],
-        "onMissing": "无必填参数（会尽量自动推断目标）"
+        "onMissing": "无必填参数；不给 --cid/--clz 时 target 门显形 skip（不是通过），reachable/authentic 同样 skip"
       },
       "returns": {
         "ok": "{ok, gates:[{id,status,message,evidence}], summary:{total,pass,fail,skip}}",
-        "fail": "退出码 3（有红门）或 0（全绿）；--json 时只输出 JSON，不混文本",
-        "caveat": "status 三态：pass/fail/skip，skip 不算通过"
+        "fail": "退出码：0 全绿 / 1 有红门 / 3 有门没判 / 4 有门判不了（最常见的「没登录、没给 --cid/--clz」都是 4）。--json 时只输出 JSON，不混文本",
+        "caveat": "status 三态：pass/fail/skip，skip 不算通过；`cx_gates`（MCP）只跑 env/auth/target/progress 四门，不含 reachable/authentic"
       }
     },
     {

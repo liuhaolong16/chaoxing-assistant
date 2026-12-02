@@ -556,13 +556,16 @@ const manifestCli = [
       ...(() => {
         try {
           const dir = path.join(ROOT, 'dist');
-          const zips = fs
-            .readdirSync(dir)
-            .filter((f) => /-offline\.zip$/i.test(f))
-            .map((f) => ({ f, t: fs.statSync(path.join(dir, f)).mtimeMs }))
-            .sort((a, b) => b.t - a.t);
+          const walk = (d) =>
+        fs
+          .readdirSync(d, { withFileTypes: true })
+          .flatMap((e) => (e.isDirectory() ? walk(path.join(d, e.name)) : [path.join(d, e.name)]));
+      const zips = walk(dir)
+        .filter((p) => /-offline\.zip$/i.test(p))
+        .map((p) => ({ f: p, t: fs.statSync(p).mtimeMs }))
+        .sort((a, b) => b.t - a.t);
           if (!zips.length) return {};
-          const bytes = fs.statSync(path.join(dir, zips[0].f)).size;
+          const bytes = fs.statSync(zips[0].f).size;
           return { offlineZipMb: Math.round((bytes / 1024 / 1024) * 100) / 100 };
         } catch {
           return {};

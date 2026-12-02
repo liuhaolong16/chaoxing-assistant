@@ -262,7 +262,11 @@ macOS/Linux 用 \`bash install.sh\`。
   // 实测 0.16.1 的离线包 268/268 个条目都是 `chaoxing-assistant-0.16.1\docs\API.md` 这种形式，
   // 而 ZIP 规范（APPNOTE 4.4.17.1）要求 `/` —— Linux/macOS 上 unzip 出来是一堆平铺的怪名字文件。
   // 自写写入器还顺带去掉了「先复制到临时目录」这一步：条目名由本脚本决定，结构不会丢。
-  const outDir = path.join(ROOT, 'dist');
+  // **唯一落点**：直接写进发布目录 `dist/release/<ver>/`。
+  // 以前写 `dist/` 根，再由 pack-release 复制一份到发布目录 —— 于是同名两个文件、
+  // 谁最后重建谁赢；用户照 SHA256SUMS 校验会算错（第四次评审 P2-4）。
+  // 现在只有一份，`verify:all` 里任何重建也不会在根上留下第二份。
+  const outDir = path.join(ROOT, 'dist', 'release', pkg.version);
   fs.mkdirSync(outDir, { recursive: true });
   const zipName = `chaoxing-assistant-${pkg.version}-offline.zip`;
   const zipPath = path.join(outDir, zipName);

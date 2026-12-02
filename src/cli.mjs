@@ -139,11 +139,16 @@ function fail(message, code = 1) {
   } catch { /* 记录失败不影响主流程 */ }
   // `--json` 的**失败态也必须是 JSON**：第三次评审实测，未登录时 `exams --json` 打的是人话、
   // `stats/chapters --json` 一个字都不打 —— 调用方按 JSON 解析会得到「空成功」。
-  // 失败一律回 `{ok:false, error, ...}` 到 **stdout**（管道只拿 stdout），人话版仍走 stderr。
+  // 失败一律回 `{ok:false, error, ...}` 到 **stdout**（管道只拿 stdout）。
+  //
+  // 第四次评审补一刀：以前 `--json` 时**两边都打**（stdout JSON + stderr 人话），
+  // 只读 stdout 的消费者没事，但把两路合流的 AI 包装器会拿到「JSON + 散文」。
+  // 所以 `--json` 时**只留 JSON**；人话只给非 json 模式。
   if (typeof has === 'function' && has('json')) {
     log(JSON.stringify({ ok: false, error: String(message || '') }, null, 2));
+  } else {
+    console.error('✖ ' + message);
   }
-  console.error('✖ ' + message);
   process.exit(code);
 }
 
@@ -3186,13 +3191,16 @@ async function cmdAudit() {
     try {
       const dir = path.join(cwd, 'dist');
       if (!fs.existsSync(dir)) return undefined;
-      const zips = fs
-        .readdirSync(dir)
-        .filter((f) => /-offline\.zip$/i.test(f))
-        .map((f) => ({ f, t: fs.statSync(path.join(dir, f)).mtimeMs }))
+      const walk = (d) =>
+        fs
+          .readdirSync(d, { withFileTypes: true })
+          .flatMap((e) => (e.isDirectory() ? walk(path.join(d, e.name)) : [path.join(d, e.name)]));
+      const zips = walk(dir)
+        .filter((p) => /-offline\.zip$/i.test(p))
+        .map((p) => ({ f: p, t: fs.statSync(p).mtimeMs }))
         .sort((a, b) => b.t - a.t);
       if (!zips.length) return undefined;
-      return Math.round((fs.statSync(path.join(dir, zips[0].f)).size / 1024 / 1024) * 100) / 100;
+      return Math.round((fs.statSync(zips[0].f).size / 1024 / 1024) * 100) / 100;
     } catch {
       return undefined;
     }
@@ -3234,14 +3242,18 @@ async function cmdAudit() {
   /* ---- 6. 输出 ---- */
   if (has('json')) {
     // `ok` 的语义必须与**退出码**一致，否则脚本按 ok 判断会放过有红项的审计。
-    // 第三次评审实测：7 项 skip 时 `ok:true` + exit 0 —— 而 skip 表示「判不了」，
-    // 不是「通过」。现在三态显形：ok 只在「无 fail 且无 skip」时为 true。
+    // 第三次评审实测：7 项 skip 时 `ok:true` + exit 0 —— 而 skip 表示「判不了」，不是「通过」。
+    // 第四次评审又补一刀：这里曾同时给 `ok:false` 与 `green:true`，读 `green` 的人会判「健康」，
+    // 而此刻有 6 项从未被判过。所以**不再并列一个更宽松的布尔**，改成三档状态词：
+    //   status = clean（全判过且全绿）/ red（有红项）/ unjudged（无红但有判不了的）
+    // 想表达「没有红项」就写 `fail === 0`，那个数字本身没有歧义。
     const clean = audit.fail === 0 && audit.skip === 0;
+    const status = audit.fail > 0 ? 'red' : clean ? 'clean' : 'unjudged';
     log(
       JSON.stringify(
         {
           ok: clean,
-          green: audit.fail === 0,
+          status,
           fail: audit.fail,
           skip: audit.skip,
           pass: audit.pass,

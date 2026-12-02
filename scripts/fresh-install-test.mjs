@@ -183,8 +183,14 @@ check('npm-install', () => {
 check('offline-zip', () => {
   const build = run(process.execPath, ['scripts/make-offline-zip.mjs', '--check']);
   if (build.code !== 0) throw new Error(`离线包构建失败：${build.out.slice(-300)}`);
-  const zip = path.join(ROOT, 'dist', `chaoxing-assistant-${VERSION}-offline.zip`);
-  if (!fs.existsSync(zip)) throw new Error(`没找到 ${zip}`);
+  // 离线包的**唯一落点**是 `dist/release/<ver>/`（2026-12-02 起，避免 dist 根出现同名副本）。
+  // 仍然兼容根上的历史位置，免得老检查一跑就红。
+  const candidates = [
+    path.join(ROOT, 'dist', 'release', VERSION, `chaoxing-assistant-${VERSION}-offline.zip`),
+    path.join(ROOT, 'dist', `chaoxing-assistant-${VERSION}-offline.zip`),
+  ];
+  const zip = candidates.find((p) => fs.existsSync(p));
+  if (!zip) throw new Error(`没找到离线包（找过：${candidates.map((p) => p.replace(ROOT + path.sep, '')).join(' / ')}）`);
 
   const dest = path.join(TMP, 'unzipped');
   const { files } = extractZip(zip, dest);

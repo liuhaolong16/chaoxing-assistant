@@ -108,7 +108,7 @@ node src/cli.mjs play --cid <id> --clz <id> --rate 2  # 默认后台 headless（
 | 自检 | 登录/课程/章节/统计/签到 各跑一次真实请求 | `cxa doctor` |
 | 交卷留底（防崩） | 提交前自动把「答案 + 入口」存本地 → 崩了用 `--answers <留底>` 重放，不用重想 | `cxa quiz --submit ... --yes`（留底自动） |
 
-> **表里是常用场景，不是全部命令**：另有 9 个没列——`setup`（环境+登录向导）、`remind`（提醒）、`inbox`（站内信）、`digest`（课件→复习手册）、`quiz`（取题/提交）、`library`（学校数据源）、`audit`（文档一致性）、`heal`（自愈预演）、`feedback`（标记用得对/错）。无参运行 `cxa` 或看 `dsh/skills/cxstudy/SKILL.md` 有完整说明。
+> **表里是常用场景，不是全部命令**：完整清单看 `cxa --help` 与 `dsh/skills/cxstudy/SKILL.md`（这两处由代码生成，不会漂）。表里没出现、但常被问到的有：`setup`（环境+登录向导）、`remind`（提醒）、`inbox`（站内信）、`ai-card`（把「该跟 AI 说什么」打出来）、`mcp-config`（接入 AI 客户端的 JSON）、`audit`（文档一致性）、`heal`（自愈预演）、`library`（学校数据源）。
 
 **46 个命令，29 个 MCP 工具，878 条单测，29 项自检。**
 

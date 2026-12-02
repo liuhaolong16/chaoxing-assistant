@@ -5,6 +5,40 @@
 
 ---
 
+## [0.23.8] - 2026-12-02
+
+> 这一版只做一件事：**把「判据本身是对的」这件事往前推一格**。
+> 0.23.7 发布后做了一轮独立评审，它在我新加的两个门里各找到一处假绿 —— 门报「干净」，
+> 而真问题就在它眼皮底下。这一版的全部改动都围绕这类「假绿」展开。
+
+### Fixed
+- **`scripts/check-release-ref.mjs` 在含空格/中文的路径下直接崩**
+  （`new URL(...).pathname` 保留百分号编码，读 `package.json` 报 ENOENT）。改用 `fileURLToPath`。
+  此前一直在纯 ASCII 的探测目录里跑，所以从没暴露。
+- **`scripts/fresh-install-test.mjs` 会捡 `dist` 里的现成离线包**，只在缺包时才重建 ——
+  于是「产物过期」永远查不出来。改成**每次重建**：它验的必须是「要发的这个包，
+  是不是现在这份代码打的」。
+- **`install-entry` 在无 bash 的机器上「跳过算通过」**（输出写着「语法未查」，却计入 4/4）。
+  现在显形为 `⊘`，汇总写「3/4 通过 · 1 项跳过（不算通过）」。
+- **`scripts/probe-mcp-errors.mjs` 的 `isError === undefined` 判据太宽**：
+  调用整体失败、返回空、RPC 报错时它都是 `undefined`，三种结局共用一个「通过」。
+  改成先要求 `result` 存在且正文非空。
+- **`check-url-pathname` 的豁免窗口被相邻合法写法遮蔽**：原先「命中处前 120 字符内出现
+  `fileURLToPath` 就跳过」，一行之隔的合法调用就能把违规行盖住。改成**先把合法调用
+  （含配平括号、可跨行）整段抹成空白**再匹配。
+
+### Added
+- `scripts/check-url-pathname.mjs`：禁止把 `URL.pathname` 当本地路径用（扫 `scripts/` `src/` `mcp/`
+  下 171 个 `.mjs`；空扫描算失败）。接入 `verify:all`，步数 **21 → 22**。
+- `check-release-ref` 新增第 5 条判据「**本地没有未推送的提交**」：
+  原来的「origin/main 是 HEAD 的祖先」对「本地领先一个提交」照样绿 ——
+  那一瞬间 `verify:all` 全绿、而别人根本拉不到这些修复。
+
+### Changed
+- `AGENTS.md` 写明两句话：**`verify:all` 管「对不对」，`check-release-ref` 管「发没发出去」**；
+  **别用「有文件就算过」**。
+- 离线包条目 392 → 393（多了 `check-url-pathname.mjs`）。
+
 ## [0.23.7] - 2026-12-02
 
 > 这一版补「分发出去以后，别人的 AI 会不会带用户装推送」，并补齐提醒默认值与产物一致性的回归门。

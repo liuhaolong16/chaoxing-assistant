@@ -62,7 +62,7 @@ node src/cli.mjs setup        # 环境 → 登录 → 验证 →（可选）提�
 
 > **注意 `main` 是开发线**，可能落后于最新发布。装完先看一眼版本：
 > `node src/cli.mjs --version`。想跟发布版一致，就在 Releases 页面照版本号检出，
-> 例如 `git fetch --tags && git checkout v0.23.7`（把版本号换成页面上最新的那个）。
+> 例如 `git fetch --tags && git checkout v0.23.8`（把版本号换成页面上最新的那个）。
 
 登录后立刻能用的最主要功能是**后台播放过任务点**（真实播放，不是刷课）：
 
@@ -133,7 +133,7 @@ node src/cli.mjs play --cid <id> --clz <id>            # 默认 1x、后台 head
 ```bash
 # 方式 A：全局装（推荐）
 # 装「某个已发布的版本」而不是默认分支（默认分支可能落后）：
-npm install -g github:liuhaolong16/chaoxing-assistant#v0.23.7
+npm install -g github:liuhaolong16/chaoxing-assistant#v0.23.8
 
 # 方式 B：clone 后直接用
 git clone https://github.com/liuhaolong16/chaoxing-assistant.git

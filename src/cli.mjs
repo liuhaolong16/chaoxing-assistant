@@ -194,20 +194,20 @@ const USAGE = `
 cxa signin --next [--before 15] [--after 15]         按课表算「今天哪些时段值得查签到」（不开浏览器）
 cxa signin --watch --windowed [--wait]               只在上述时段里轮询（时段外不开浏览器）
   cxa exams [--all] [--json]               未结束的考试安排（--all 看全部历史）
-  cxa schedule [--week n] [--from-week N --to-week N] [--ics <目录>]
+  cxa schedule [--today] [--tomorrow] [--week n] [--from-week N --to-week N] [--ics <目录>] [--alarm N] [--no-alarm]
                                           课表；--ics 导出 .ics 给日历导入（带提前提醒）；
                                           --from-week/--to-week 只导某几周
       --today / --tomorrow                今天/明天上什么课 + 空闲时段
       --alarm <分钟> / --no-alarm          提醒提前量，默认 20 分钟
   cxa plan [--days 14]                    时间规划：未来 N 天的课 + 考试 + 空闲
   cxa brief [--days 7]                    生成一段 Markdown 简报，粘给任何 AI（豆包/千问/WorkBuddy）
-  cxa notify <channels|set|status|test|brief>  把简报推到手机（企业微信/飞书/钉钉/Server酱/PushPlus）
+  cxa notify <channels|set|status|test|brief> [--channel <名>] [--key <token>]  把简报推到手机（企业微信/飞书/钉钉/Server酱/PushPlus）
   cxa notices [--work] [--all] [--json]   通知中心（--work 只看作业/考试入口）
-  cxa exam --course <名> [--out <目录>]    备考档案：把课件/考试/作业/通知聚合成一份 Markdown
+  cxa exam --course <名> [--out <目录>] [--json]    备考档案：把课件/考试/作业/通知聚合成一份 Markdown
   cxa info <cet|ncre|kaoyan|gongkao|school>  外部考试与学校入口（只给官方链接与一般规律，不编日期）
   cxa pan [--path <目录名>] [--json]      云盘（需浏览器，约 8 秒——接口 enc 是服务端签名）；
                                           --path 进这个子目录（名字要与列表里一字不差）
-  cxa materials --course <名>              课程资料区
+  cxa materials --course <名> [--cid <id> --clz <id>] [--json]  课程资料区
       --find <关键词>                      递归搜（配合 --download 一起下载）
       --download <目录>
   cxa play --cid <id> --clz <id> [--rate 2] [--limit N] [--test-seconds N] [--no-quiz] [--skip-video]

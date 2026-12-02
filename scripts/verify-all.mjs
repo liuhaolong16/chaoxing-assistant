@@ -37,6 +37,8 @@ const STEPS = [
   { name: 'client-docs', title: 'AI 客户端文档与 mcp-config 一致（无本机路径）', args: ['scripts/gen-client-docs.mjs', '--check'] },
   // 「别人拿到就能用」的前提：代码里没有写死维护者的机器路径
   { name: 'local-paths', title: '代码里没有写死本机路径（注释不算）', args: ['scripts/scan-local-paths.mjs'] },
+  // 文档里的参数必须真存在：`live-matrix` 只管子命令，不管 --flag
+  { name: 'doc-flags', title: '文档里的命令行参数都真实存在', args: ['scripts/verify-doc-flags.mjs'] },
 ];
 
 const argv = process.argv.slice(2);

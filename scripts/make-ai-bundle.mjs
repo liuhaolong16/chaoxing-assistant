@@ -50,16 +50,42 @@ const header = `# 超星学习通小助手 · 给 AI 的完整说明书
 
 ## 装（一次性）
 
+### 0. 先判断你在哪台机器
+
+- 你能看到用户解压出来的包目录（例如 \`D:\\...\\chaoxing-assistant-${pkg.version}\`）→ 在用户本机，继续。
+- 你只拿到聊天里的附件、看不到本机磁盘 → 你在云电脑/沙箱，**停**。
+  先让用户在工作任务 → 云电脑 → 添加本地电脑，切到本机，再解压、再跑。
+- 不要在云电脑里装：那里没有用户的 Chrome 登录态，浏览器动作会被拒绝。
+
+解压后先跑下面这条（还没装 \`cxa\` 也能跑，用来判定本机环境）：
+
 \`\`\`bash
-# 有 npm：
-npm i -g cxstudy-toolkit
+node src\\cli.mjs doctor
+\`\`\`
 
-# 没有 npm / 在国内拉不下来：用离线包
-#   解压后双击 install.cmd，或 bash install.sh
+### 1. 装（不要用 npm registry 的旧版）
 
-# 装完第一件事（90% 的问题都是登录态）：
+**不要运行 \`npm i -g cxstudy-toolkit\`**：registry 当前是 **0.13.0**，不是本包版本。
+用下面任一条：
+
+\`\`\`bash
+# Windows：解压后双击 install.cmd（会先跑 check-env.cmd）
+# 或在本目录装：
+npm i -g .
+
+# 零安装（推荐先试，不改全局 PATH）：
+node src\\cli.mjs --version
+node src\\cli.mjs auth login
+node src\\cli.mjs courses
+\`\`\`
+
+装完核版本：\`cxa --version\` 必须等于本文件顶部版本；不等就是装到旧包，**停**。
+
+### 2. 装完第一件事
+
+\`\`\`bash
 cxa setup          # 向导：环境 → 登录 → 验证
-cxa auth status    # 任何时候异常，先跑这条
+cxa auth status    # 90% 的「没数据」是登录态过期
 cxa check          # 5 道判据门，红项带证据
 \`\`\`
 

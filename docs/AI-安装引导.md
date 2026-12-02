@@ -6,11 +6,16 @@
 
 ---
 
-## 0. 先判断：你在哪台机器上
+## 0. 先判断：你在哪台机器上（装之前就能做）
 
-```
-cxa doctor        # 看「本机浏览器」那一项
-```
+**先看文件，不要先跑 `cxa`**：这时 `cxa` 还没装。
+
+- 你能看到用户解压出来的包目录（例如 `D:\...\chaoxing-assistant-<版本>`）→ 在用户本机。
+- 你只拿到聊天附件、看不到本机磁盘 → 你在云/沙箱。**停**，先让用户
+  在工作任务 → 云电脑 → 添加本地电脑，切到本机再解压。
+- 解压后先跑 `node src\cli.mjs doctor`（不需要安装，Windows 用反斜杠）。
+  它报「本机浏览器」✓ 才继续；报云/沙箱就停。
+- 装完以后才用 `cxa doctor`。
 
 | 结果 | 含义 | 你该做什么 |
 |---|---|---|
@@ -50,10 +55,14 @@ cxa --version                                      # 应当看到较新的版本
 ### B. 离线包（拉不下 GitHub / 没 npm）
 
 ```bash
-# 解压后（Windows 双击 install.cmd；macOS/Linux 用下面这条）
+# Windows：解压后先双击 check-env.cmd（只读检查），再双击 install.cmd
+# macOS/Linux：
 bash install.sh
 cxa --version
 ```
+
+`install.cmd` 会先跑环境检查：Node/浏览器/磁盘/已装版本逐项打印，硬项不过才中止。
+不想装全局，可直接用包内 `start.cmd` 或 `node src\cli.mjs ...`。
 
 ### C. 桌面客户端（只用鼠标的用户）
 

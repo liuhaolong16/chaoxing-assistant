@@ -148,27 +148,38 @@ function main() {
 
 这是一个**不需要联网安装**的完整包。解压后就能用。
 
-## 你要先确认一件事
+## 第 0 步：先确认你在哪台电脑（30 秒）
 
-装了 Node.js 22 或更高版本吗？在命令行里跑：
+双击 \`check-env.cmd\`（环境检查，只读，不会安装、不会改 PATH）。
+它会查 Node、Chrome/Edge、磁盘、已装版本，并告诉你下一步。
 
-    node --version
+如果你是用豆包/其他 AI 的「工作任务」打开这个包：
 
-- 显示 v22.x.x 或更高 → 继续往下看
-- 提示"不是内部或外部命令" → 先去 https://nodejs.org/ 装 LTS 版
-  （国内下载慢的话搜"nodejs 镜像"，清华源 https://mirrors.tuna.tsinghua.edu.cn/nodejs-release/ ）
+- 能看到你解压出来的这个文件夹（例如 \`D:\\...\\chaoxing-assistant-${pkg.version}\`）= 在本机，继续。
+- 只看到聊天窗口里的附件、看不到本机磁盘 = 在云电脑/沙箱，**停**。
+  先在工作任务 → 云电脑 → 添加本地电脑，切到本机，再解压、再跑。
+- 不要在云电脑里装：那里没有你的 Chrome 登录态，浏览器动作会被拒绝。
 
-## 三步跑起来
+Node.js 需要 22 或更高；没有就去 https://nodejs.org/ 装 LTS 版
+（国内下载慢可搜"nodejs 镜像"，清华源 https://mirrors.tuna.tsinghua.edu.cn/nodejs-release/ ）。
+
+## 最快跑法（不安装，推荐先试）
+
+双击 \`start.cmd\`，或在本文件夹打开命令行：
+
+    node src\\cli.mjs --version
+    node src\\cli.mjs doctor
+    node src\\cli.mjs setup
+
+零依赖，不用 npm install，不会改全局 PATH。
+
+## 要全局命令 cxa 再装
 
     cd 这个文件夹
-    npm install -g .          （或者直接用 node src/cli.mjs 也行）
-    cxa --version
+    install.cmd          （Windows：先检查环境，再 npm link）
+    cxa --version        （必须等于 ${pkg.version}；不等就是装到旧包）
 
-如果 npm install -g 也嫌麻烦，**直接这样跑也行**（零依赖，不用装）：
-
-    node src/cli.mjs --version
-    node src/cli.mjs auth login
-    node src/cli.mjs courses
+macOS/Linux 用 \`bash install.sh\`。
 
 ## 下一步
 
@@ -181,7 +192,7 @@ function main() {
 \`给AI的-cxstudy-说明书.md\` —— 如果你要把这个项目交给 AI（豆包 / 千问 / ChatGPT / 任意聊天 AI）去用，
 把那份文件**整个上传或粘贴**给它就够了。
 
-它把「35 条命令什么时候用」+「能力边界与五个坑」拼成了一份**自包含**文档，
+它把「每条命令什么时候用」+「能力边界与五个坑」拼成了一份**自包含**文档，
 并专门写清了：AI 能执行命令时要怎么直接干、只能聊天时**不许假装已经查到了**。
 
 ## 这个包里没有什么

@@ -55,6 +55,23 @@ add(
   tag.ok ? `已经打过 v${version} —— 说明这版发过了，别重复发；要重发请换号` : '还没打 tag，可以发',
 );
 
+// tag 存在 ≠ 这棵树就是被 tag 的那棵：同版本号下若还有提交，「发的是哪棵树」就不唯一。
+// 第九位评审实测：v0.23.7 指向 cf2c3ec，其后还有 3 个提交而版本号仍是 0.23.7，preflight 却打绿勾。
+if (tag.ok) {
+  const ahead = run(`git rev-list --count v${version}..HEAD`);
+  const n = Number(String(ahead.out || '0').trim()) || 0;
+  if (n > 0) {
+    add(
+      'tag 与 HEAD 一致',
+      false,
+      `v${version} 落后 HEAD ${n} 个提交，而版本号仍是 ${version} —— 「发 ${version}」指哪棵树不唯一。` +
+        ' 未推送时重打 tag（git tag -d v<ver> && git tag v<ver>）；已推送就 bump 版本号。',
+    );
+  } else {
+    add('tag 与 HEAD 一致', true, `v${version} 正是当前 HEAD`);
+  }
+}
+
 // 4) 两个包都能构建
 const pack = run('node scripts/pack-check.mjs');
 add('npm 包预检通过', pack.ok, pack.ok ? pack.out.split('\n').filter(Boolean).pop() : pack.out.slice(-400));

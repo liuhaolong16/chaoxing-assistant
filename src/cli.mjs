@@ -323,8 +323,8 @@ play 选项：
   cxa play 已实现这四条；extension/ 浏览器扩展是另一条等价路径。
   如果播了不涨，按顺序查：cxa auth status → cxa check → 看四条件缺哪条。
 
-  要真的让任务点变绿，请用浏览器扩展（extension/ 目录）：
-      powershell -ExecutionPolicy Bypass -File scripts\install-extension.ps1
+  扩展是可选的（cxa play / cxa watch start 已能记账）；想要浮窗显示真实进度再装：
+      powershell -ExecutionPolicy Bypass -File scripts/install-extension.ps1
   装在你**自己登录过**的 Chrome 里，然后打开课程视频页即可自动连播。
 
   详见 docs/EXTENSION.md 与 docs/PROGRESS-FINDINGS.md（这两份**只在仓库里**，npm 包里没有；
@@ -2620,6 +2620,34 @@ async function cmdPlay() {
   const session = await ChromeSession.launch({ headless: !has('headed'), cookies: loadCookies() });
   try {
     const data = await listChapters(session, { courseId, classId, personId });
+    // play 这里也要先判「读不读得出来」（第八位评审 P1）：
+    // 课程 ID 写错时 listChapters 返回 0 个知识点，旧实现照样一路走完并 exit 0，
+    // AI 会据此告诉用户「这门课没有任务点」。用与 chapters 同一份 summarizeChapters 判。
+    {
+      const gist = summarizeChapters(data);
+      if (!gist.ok) {
+        // 先核实「这个 courseId 到底在不在我的课程列表里」——写错 ID 与「页面没加载」是两回事。
+        let knownCourses = null;
+        try {
+          const listed = await listCourses();
+          if (listed && listed.authenticated && Array.isArray(listed.courses)) knownCourses = listed.courses;
+        } catch { /* 核不了就不说，别把「核不了」当成「不存在」 */ }
+        if (knownCourses && !knownCourses.some((c) => String(c.courseId) === String(courseId))) {
+          log(`✗ 课程 ${courseId} 不在你的课程列表里（共 ${knownCourses.length} 门）。`);
+          log('  跑 cxa courses 看真实 courseId / classId —— 这不是「这门课没有任务点」。');
+          return 1;
+        }
+        log(`✗ 读不出这门课的知识点：${gist.reason || '原因不明'}`);
+        if (gist.hint) log(`  ${gist.hint}`);
+        log('  先跑 `cxa courses` 核对 courseId / classId（或 `cxa chapters --cid ... --clz ...` 单独验证）。');
+        return 1;
+      }
+      if (gist.count === 0 && gist.suspicious) {
+        log(`✗ 0 个知识点，且说不清为什么：${gist.reason}`);
+        if (gist.hint) log(`  ${gist.hint}`);
+        return 1;
+      }
+    }
     if (data.progress) log(`当前进度: ${data.progress.done}/${data.progress.total}`);
 
     let targets = data.chapters;
@@ -2811,6 +2839,8 @@ async function cmdPlay() {
             // 否则永远播「第一个视频」：同一个播 N 遍、计数只涨 1。
             jobid: String(job.jobid || ''),
             rate,
+            // 默认静音（挂课通常在后台）；--sound 才出声（第八位评审 P2：以前这个开关是空承诺）
+            mute: !has('sound'),
             testSeconds: num('test-seconds', 0),
             // 抗踢：被打断最多重入几次（0 = 关掉，退化成旧行为）
             maxReentry: num('max-reentry', 3),

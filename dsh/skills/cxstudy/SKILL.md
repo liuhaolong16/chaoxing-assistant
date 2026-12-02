@@ -36,7 +36,7 @@ cxa auth status           # 任何异常的**第一站**：90% 的「没数据�
 cxa courses               # 拿 courseId / clazzId / cpi，后面几乎每个命令都要
 ```
 
-**真播记账**走 `watch start/status`（studentstudy）；`cxa play` 走 cards 直链、不记账。重名课必须用 `--cid --clz`。
+**两个入口都能记账**：`cxa play`（cards，实测 38→43）与 `cxa watch start`（studentstudy 更稳），**都不需要扩展**。重名课用 `--cid --clz`。
 
 ### 七条硬约束（实测踩出来的，别绕）
 
@@ -191,7 +191,7 @@ cxa quiz ... --answers .cxstudy-questions/quiz-<kid>/ANSWERS.json --save-only
 **别把课件份数当重要性**：`教案PDF/`、`课件PDF/` 等并列目录会重复计数，份数多≠这章重要。
 
 **2. 播放要记账（三条同时成立）**：① 页面必须是 `studentstudy?...&enc=...`（enc 由服务端 302 现生成，自算的能播不记账）；② 真 Chrome profile + cookies；③ 关后台节流。少一条就「播了不涨」。
-`cxa watch start/status/stop` 走这条路径（真播，不需扩展）；`cxa play` 走 cards 直链、平台不记账。
+`cxa watch start/status/stop` 走这条；`cxa play` 走 cards，**实测也记账**，两条都不用扩展。
 
 **3. 云盘的 `enc` 不可逆推**：服务端严格校验、绑定参数。**只能用 CDP 从真实页面现取**（`cxa pan` 约 8 秒）。
 

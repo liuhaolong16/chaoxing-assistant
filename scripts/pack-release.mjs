@@ -216,7 +216,8 @@ const install = `# 超星小助手 ${version} · 安装说明
 1. 先看 \`toolkit\\docs\\PUSH-GUIDE.md\`：iPhone 用 Bark，Android / 微信用 PushPlus。
 2. 配自己的通道并当场真发一条：\`cxa notify setup --channel pushplus --key <你的token>\`。
 3. 复验：\`cxa notify test\`。**手机真的收到才算通**，HTTP 2xx 不算。
-4. 先手动跑 \`cxa remind --tick --window 70\` 看内容；装计划任务前必须你同意：
+4. 先手动跑 \`cxa remind --tick --window 70\` 看内容；装计划任务前必须你同意。要真装：
+   \`node scripts\\install-remind.mjs --from 07:00 --to 19:30 --every 30\` 先预演，同意后加 \`--yes\`；
    \`cxa remind --schedule windows\` 只打印命令，不执行。不想后台就导手机日历：
    \`cxa schedule --ics <目录> --alarm 20\`。
 
@@ -282,8 +283,9 @@ const winReadme = `超星小助手 ${version} · Windows 一键安装包
 1. 先看 \`toolkit\\docs\\PUSH-GUIDE.md\`（iPhone 用 Bark，Android / 微信用 PushPlus）。
 2. 用自己的 token 配通道：\`cxa notify setup --channel pushplus --key <你的token>\`。
 3. \`cxa notify test\`，手机真的收到才算通。
-4. \`cxa remind --tick --window 70\` 看内容；装计划任务前先问你的 AI，不要时用手机日历：
-   \`cxa schedule --ics <目录> --alarm 20\`。
+4. \`cxa remind --tick --window 70\` 看内容；装计划任务前先问你的 AI，要装就预演：
+   \`node scripts\\install-remind.mjs --from 07:00 --to 19:30 --every 30\`，同意后加 \`--yes\`；
+   不要时用手机日历：\`cxa schedule --ics <目录> --alarm 20\`。
 
 一键安装不会把 \`cxa\` 加到 PATH。没配 PATH 就用
 \`"<安装目录>\\runtime\\node.exe" "<安装目录>\\toolkit\\src\\cli.mjs"\` 替换上面的 \`cxa\`。

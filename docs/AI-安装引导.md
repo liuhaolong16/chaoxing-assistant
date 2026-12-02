@@ -116,7 +116,7 @@ cxa check           # 判据门；红项一定带 evidence，别自己猜原因
 4. 复验：`cxa notify test`。判据是**用户手机真的收到**，不是 HTTP 200。
 5. 手动看提醒内容：`cxa remind --tick --window 70`。
 6. 装计划任务前必须用户同意：`cxa remind --schedule windows` 只打印命令，不执行；
-   `scripts/install-remind.mjs` 先预演，`--yes` 才真装。
+   `scripts/install-remind.mjs --from 07:00 --to 19:30 --every 30` 先预演，`--yes` 才真装。
 7. 不想装后台任务就导日历：`cxa schedule --ics <目录> --alarm 20`（离线也响）。
 
 电脑关机/睡眠期间计划任务不跑；token 只存本机，不能共用作者 token，也不能写进仓库/截图。

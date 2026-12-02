@@ -66,7 +66,7 @@ runtime + toolkit，不依赖 PATH：
 "<安装目录>\runtime\node.exe" "<安装目录>\toolkit\src\cli.mjs" remind --schedule windows
 ```
 
-要真装，先在 `toolkit` 目录跑 `scripts\install-remind.mjs` 预演，用户同意后再加 `--yes`。
+要真装，先在 `toolkit` 目录跑 `scripts\install-remind.mjs --from 07:00 --to 19:30 --every 30` 预演，用户同意后再加 `--yes`。
 
 7. 不想装后台任务：导手机日历，离线也响：
 

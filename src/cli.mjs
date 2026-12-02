@@ -283,7 +283,7 @@ cxa wrongs [add|due|list|review|stats]  错题本：今天该看哪几道（Leit
                                           --howto 只打印怎么接入（不查数据）；
                                           作业会按作业页状态过滤「待批阅/已完成」（默认查，约 40 秒/几门课，10 分钟缓存）；
                                           --no-work-status 关掉这一步（快，但可能把「待批阅」当成未交推给你）
-cxa remind --tick [--window 30]      一次性、幂等：只推「窗口内要开始的事」（给计划任务用）
+cxa remind --tick [--window 70]      一次性、幂等：只推「窗口内要开始的事」（给计划任务用）
 cxa remind --delivery                 两条送达路（电脑推 / 手机日历）并排对比，自己选
 cxa remind --schedule windows        只打印计划任务命令，**不替你装**（持久副作用得你拍板）
                                           未来几天要做什么：上课/作业截止/考试/老师消息
@@ -1123,7 +1123,7 @@ async function cmdRemind() {
   // ---- --tick：一次性、幂等。给计划任务 / 常驻调用，不自己建任何东西 ----
   if (has('tick')) {
     const { pickDue, loadState, saveState } = await import('./remind/tick.mjs');
-    const windowMin = num('window', 30);
+    const windowMin = num('window', 70);
     const stateFile = path.join(homeDir(), 'remind-state.json');
     const state = loadState(stateFile);
     const { due, skipped } = pickDue(events, { now, windowMin, pushed: state.pushed });

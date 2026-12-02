@@ -6,7 +6,7 @@
 
 | | **A · 电脑推给你** | **B · 手机日历自己响** |
 |---|---|---|
-| 原理 | 电脑每 15 分钟查一次，30 分钟内要开始的事推到手机 | 导出 `.ics`，手机日历导入后由系统提醒 |
+| 原理 | 电脑每 30 分钟查一次，70 分钟内要开始的事推到手机 | 导出 `.ics`，手机日历导入后由系统提醒 |
 | 要不要电脑开着 | **要** | 不要 |
 | 要不要网络 | 要 | 不要 |
 | 老师临时改课知道吗 | **知道** | **不知道**（要重新导出） |
@@ -40,14 +40,14 @@ cxa schedule --ics "D:\你的日历目录\教务日历" --alarm 20
 
 先确认通道通：`cxa notify test`
 
-再手动跑一次看内容：`cxa remind --tick --window 30`
+再手动跑一次看内容：`cxa remind --tick --window 70`
 
 要装的话：`cxa remind --schedule windows`（**只打印命令，不替你装**）
 
 Windows 装法（当前用户，不需要管理员）：
 
 ```bat
-schtasks /Create /TN "cxa-remind" /SC MINUTE /MO 15 /TR "node \"<纯ASCII无空格的CLI路径>\src\cli.mjs\" remind --tick --window 30" /F
+schtasks /Create /TN "cxa-remind" /SC MINUTE /MO 15 /TR "node \"<纯ASCII无空格的CLI路径>\src\cli.mjs\" remind --tick --window 70" /F
 ```
 
 查看 / 删除：
@@ -61,20 +61,20 @@ schtasks /Delete /TN "cxa-remind" /F
 
 - 电脑**关机或睡眠期间不会提醒**
 - 计划任务的输出默认看不到——失败是静默的。要留证据，把输出重定向到日志文件
-- `ggsuper` 通道 **1 小时最多 3 条**，所以 tick 只在「有 30 分钟内要开始的事」时才发；同一批会合并成一条
+- `ggsuper` 通道 **1 小时最多 3 条**，所以 tick 只在「有 70 分钟内要开始的事」时才发；同一批会合并成一条
 
 ### 只在「工作日 + 工作时段」跑（推荐）
 
 学生真正要的是「上课日早上到晚上才提醒」，夜间和周末别响：
 
 ```bat
-schtasks /Create /TN "cxa-remind" /SC WEEKLY /D MON,TUE,WED,THU,FRI /ST 07:30 /RI 60 /DU 12 /TR "<bat 路径>" /F
+schtasks /Create /TN "cxa-remind" /SC WEEKLY /D MON,TUE,WED,THU,FRI /ST 07:00 /RI 30 /DU 12:30 /TR "<bat 路径>" /F
 ```
 
 - `/SC WEEKLY /D MON…FRI` → 只在周一~周五
-- `/ST 07:30` → 每天 07:30 开始
-- `/RI 60` → 每隔 60 分钟一次
-- `/DU 12` → 持续 12 小时 → **最后一次 19:30**（`/RI` 是「每隔」，`/DU` 才是「跑多久」）
+- `/ST 07:00` → 每天 07:00 开始
+- `/RI 30` → 每隔 30 分钟一次
+- `/DU 12:30` → 持续 12 小时 30 分 → **最后一次 19:30**（`/RI` 是「每隔」，`/DU` 才是「跑多久」）
 
 > 这个配方也可以让工具生成：`cxa remind --schedule windows`（会按 `from/to/everyMin` 算 `/DU`）
 
@@ -94,7 +94,7 @@ schtasks /Create /TN "cxa-remind" /SC WEEKLY /D MON,TUE,WED,THU,FRI /ST 07:30 /R
 |---|---|
 | 看两条路的对比（在终端里） | `cxa remind --delivery` |
 | 看未来 N 天有什么 | `cxa remind --days 7` |
-| 只推现在该提醒的（手动） | `cxa remind --tick --window 30` |
+| 只推现在该提醒的（手动） | `cxa remind --tick --window 70` |
 | 导出日历 | `cxa remind --ics <目录> --days 30` |
 | 打印计划任务命令 | `cxa remind --schedule windows` |
 | 测试推送通道 | `cxa notify test` |

@@ -49,7 +49,7 @@ cxa exam --course <课名> # 备考档案（课件按章归组 + 证据分级）
 cxa remind --delivery                       # 两条路取舍
 cxa schedule --ics <目录> --alarm 20        # B：导进手机日历，离线也响
 node scripts/install-remind.mjs             # A：先预演计划任务
-node scripts/install-remind.mjs --yes       # 真装（工作日 07:30–19:30 每小时）
+node scripts/install-remind.mjs --yes       # 真装（工作日 07:00–19:30 每 30 分钟）
 ```
 
 ## 6. 卡住了 / 之后要查什么

@@ -10,7 +10,7 @@
  *
  * 用法：
  *   node scripts/install-remind.mjs                      # 预演，只打印计划，不动系统
- *   node scripts/install-remind.mjs --yes                # 真装（默认 工作日 07:30-19:30 每小时）
+ *   node scripts/install-remind.mjs --yes                # 真装（默认 工作日 07:00-19:30 每 30 分钟）
  *   node scripts/install-remind.mjs --yes --from 08:00 --to 18:00 --every 30
  *   node scripts/install-remind.mjs --yes --all-days     # 每天都跑
  *   node scripts/install-remind.mjs --yes --notify ggsuper --key <token>   # 装完顺手配推送
@@ -50,9 +50,9 @@ const P = {
   uninstall: has('uninstall'),
   status: has('status'),
   name: arg('name', 'cxa-remind'),
-  from: arg('from', '07:30'),
+  from: arg('from', '07:00'),
   to: arg('to', '19:30'),
-  everyMin: Number(arg('every', '60')) || 60,
+  everyMin: Number(arg('every', '30')) || 30,
   allDays: has('all-days'),
   notify: arg('notify', ''),
   key: arg('key', ''),
@@ -66,7 +66,7 @@ const HELP = `
 一键安装「到点提醒」（默认不装，只预演）
 
   node scripts/install-remind.mjs                          预演：打印计划，不动系统
-  node scripts/install-remind.mjs --yes                    真装（工作日 07:30→19:30，每小时）
+  node scripts/install-remind.mjs --yes                    真装（工作日 07:00→19:30，每 30 分钟）
   node scripts/install-remind.mjs --yes --from 08:00 --to 18:00 --every 30
   node scripts/install-remind.mjs --yes --all-days         每天都跑（默认只周一到周五）
   node scripts/install-remind.mjs --status                 看已装状态（只读）

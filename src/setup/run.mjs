@@ -214,7 +214,7 @@ export async function runSetupWizard(argv = []) {
       say('');
       say('明天会发生什么：');
       if (d === 'A' && state.steps.install.status === 'ok') {
-        say('  · 工作日 07:30–19:30 每小时查一次，课开始前 30 分钟内推到你手机');
+        say('  · 工作日 07:00–19:30 每 30 分钟查一次，课开始前 40–70 分钟推到你手机');
         say('  · 电脑关机/睡眠期间不推，这段期间的提醒不补发');
       } else {
         say('  · 手机日历里已有一份课表，系统会提前 10 分钟响');

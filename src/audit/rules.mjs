@@ -97,6 +97,18 @@ export const NUMBER_RULES = [
     label: '自检项数',
   },
   {
+    id: 'verify-steps',
+    // 「verify:all 14 步」/「发版门 | 14 步」
+    //
+    // 为什么需要：`verify:all` 的步数在 8→13→14 之间涨过三回，每次都要**手工**去各文档改，
+    // 而 audit 只覆盖「命令数/工具数/单测数/自检项数」四项，步数从来没被机检。
+    // 2026-12-02 实测一次抓到 3 份文档同时写着旧步数（AGENTS / CONTRIBUTING / RELEASE-NOTES）。
+    // 只认「verify:all」或「发版门」**附近**的「N 步」，避免把「第 3 步」「四步」这类叙述误判成步数。
+    pattern: /(?:verify:all|发版门)[^\n]{0,40}?(\d{1,2})\s*步/g,
+    actualKey: 'verifySteps',
+    label: '发版门步数',
+  },
+  {
     id: 'selftest-items-paren',
     // 「28 项（含交付层一致性门）」—— 省略了「自检」二字，是文档里的常见写法。
     //

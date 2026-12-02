@@ -518,6 +518,12 @@ const manifestCli = [
   const { pathToFileURL } = await import('node:url');
   const { auditAll } = await import(pathToFileURL(path.join(ROOT, 'src/audit/rules.mjs')).href);
   const pkgVersion = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8')).version;
+  // verify:all 的步数：从 scripts/verify-all.mjs 的 STEPS 数组里数，不手写常数
+  // （手写常数正是这几年「13 步 / 8 步 / 14 步」各写一遍的根源）
+  const verifyAllSrc = fs.readFileSync(path.join(ROOT, 'scripts/verify-all.mjs'), 'utf8');
+  const stepsBlock = verifyAllSrc.slice(verifyAllSrc.indexOf('const STEPS = ['), verifyAllSrc.indexOf('];', verifyAllSrc.indexOf('const STEPS = [')) + 2);
+  const verifySteps = (stepsBlock.match(/\{\s*name:\s*'/g) || []).length;
+
   const a = auditAll({
     docs,
     manifest,
@@ -529,6 +535,7 @@ const manifestCli = [
       mcpTools: mcpToolNames.length,
       unitTests: testsN, // 第 2 阶段真跑出来的**条数**（skip 不影响条数）
       selftestItems: SELFTEST_ITEMS,
+      verifySteps,
     },
   });
 

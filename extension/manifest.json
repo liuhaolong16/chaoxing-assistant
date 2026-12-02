@@ -1,8 +1,12 @@
 {
   "manifest_version": 3,
   "name": "超星自动连播",
-  "version": "0.3.1",
-  "description": "自动 2 倍速静音播放学习通视频，播完自动下一节，遇文档/练习自动跳过",
+  "version": "0.3.2",
+  "description": "自动 2 倍速静音播放学习通视频，播完自动下一节，遇文档/练习自动跳过；扩展更新后自动刷新已打开的学习通页面",
+  "background": {
+    "service_worker": "background.js",
+    "type": "module"
+  },
   "content_scripts": [
     {
       "matches": [
@@ -15,5 +19,5 @@
       "all_frames": true
     }
   ],
-  "permissions": []
+  "permissions": ["tabs", "storage"]
 }

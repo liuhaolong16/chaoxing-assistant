@@ -5,6 +5,41 @@
 
 ---
 
+## [0.24.0] - 2026-12-02
+
+> 这一版做三件事：扩展更新后自动刷新页面、Windows 产物接入可选 Authenticode 签名、
+> 启动器换一套更宽松的排版并补一组美术素材。
+
+### Added
+- **扩展 0.3.2 自动重载**：新增 `extension/background.js`（MV3 module service worker），
+  `chrome.runtime.onInstalled(reason=update)` 时只刷新学习通课程页；刷新前过
+  `extension/autoreload-policy.mjs` 的域名 + 路径判据，不碰其他网页。manifest 补
+  `tabs` / `storage` 权限（此前 `chrome.storage.local` 心跳实际没有权限）。
+- **Windows 签名流水线**：`scripts/sign-windows.ps1` 做 `signtool sign` + `verify /pa`；
+  `build-launcher.mjs` 在编译 Launcher / setup 后按 `CXSTUDY_SIGN_PFX` 可选签名，
+  没证书时明确输出「未签名」并继续；产物重算 `dist/SHA256SUMS.txt`。
+- `.github/workflows/windows-launcher.yml`：`windows-latest` 构建启动器 + 安装包，
+  从 `CXSTUDY_SIGN_PFX_BASE64` / `CXSTUDY_SIGN_PFX_PASSWORD` 注入证书，上传 artifact。
+- **启动器美术素材**：`hero.jpg`、`mascot.png`、`pattern.jpg`、`ic-today/course/ext.png`、
+  `empty.jpg`、`feature-hero.jpg`，全部嵌进 exe；新增 `empty.jpg` 日志空状态。
+- 测试：`test/extension-autoreload.test.mjs`（含负控）、`test/signing-pipeline.test.mjs`（含负控）。
+
+### Changed
+- **启动器 UI 重排**：720×850 单列 → 960×900 双列。左列登录 / 课程 / 状态 / 操作 / 日志，
+  右列学习助手 + 快捷入口 + 状态一览；窗口不可最大化但首屏信息层级更清楚。
+- 操作按钮不再一行挤五个：开始 / 停止 / 刷新留在左列，扩展、数据目录、复制状态移到右栏快捷入口。
+- 「保存配置」移到课程卡右上角，避免与手填 ID 行争宽度；登录卡按钮与输入框按 600px 宽重排。
+- 功能中心 980×780 → 1080×820，顶栏加到 112px 并加功能插画；输出框与按钮同步加宽。
+- `build-launcher.mjs` 把美术素材加入 `/resource:` 列表；打包门仍检查中文与版本。
+
+### Boundary
+- 开发者模式「加载已解压」的扩展，Chrome 不会自动发现磁盘变化；首次装 0.3.2 与以后每次
+  替换目录后，仍需在 `chrome://extensions` 点一次「重新加载」。商店/Chrome 托管更新才会
+  自动触发页面重载。文档已写明，不把浏览器限制说成自动。
+- 当前没有 PFX 证书，所以这轮没有真的签出已签名包；签名入口已接好，证书由用户提供。
+
+---
+
 ## [0.23.8] - 2026-12-02
 
 > 这一版只做一件事：**把「判据本身是对的」这件事往前推一格**。

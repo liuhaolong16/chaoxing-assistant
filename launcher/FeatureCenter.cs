@@ -2,7 +2,9 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Drawing;
+using System.Drawing.Drawing2D;
 using System.IO;
+using System.Reflection;
 using System.Text;
 using System.Text.RegularExpressions;
 using System.Threading;
@@ -45,42 +47,58 @@ namespace CxStudyLauncher
             cliPath = Path.Combine(appDir, "toolkit", "src", "cli.mjs");
 
             Text = "功能中心 · 超星小助手 " + host.AppVersion;
-            ClientSize = new Size(980, 780);
+            ClientSize = new Size(1080, 820);
             StartPosition = FormStartPosition.CenterParent;
             BackColor = Bg;
             Font = new Font("Microsoft YaHei UI", 9f);
 
             var head = new Panel();
             head.Dock = DockStyle.Top;
-            head.Height = 84;
+            head.Height = 112;
             head.BackColor = Color.White;
             head.Paint += delegate(object s, PaintEventArgs e)
             {
+                e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
+                e.Graphics.InterpolationMode = InterpolationMode.HighQualityBicubic;
+                using (var hero = LoadAsset("feature-hero.jpg"))
+                {
+                    if (hero != null)
+                    {
+                        int hw = 440;
+                        var dst = new Rectangle(head.Width - hw, 0, hw, head.Height);
+                        e.Graphics.DrawImage(hero, dst);
+                        using (var lg = new LinearGradientBrush(
+                            new Rectangle(dst.X, 0, 90, dst.Height),
+                            Color.White, Color.FromArgb(0, 255, 255, 255),
+                            LinearGradientMode.Horizontal))
+                            e.Graphics.FillRectangle(lg, dst.X, 0, 90, dst.Height);
+                    }
+                }
                 using (var p = new Pen(Color.FromArgb(226, 232, 240))) e.Graphics.DrawLine(p, 0, head.Height - 1, head.Width, head.Height - 1);
             };
             Controls.Add(head);
 
             var t = new Label();
             t.Text = "功能中心";
-            t.Font = new Font("Microsoft YaHei UI", 16f, FontStyle.Bold);
+            t.Font = new Font("Microsoft YaHei UI", 18f, FontStyle.Bold);
             t.ForeColor = Ink;
-            t.SetBounds(20, 14, 220, 30);
+            t.SetBounds(24, 18, 240, 34);
             head.Controls.Add(t);
 
             var sub = new Label();
             sub.Text = "项目里的只读能力都在这：今日、进度、作业考试、资料复习、签到提醒、体检工具、MCP。";
             sub.ForeColor = Muted;
-            sub.SetBounds(22, 46, 640, 20);
+            sub.SetBounds(26, 54, 600, 20);
             head.Controls.Add(sub);
 
             lblCtx = new Label();
             lblCtx.ForeColor = Color.FromArgb(37, 99, 235);
-            lblCtx.SetBounds(20, 66, 760, 16);
+            lblCtx.SetBounds(24, 80, 580, 18);
             head.Controls.Add(lblCtx);
 
             var btnSync = new RoundButton();
             btnSync.Text = "同步当前课程";
-            btnSync.SetBounds(828, 16, 130, 30);
+            btnSync.SetBounds(880, 20, 140, 32);
             btnSync.Click += delegate { UpdateCtx(); };
             head.Controls.Add(btnSync);
 
@@ -101,7 +119,7 @@ namespace CxStudyLauncher
             output.BackColor = Color.FromArgb(250, 252, 255);
             output.ForeColor = Color.FromArgb(30, 41, 59);
             output.Font = new Font("Consolas", 9f);
-            output.SetBounds(18, 40, 944, 160);
+            output.SetBounds(18, 40, 1044, 160);
             bottom.Controls.Add(output);
 
             lblStatus = new Label();
@@ -112,13 +130,13 @@ namespace CxStudyLauncher
 
             var btnCopy = new RoundButton();
             btnCopy.Text = "复制输出";
-            btnCopy.SetBounds(700, 6, 110, 26);
+            btnCopy.SetBounds(800, 6, 110, 26);
             btnCopy.Click += delegate { if (output.Text != "") Clipboard.SetText(output.Text); };
             bottom.Controls.Add(btnCopy);
 
             var btnClear = new RoundButton();
             btnClear.Text = "清空";
-            btnClear.SetBounds(820, 6, 80, 26);
+            btnClear.SetBounds(920, 6, 80, 26);
             btnClear.Click += delegate { output.Clear(); };
             bottom.Controls.Add(btnClear);
 
@@ -133,6 +151,16 @@ namespace CxStudyLauncher
 
             BuildTabs();
             UpdateCtx();
+        }
+
+        Image LoadAsset(string name)
+        {
+            try
+            {
+                using (var st = Assembly.GetExecutingAssembly().GetManifestResourceStream(name))
+                    return st == null ? null : new Bitmap(st);
+            }
+            catch { return null; }
         }
 
         void BuildTabs()

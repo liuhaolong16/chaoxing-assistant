@@ -59,6 +59,7 @@ namespace CxStudyLauncher
     public class RoundButton : Button
     {
         public bool Primary { get; set; }
+        public Image Glyph { get; set; }
         bool hover;
         public int Radius { get; set; }
 
@@ -106,8 +107,15 @@ namespace CxStudyLauncher
                 sf.Alignment = StringAlignment.Center;
                 sf.LineAlignment = StringAlignment.Center;
                 sf.Trimming = StringTrimming.EllipsisCharacter;
+                int textLeft = 0;
+                if (Glyph != null)
+                {
+                    int gs = Math.Min(20, Height - 12);
+                    e.Graphics.DrawImage(Glyph, new Rectangle(12, (Height - gs) / 2, gs, gs));
+                    textLeft = 34;
+                }
                 using (var tb = new SolidBrush(Enabled ? text : Color.FromArgb(148, 163, 184)))
-                    e.Graphics.DrawString(Text, Font, tb, new RectangleF(6, 0, Width - 12, Height), sf);
+                    e.Graphics.DrawString(Text, Font, tb, new RectangleF(textLeft + 4, 0, Width - textLeft - 10, Height), sf);
             }
         }
     }
@@ -125,6 +133,7 @@ namespace CxStudyLauncher
         RadioButton rbScan, rbPwd;
         Label lblStatus, lblChapter, lblProgress, lblPid, lblLogin, lblPort;
         TextBox log;
+        PictureBox emptyState;
         System.Windows.Forms.Timer timer;
         string appDir, nodeExe, cliPath, cfgPath, statePath, version;
         // 数据根目录（CXA_LAUNCHER_HOME 或 %LOCALAPPDATA%\cxstudy-assistant）；构造里赋值
@@ -185,27 +194,46 @@ namespace CxStudyLauncher
             version = ReadVersion();
 
             Text = "超星小助手 " + version;
-            ClientSize = new Size(720, 850);
+            ClientSize = new Size(960, 900);
             StartPosition = FormStartPosition.CenterScreen;
             FormBorderStyle = FormBorderStyle.FixedSingle;
             MaximizeBox = false;
             BackColor = Color.FromArgb(244, 247, 252);
+            BackgroundImage = LoadAsset("pattern.jpg");
+            BackgroundImageLayout = ImageLayout.Tile;
             Font = new Font("Microsoft YaHei UI", 9f);
             LoadAppIcon();
 
             /* ---------------- 顶栏 ---------------- */
             var header = new Panel();
-            header.SetBounds(0, 0, ClientSize.Width, 96);
+            header.SetBounds(0, 0, ClientSize.Width, 132);
             header.BackColor = Color.White;
             header.Paint += delegate(object s, PaintEventArgs e)
             {
+                e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
+                e.Graphics.InterpolationMode = InterpolationMode.HighQualityBicubic;
+                using (var hero = LoadAsset("hero.jpg"))
+                {
+                    if (hero != null)
+                    {
+                        int hw = Math.Min(460, header.Width / 2);
+                        var dst = new Rectangle(header.Width - hw, 0, hw, header.Height);
+                        var src = new Rectangle(hero.Width - (int)(hero.Width * 0.44), 0, (int)(hero.Width * 0.44), hero.Height);
+                        e.Graphics.DrawImage(hero, dst, src, GraphicsUnit.Pixel);
+                        using (var lg = new LinearGradientBrush(
+                            new Rectangle(dst.X, 0, 110, dst.Height),
+                            Color.White, Color.FromArgb(0, 255, 255, 255),
+                            LinearGradientMode.Horizontal))
+                            e.Graphics.FillRectangle(lg, dst.X, 0, 110, dst.Height);
+                    }
+                }
                 using (var pen = new Pen(Color.FromArgb(226, 232, 240)))
                     e.Graphics.DrawLine(pen, 0, header.Height - 1, header.Width, header.Height - 1);
             };
             Controls.Add(header);
 
             var logo = new PictureBox();
-            logo.SetBounds(22, 20, 56, 56);
+            logo.SetBounds(24, 26, 64, 64);
             logo.SizeMode = PictureBoxSizeMode.Zoom;
             logo.BackColor = Color.Transparent;
             try
@@ -219,33 +247,33 @@ namespace CxStudyLauncher
 
             var title = new Label();
             title.Text = "超星小助手";
-            title.Font = new Font("Microsoft YaHei UI", 19f, FontStyle.Bold);
+            title.Font = new Font("Microsoft YaHei UI", 20f, FontStyle.Bold);
             title.ForeColor = Ink;
-            title.SetBounds(92, 20, 300, 34);
+            title.SetBounds(106, 22, 300, 38);
             header.Controls.Add(title);
 
             var sub = new Label();
             sub.Text = "学习通课程助手 · " + version + " · 真播放 · 真记账";
             sub.ForeColor = Muted;
-            sub.SetBounds(94, 56, 440, 20);
+            sub.SetBounds(108, 62, 380, 20);
             header.Controls.Add(sub);
 
             var chip = new Label();
-            chip.Text = "本机运行";
+            chip.Text = "本机运行 · 数据不出机";
             chip.TextAlign = ContentAlignment.MiddleCenter;
             chip.ForeColor = Accent;
             chip.BackColor = Color.FromArgb(240, 253, 250);
-            chip.SetBounds(592, 32, 96, 30);
+            chip.SetBounds(24, 100, 126, 24);
             chip.Paint += delegate(object s, PaintEventArgs e)
             {
                 e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
-                using (var path = Card.Rounded(new Rectangle(0, 0, chip.Width - 1, chip.Height - 1), 15))
+                using (var path = Card.Rounded(new Rectangle(0, 0, chip.Width - 1, chip.Height - 1), 12))
                 using (var pen = new Pen(Color.FromArgb(153, 246, 228)))
                     e.Graphics.DrawPath(pen, path);
             };
             header.Controls.Add(chip);
 
-            var btnFeature = Btn("全部功能 →", 592, 64, 96, 26, false);
+            var btnFeature = Btn("全部功能 →", 160, 98, 108, 26, false);
             btnFeature.Font = new Font("Microsoft YaHei UI", 8.5f);
             btnFeature.Click += delegate
             {
@@ -263,7 +291,7 @@ namespace CxStudyLauncher
 
             /* ---------------- 登录 ---------------- */
             var cLogin = new Card();
-            cLogin.SetBounds(18, 108, 684, 168);
+            cLogin.SetBounds(24, 148, 600, 164);
             Controls.Add(cLogin);
             cLogin.Controls.Add(CardTitle("登录"));
 
@@ -280,22 +308,22 @@ namespace CxStudyLauncher
             cLogin.Controls.Add(rbPwd);
 
             cLogin.Controls.Add(FldLabel("账号", 16, 78));
-            txtUser = Fld(58, 74, 140); txtUser.Enabled = false; cLogin.Controls.Add(txtUser);
-            cLogin.Controls.Add(FldLabel("密码", 214, 78));
-            txtPass = Fld(256, 74, 140); txtPass.Enabled = false; txtPass.UseSystemPasswordChar = true; cLogin.Controls.Add(txtPass);
+            txtUser = Fld(58, 74, 130); txtUser.Enabled = false; cLogin.Controls.Add(txtUser);
+            cLogin.Controls.Add(FldLabel("密码", 198, 78));
+            txtPass = Fld(238, 74, 130); txtPass.Enabled = false; txtPass.UseSystemPasswordChar = true; cLogin.Controls.Add(txtPass);
 
-            var btnLogin = Btn("登录 / 重登", 410, 66, 120, 40, true);
+            var btnLogin = Btn("登录 / 重登", 380, 66, 100, 40, true);
             btnLogin.Click += delegate { DoLogin(); };
             cLogin.Controls.Add(btnLogin);
 
-            var btnAuth = Btn("查登录态", 540, 66, 120, 40, false);
+            var btnAuth = Btn("查登录态", 488, 66, 96, 40, false);
             btnAuth.Click += delegate { CheckAuth(); };
             cLogin.Controls.Add(btnAuth);
 
             lblLogin = new Label();
             lblLogin.Text = "扫码登录：点「登录 / 重登」会拉起浏览器，用学习通 App 扫一下";
             lblLogin.ForeColor = Muted;
-            lblLogin.SetBounds(16, 122, 650, 34);
+            lblLogin.SetBounds(16, 120, 568, 34);
             lblLogin.AutoEllipsis = true;
             cLogin.Controls.Add(lblLogin);
 
@@ -305,13 +333,18 @@ namespace CxStudyLauncher
             // 现在第一行是「课程下拉框」（点名选课），选中自动带上三个 ID 存进隐藏输入框；
             // 勾「手填 ID（高级）」才露出那三个框，给调试和跨课程场景用。
             var cCourse = new Card();
-            cCourse.SetBounds(18, 286, 684, 152);
+            cCourse.SetBounds(24, 328, 600, 172);
             Controls.Add(cCourse);
             cCourse.Controls.Add(CardTitle("课程 / 播放"));
 
+            var btnSave = Btn("保存配置", 480, 12, 104, 26, false);
+            btnSave.Font = new Font("Microsoft YaHei UI", 8.5f);
+            btnSave.Click += delegate { SaveConfig(); SetLog("配置已保存。"); };
+            cCourse.Controls.Add(btnSave);
+
             cCourse.Controls.Add(FldLabel("课程", 16, 48));
             cmbCourse = new ComboBox();
-            cmbCourse.SetBounds(66, 44, 400, 26);
+            cmbCourse.SetBounds(66, 44, 320, 26);
             cmbCourse.DropDownStyle = ComboBoxStyle.DropDownList;
             cmbCourse.FlatStyle = FlatStyle.Standard;
             cmbCourse.BackColor = Color.White;
@@ -319,12 +352,13 @@ namespace CxStudyLauncher
             cmbCourse.Font = new Font("Microsoft YaHei UI", 10f);
             cCourse.Controls.Add(cmbCourse);
 
-            var btnReload = Btn("刷新课程", 472, 43, 84, 28, false);
+            var btnReload = Btn("刷新课程", 394, 43, 84, 28, false);
+            btnReload.Font = new Font("Microsoft YaHei UI", 8.5f);
             btnReload.Click += delegate { LoadCoursesAsync(true); LoadTodayAsync(); };
             cCourse.Controls.Add(btnReload);
 
             chkAdv = new CheckBox(); chkAdv.Text = "手填 ID";
-            chkAdv.SetBounds(564, 46, 100, 22); chkAdv.ForeColor = Muted;
+            chkAdv.SetBounds(488, 46, 92, 22); chkAdv.ForeColor = Muted;
             chkAdv.CheckedChanged += delegate { ToggleAdvanced(); };
             cCourse.Controls.Add(chkAdv);
 
@@ -340,67 +374,60 @@ namespace CxStudyLauncher
             cCourse.Controls.Add(FldLabel("倍速", 16, 86));
             txtRate = Fld(56, 82, 46); txtRate.Text = "1"; cCourse.Controls.Add(txtRate);
             cCourse.Controls.Add(FldLabel("达标比例", 112, 86));
-            txtRatio = Fld(176, 82, 46); txtRatio.Text = "1"; cCourse.Controls.Add(txtRatio);
+            txtRatio = Fld(168, 82, 46); txtRatio.Text = "1"; cCourse.Controls.Add(txtRatio);
 
             chkMute = new CheckBox(); chkMute.Text = "静音（后台挂课不吵）"; chkMute.Checked = true;
-            chkMute.SetBounds(244, 84, 180, 22); chkMute.ForeColor = Ink; cCourse.Controls.Add(chkMute);
+            chkMute.SetBounds(228, 84, 180, 22); chkMute.ForeColor = Ink; cCourse.Controls.Add(chkMute);
             chkHeaded = new CheckBox(); chkHeaded.Text = "显示窗口（--headed）";
-            chkHeaded.SetBounds(424, 84, 170, 22); chkHeaded.ForeColor = Ink; cCourse.Controls.Add(chkHeaded);
-
-            var btnSave = Btn("保存配置", 548, 112, 116, 28, false);
-            btnSave.Click += delegate { SaveConfig(); SetLog("配置已保存。"); };
-            cCourse.Controls.Add(btnSave);
+            chkHeaded.SetBounds(416, 84, 170, 22); chkHeaded.ForeColor = Ink; cCourse.Controls.Add(chkHeaded);
 
             /* ---------------- 守护状态 ---------------- */
             var cStatus = new Card();
-            cStatus.SetBounds(18, 450, 684, 120);
+            cStatus.SetBounds(24, 516, 600, 144);
             Controls.Add(cStatus);
             cStatus.Controls.Add(CardTitle("守护状态"));
 
             lblStatus = new Label(); lblStatus.Text = "状态: -"; lblStatus.ForeColor = Muted;
-            lblStatus.SetBounds(16, 48, 320, 20); cStatus.Controls.Add(lblStatus);
+            lblStatus.SetBounds(16, 44, 260, 20); cStatus.Controls.Add(lblStatus);
             lblPid = new Label(); lblPid.Text = "PID: -"; lblPid.ForeColor = Muted;
-            lblPid.SetBounds(360, 48, 300, 20); cStatus.Controls.Add(lblPid);
+            lblPid.SetBounds(300, 44, 280, 20); cStatus.Controls.Add(lblPid);
             lblChapter = new Label(); lblChapter.Text = "当前章节: -"; lblChapter.ForeColor = Ink;
-            lblChapter.SetBounds(16, 74, 650, 20); cStatus.Controls.Add(lblChapter);
+            lblChapter.SetBounds(16, 72, 568, 20); cStatus.Controls.Add(lblChapter);
             lblProgress = new Label(); lblProgress.Text = "进度: -"; lblProgress.ForeColor = Ink;
-            lblProgress.SetBounds(16, 96, 650, 20); cStatus.Controls.Add(lblProgress);
-
-            /* ---------------- 操作 ---------------- */
-            var btnStart = Btn("开始挂课", 18, 584, 150, 44, true);
-            btnStart.Font = new Font("Microsoft YaHei UI", 10.5f, FontStyle.Bold);
-            btnStart.Click += delegate { StartWatch(); };
-            Controls.Add(btnStart);
-
-            var btnStop = Btn("停止", 180, 584, 100, 44, false);
-            btnStop.Click += delegate { StopWatch(); };
-            Controls.Add(btnStop);
-
-            var btnRefresh = Btn("刷新状态", 288, 584, 110, 44, false);
-            btnRefresh.Click += delegate { RefreshState(); };
-            Controls.Add(btnRefresh);
-
-            var btnExt = Btn("装浏览器扩展", 406, 584, 132, 44, false);
-            btnExt.Click += delegate { ShowExtensionHelp(); };
-            Controls.Add(btnExt);
-
-            var btnOpen = Btn("打开数据目录", 546, 584, 152, 44, false);
-            btnOpen.Click += delegate { OpenDataDir(); };
-            Controls.Add(btnOpen);
+            lblProgress.SetBounds(16, 96, 568, 20); cStatus.Controls.Add(lblProgress);
 
             lblPort = new Label();
             lblPort.Text = "本机状态接口: 未启动";
-            lblPort.SetBounds(20, 638, 470, 18);
+            lblPort.SetBounds(16, 120, 408, 18);
             lblPort.ForeColor = Muted;
-            Controls.Add(lblPort);
+            cStatus.Controls.Add(lblPort);
 
-            var btnCopyJson = Btn("复制状态给 AI", 520, 632, 178, 28, false);
+            var btnCopyJson = Btn("复制状态给 AI", 432, 112, 152, 26, false);
+            btnCopyJson.Font = new Font("Microsoft YaHei UI", 8.5f);
             btnCopyJson.Click += delegate { Clipboard.SetText(statusJson); SetLog("状态 JSON 已复制到剪贴板。"); };
-            Controls.Add(btnCopyJson);
+            cStatus.Controls.Add(btnCopyJson);
+
+            /* ---------------- 操作 ---------------- */
+            var cActions = new Card();
+            cActions.SetBounds(24, 676, 600, 52);
+            Controls.Add(cActions);
+
+            var btnStart = Btn("开始挂课", 12, 6, 150, 40, true);
+            btnStart.Font = new Font("Microsoft YaHei UI", 10f, FontStyle.Bold);
+            btnStart.Click += delegate { StartWatch(); };
+            cActions.Controls.Add(btnStart);
+
+            var btnStop = Btn("停止", 170, 6, 96, 40, false);
+            btnStop.Click += delegate { StopWatch(); };
+            cActions.Controls.Add(btnStop);
+
+            var btnRefresh = Btn("刷新状态", 274, 6, 110, 40, false);
+            btnRefresh.Click += delegate { RefreshState(); };
+            cActions.Controls.Add(btnRefresh);
 
             /* ---------------- 日志 ---------------- */
             var cLog = new Card();
-            cLog.SetBounds(18, 668, 684, 160);
+            cLog.SetBounds(24, 740, 600, 156);
             Controls.Add(cLog);
             cLog.Controls.Add(CardTitle("运行日志"));
 
@@ -410,8 +437,110 @@ namespace CxStudyLauncher
             log.BackColor = Color.FromArgb(250, 252, 255);
             log.ForeColor = Color.FromArgb(51, 65, 85);
             log.Font = new Font("Consolas", 9f);
-            log.SetBounds(12, 38, 660, 114);
+            log.SetBounds(12, 38, 360, 108);
             cLog.Controls.Add(log);
+
+            emptyState = new PictureBox();
+            emptyState.SetBounds(382, 16, 200, 134);
+            emptyState.SizeMode = PictureBoxSizeMode.Zoom;
+            emptyState.BackColor = Color.Transparent;
+            emptyState.Image = LoadAsset("empty.jpg");
+            cLog.Controls.Add(emptyState);
+
+            /* ---------------- 右侧栏 ---------------- */
+            var side = new Panel();
+            side.SetBounds(644, 148, 292, 748);
+            side.BackColor = Color.Transparent;
+            Controls.Add(side);
+
+            var cMascot = new Card();
+            cMascot.SetBounds(0, 0, 292, 286);
+            side.Controls.Add(cMascot);
+            cMascot.Controls.Add(CardTitle("学习助手"));
+
+            var mascot = new PictureBox();
+            mascot.SetBounds(96, 36, 100, 150);
+            mascot.SizeMode = PictureBoxSizeMode.Zoom;
+            mascot.BackColor = Color.Transparent;
+            mascot.Image = LoadAsset("mascot.png");
+            cMascot.Controls.Add(mascot);
+
+            var lblMascot = new Label();
+            lblMascot.Text = "小星";
+            lblMascot.Font = new Font("Microsoft YaHei UI", 14f, FontStyle.Bold);
+            lblMascot.ForeColor = Ink;
+            lblMascot.SetBounds(16, 190, 260, 28);
+            cMascot.Controls.Add(lblMascot);
+
+            var lblMascotSub = new Label();
+            lblMascotSub.Text = "自动连播 · 自动跳过 · 自动记账";
+            lblMascotSub.ForeColor = Muted;
+            lblMascotSub.SetBounds(16, 220, 260, 18);
+            cMascot.Controls.Add(lblMascotSub);
+
+            var lblMascotTip = new Label();
+            lblMascotTip.Text = "扩展更新后会自动刷新已打开的学习通页面，不用手动重开。";
+            lblMascotTip.ForeColor = Accent;
+            lblMascotTip.SetBounds(16, 242, 260, 36);
+            cMascot.Controls.Add(lblMascotTip);
+
+            var cQuick = new Card();
+            cQuick.SetBounds(0, 302, 292, 254);
+            side.Controls.Add(cQuick);
+            cQuick.Controls.Add(CardTitle("快捷入口"));
+
+            var btnFeature2 = Btn("功能中心", 16, 44, 260, 44, false);
+            btnFeature2.Glyph = LoadAsset("ic-today.png");
+            btnFeature2.Click += delegate
+            {
+                try { using (var fc = new FeatureCenter(this)) fc.ShowDialog(this); }
+                catch (Exception ex) { SetLog("功能中心打开失败: " + ex.Message); }
+            };
+            cQuick.Controls.Add(btnFeature2);
+
+            var btnExt = Btn("装浏览器扩展", 16, 98, 260, 42, false);
+            btnExt.Glyph = LoadAsset("ic-ext.png");
+            btnExt.Click += delegate { ShowExtensionHelp(); };
+            cQuick.Controls.Add(btnExt);
+
+            var btnOpen = Btn("打开数据目录", 16, 148, 260, 42, false);
+            btnOpen.Glyph = LoadAsset("ic-course.png");
+            btnOpen.Click += delegate { OpenDataDir(); };
+            cQuick.Controls.Add(btnOpen);
+
+            var btnCopyJsonSide = Btn("复制状态给 AI", 16, 198, 260, 42, false);
+            btnCopyJsonSide.Glyph = LoadAsset("ic-today.png");
+            btnCopyJsonSide.Click += delegate { Clipboard.SetText(statusJson); SetLog("状态 JSON 已复制到剪贴板。"); };
+            cQuick.Controls.Add(btnCopyJsonSide);
+
+            var cSideInfo = new Card();
+            cSideInfo.SetBounds(0, 572, 292, 176);
+            side.Controls.Add(cSideInfo);
+            cSideInfo.Controls.Add(CardTitle("状态一览"));
+
+            var lblSide1 = new Label();
+            lblSide1.Text = "● 扩展 0.3.2 · 更新后自动重载";
+            lblSide1.ForeColor = OkGreen;
+            lblSide1.SetBounds(16, 44, 260, 20);
+            cSideInfo.Controls.Add(lblSide1);
+
+            var lblSide2 = new Label();
+            lblSide2.Text = "● Windows 安装包 · " + version;
+            lblSide2.ForeColor = OkGreen;
+            lblSide2.SetBounds(16, 72, 260, 20);
+            cSideInfo.Controls.Add(lblSide2);
+
+            var lblSide3 = new Label();
+            lblSide3.Text = "● 签名流程已接入（有证书才签）";
+            lblSide3.ForeColor = Muted;
+            lblSide3.SetBounds(16, 100, 260, 20);
+            cSideInfo.Controls.Add(lblSide3);
+
+            var lblSide4 = new Label();
+            lblSide4.Text = "● 数据只存本机，不上传";
+            lblSide4.ForeColor = Muted;
+            lblSide4.SetBounds(16, 128, 260, 20);
+            cSideInfo.Controls.Add(lblSide4);
 
             LoadConfig();
             ShowFirstRunGuide();
@@ -511,6 +640,17 @@ namespace CxStudyLauncher
                     if (st != null) Icon = new Icon(st);
             }
             catch { }
+        }
+
+        /// <summary>读嵌入资源里的美术素材；缺图不崩，返回 null 让控件退回纯色。</summary>
+        Image LoadAsset(string name)
+        {
+            try
+            {
+                using (var st = Assembly.GetExecutingAssembly().GetManifestResourceStream(name))
+                    return st == null ? null : new Bitmap(st);
+            }
+            catch { return null; }
         }
 
         Label CardTitle(string t)
@@ -691,6 +831,7 @@ namespace CxStudyLauncher
         void SetLog(string s)
         {
             string line = "[" + DateTime.Now.ToString("HH:mm:ss") + "] " + s + Environment.NewLine;
+            if (emptyState != null && emptyState.Visible) emptyState.Visible = false;
             if (log != null) log.AppendText(line);
             lock (logBuf) { logBuf.Append(line); if (logBuf.Length > 20000) logBuf.Remove(0, logBuf.Length - 20000); }
         }
@@ -1520,6 +1661,7 @@ namespace CxStudyLauncher
                 "1. 地址栏打开 chrome://extensions（Edge 也是这个地址）\n" +
                 "2. 打开右上角“开发者模式”\n" +
                 "3. 点“加载已解压的扩展程序”，选上面这个目录\n\n" +
+                "更新扩展后会自动刷新已打开的学习通页面（0.3.2 起），不用手动重开。\n\n" +
                 (browser == null
                     ? "注意：没在这台机器上找到 Chrome / Edge，请先装其中一个，或手动打开浏览器扩展页。"
                     : "要现在打开浏览器吗？"),

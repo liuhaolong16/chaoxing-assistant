@@ -201,6 +201,27 @@ powershell -ExecutionPolicy Bypass -File scripts\install-extension.ps1
 
 装好后列表里会出现「**超星自动连播**」。
 
+### 更新扩展后：页面会自动重载（0.3.2 起）
+
+0.3.2 加了一个 MV3 background service worker：当 Chrome 把扩展更新到新版本时，
+`chrome.runtime.onInstalled` 的 `reason=update` 会触发，只刷新**已打开的学习通课程页**，
+不再让旧 content script 继续跑在页面上。它不会刷新 `chrome://extensions`、扩展页、搜索页或其他网站。
+
+两个必须说清的边界：
+
+- **商店/Chrome 托管的更新**：Chrome 自动下载新版本并触发 `onInstalled(update)`，页面会被自动刷新。
+- **开发者模式「加载已解压」**：Chrome 不会自动发现磁盘上的文件变了。首次装 0.3.2、以及以后每次
+  替换 `extension` 目录后，仍要在 `chrome://extensions` 里点一次「重新加载」；之后**同一次浏览器会话内**
+  如果扩展再次被 Chrome 更新，页面重载才是自动的。这不是代码能绕过的浏览器限制，文档不把它说成自动。
+
+装完/更新后自检：
+
+```powershell
+cxa ext status      # 看扩展版本与心跳
+cxa ext alive       # 看页面里 content script 是否还活着
+```
+
+
 ### 交给 AI 装（GUI 点击 + 截图验证）
 
 Chrome 只认人工点击，脚本刷不进去，所以这一步可以由 AI 用 GUI 工具代点——这是整个项目里**唯一允许 GUI 的环节**（播放、登录永远只走 `cxa`）。

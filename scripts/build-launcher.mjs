@@ -20,6 +20,7 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
+import crypto from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
@@ -35,6 +36,40 @@ const die = (msg) => {
   console.error('\n✖ ' + msg);
   process.exit(1);
 };
+
+/**
+ * 可选 Authenticode 签名：没配证书就明确打「未签名」，不能静默当通过。
+ * 环境变量由 CI/本机注入，不把证书或密码写进仓库。
+ *   CXSTUDY_SIGN_PFX           PFX 文件绝对路径
+ *   CXSTUDY_SIGN_PFX_PASSWORD  PFX 密码
+ *   CXSTUDY_TIMESTAMP_URL      时间戳服务（默认 DigiCert）
+ */
+const SIGN_SCRIPT = path.join(ROOT, 'scripts', 'sign-windows.ps1');
+function signFile(file) {
+  const pfx = process.env.CXSTUDY_SIGN_PFX;
+  if (!pfx) {
+    log(`签名: 跳过（未配置 CXSTUDY_SIGN_PFX）→ 未签名: ${path.basename(file)}`);
+    return false;
+  }
+  if (!fs.existsSync(pfx)) die(`CXSTUDY_SIGN_PFX 指向的证书不存在: ${pfx}`);
+  if (!fs.existsSync(SIGN_SCRIPT)) die(`缺少签名脚本: ${SIGN_SCRIPT}`);
+  log(`签名: ${path.basename(file)} …`);
+  execFileSync(
+    'powershell',
+    [
+      '-NoProfile',
+      '-ExecutionPolicy', 'Bypass',
+      '-File', SIGN_SCRIPT,
+      '-FilePath', file,
+      '-PfxPath', pfx,
+      '-PfxPassword', process.env.CXSTUDY_SIGN_PFX_PASSWORD || '',
+      '-TimestampUrl', process.env.CXSTUDY_TIMESTAMP_URL || 'http://timestamp.digicert.com',
+    ],
+    { stdio: 'inherit' },
+  );
+  log(`签名: ✓ ${path.basename(file)}`);
+  return true;
+}
 
 // ---------- 版本：唯一来源 ----------
 const manifest = JSON.parse(fs.readFileSync(path.join(ROOT, 'manifest.json'), 'utf8'));
@@ -69,9 +104,12 @@ const featureCs = path.join(ROOT, 'launcher', 'FeatureCenter.cs');
 const installerCs = path.join(ROOT, 'launcher', 'Installer.cs');
 const iconIco = path.join(ROOT, 'launcher', 'assets', 'app.ico');
 const iconPng = path.join(ROOT, 'launcher', 'assets', 'icon.png');
+// 0.24.0：启动器用到的美术素材，全部嵌进 exe（安装包体只多 ~0.6MB，换图不用带外部文件）
+const ART = ['hero.jpg', 'feature-hero.jpg', 'mascot.png', 'pattern.jpg', 'ic-today.png', 'ic-course.png', 'ic-ext.png', 'empty.jpg'];
 for (const f of [launcherCs, featureCs, installerCs]) if (!fs.existsSync(f)) die(`缺少源文件: ${f}`);
 if (!fs.existsSync(iconIco) || !fs.existsSync(iconPng))
   die(`缺少图标资源: ${iconIco} / ${iconPng}（用 launcher/assets/make-icon.py 生成）`);
+for (const f of ART) if (!fs.existsSync(path.join(ROOT, 'launcher', 'assets', f))) die(`缺少美术素材: launcher/assets/${f}`);
 
 if (DRY) {
   log('\n（dry-run）会做：');
@@ -154,12 +192,14 @@ fs.writeFileSync(path.join(appDir, 'BUILD-INFO.json'), JSON.stringify(buildInfo,
 // ---------- 2. 编译 Launcher ----------
 const csCommon = ['/nologo', '/target:winexe', '/optimize', '/codepage:65001'];
 const launcherExe = path.join(appDir, 'Launcher.exe');
+const artResources = ART.map((f) => `/resource:${path.join(ROOT, 'launcher', 'assets', f)},${f}`);
 log('编译 Launcher.exe …');
 try {
-  execFileSync(CSC, [...csCommon, '/win32icon:' + iconIco, '/resource:' + iconIco + ',appicon.ico', '/resource:' + iconPng + ',appicon.png', '/r:System.Windows.Forms.dll', '/r:System.Drawing.dll', '/r:System.Web.Extensions.dll', `/out:${launcherExe}`, launcherCs, featureCs], { stdio: 'inherit' });
+  execFileSync(CSC, [...csCommon, '/win32icon:' + iconIco, '/resource:' + iconIco + ',appicon.ico', '/resource:' + iconPng + ',appicon.png', ...artResources, '/r:System.Windows.Forms.dll', '/r:System.Drawing.dll', '/r:System.Web.Extensions.dll', `/out:${launcherExe}`, launcherCs, featureCs], { stdio: 'inherit' });
 } catch {
   die('Launcher 编译失败（若报 CS0016，先关掉正在运行的 Launcher.exe / setup.exe）');
 }
+const launcherSigned = signFile(launcherExe);
 
 // ---------- 3. 打 launcher zip ----------
 fs.mkdirSync(DIST, { recursive: true });
@@ -188,6 +228,7 @@ try {
 } catch {
   die('Setup 编译失败');
 }
+const setupSigned = signFile(setupExe);
 
 // ---------- 5. 产物门 ----------
 log('\n=== 产物门 ===');
@@ -234,7 +275,18 @@ log(`  ✓ BUILD-INFO.pkgVersion = ${info.pkgVersion}`);
 log(`  ✓ Launcher.exe 中文不乱码（命中「超星小助手」）`);
 
 fs.rmSync(STAGE_ROOT, { recursive: true, force: true });
+
+// 产物哈希清单：交付/核对用，和 Release 里的 SHA256SUMS.txt 同一个格式
+const sha256 = (p) => crypto.createHash('sha256').update(fs.readFileSync(p)).digest('hex');
+const sums = [
+  `${sha256(launcherZip)}  ${path.basename(launcherZip)}`,
+  `${sha256(setupExe)}  ${path.basename(setupExe)}`,
+].join('\n') + '\n';
+fs.writeFileSync(path.join(DIST, 'SHA256SUMS.txt'), sums, 'utf8');
+
 log('\n完成：');
 log('  ' + launcherZip);
 log('  ' + setupExe);
+log('  ' + path.join(DIST, 'SHA256SUMS.txt'));
+log(`  签名: launcher ${launcherSigned ? '已签' : '未签'} / setup ${setupSigned ? '已签' : '未签'}`);
 log('\n安装: setup.exe 双击，或 setup.exe --silent --dest D:\\某个目录');

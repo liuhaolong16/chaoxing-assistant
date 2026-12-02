@@ -1,0 +1,70 @@
+name: Windows Launcher
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - feat/launcher-0.24.0
+      - main
+    paths:
+      - 'launcher/**'
+      - 'extension/**'
+      - 'scripts/build-launcher.mjs'
+      - 'scripts/sign-windows.ps1'
+      - '.github/workflows/windows-launcher.yml'
+      - 'manifest.json'
+      - 'package.json'
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Extension auto-reload tests
+        shell: pwsh
+        run: node --test test/extension-autoreload.test.mjs
+
+      - name: Build launcher (optional Authenticode signing)
+        shell: pwsh
+        env:
+          CXSTUDY_SIGN_PFX_BASE64: ${{ secrets.CXSTUDY_SIGN_PFX_BASE64 }}
+          CXSTUDY_SIGN_PFX_PASSWORD: ${{ secrets.CXSTUDY_SIGN_PFX_PASSWORD }}
+          CXSTUDY_TIMESTAMP_URL: ${{ secrets.CXSTUDY_TIMESTAMP_URL }}
+        run: |
+          $signPfx = ""
+          if ($env:CXSTUDY_SIGN_PFX_BASE64 -ne "") {
+            $signPfx = Join-Path $env:RUNNER_TEMP "cxstudy-sign.pfx"
+            [IO.File]::WriteAllBytes($signPfx, [Convert]::FromBase64String($env:CXSTUDY_SIGN_PFX_BASE64))
+            $env:CXSTUDY_SIGN_PFX = $signPfx
+            Write-Host "签名证书: 已注入（密码只走环境变量，不打印）"
+          } else {
+            Write-Host "::warning::未配置 CXSTUDY_SIGN_PFX_BASE64，本轮产物为未签名（不能当已签名交付）"
+          }
+          try {
+            node scripts/build-launcher.mjs
+          } finally {
+            if ($signPfx -ne "" -and (Test-Path -LiteralPath $signPfx)) { Remove-Item -LiteralPath $signPfx -Force }
+          }
+
+      - name: Show hashes
+        shell: pwsh
+        run: Get-Content dist/SHA256SUMS.txt
+
+      - name: Upload Windows launcher artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: cxstudy-windows-launcher
+          if-no-files-found: error
+          path: |
+            dist/cxstudy-launcher-*.zip
+            dist/cxstudy-setup-*.exe
+            dist/SHA256SUMS.txt

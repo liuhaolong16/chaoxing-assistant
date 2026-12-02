@@ -34,7 +34,7 @@
 
 ```bash
 node scripts/make-offline-zip.mjs
-# 产物：dist/chaoxing-assistant-<版本>-offline.zip
+# 产物：dist/release/<版本>/chaoxing-assistant-<版本>-offline.zip（唯一落点，dist 根不再留副本）
 ```
 
 **脚本会自动检查包里有没有敏感文件**（cookie、密钥、使用记录、推送配置），

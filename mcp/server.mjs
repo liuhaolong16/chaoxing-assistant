@@ -26,7 +26,8 @@ import { fetchSchedule, expandOccurrences, toICS, formatWeek } from '../src/api/
 import { fetchNoticesPage, fetchAllNotices, pickWorkItems } from '../src/api/notices.mjs';
 import { quizByKid, quizByKidSubmit } from '../src/api/quiz-flow.mjs';
 import { ChromeSession } from '../src/browser/cdp.mjs';
-import { scanExtensionStatus, defaultRoots } from '../src/browser/extstatus.mjs';
+import { scanExtensionStatus, defaultRoots, extensionVersionFromPath } from '../src/browser/extstatus.mjs';
+import { describeBrowserEnv } from '../src/browser/chrome.mjs';
 import { playKnowledge, inspectKnowledge } from '../src/browser/player.mjs';
 import { fetchCourseStats } from '../src/api/stats.mjs';
 import { fetchSignin } from '../src/api/signin.mjs';
@@ -554,7 +555,9 @@ const tools = {
 
   cx_doctor: {
     description: '能力自检：登录/课程/章节/统计/签到各跑一次真实请求，返回 pass/skip/fail 三态表。 **不用于**：当业务数据源——它跑探针、返回三态，不做业务查询。' +
-      'skip = 判不了/没给参数，不是失败；fail 才是入口坏了。给 courseId/classId 时连浏览器类入口一起跑。',
+      'skip = 判不了/没给参数，不是失败；fail 才是入口坏了。给 courseId/classId 时连浏览器类入口一起跑。' +
+      '与 CLI `cxa doctor` 同一套行（env/auth/versions/host/extension/courses/chapters/stats/signin）；' +
+      '唯一差别：扩展心跳（extalive）只在 CLI 那一侧，本工具不报。',
     inputSchema: {
       type: 'object',
       properties: {
@@ -593,6 +596,45 @@ const tools = {
         else add('versions', 'fail', drift.hint);
       } catch (e) {
         add('versions', 'skip', '版本对齐检查失败: ' + e.message);
+      }
+
+      // host + extension 与 CLI 的 `cxa doctor` 对齐：AI 在动浏览器之前最该知道的两件事
+      // ——「这台机器能不能托管播」和「扩展在不在、是不是这一版」。
+      try {
+        const envInfo = describeBrowserEnv();
+        add(
+          'host',
+          envInfo.likelyCloud ? 'fail' : 'pass',
+          envInfo.likelyCloud
+            ? `云端/沙箱（${envInfo.sandboxType || envInfo.platform}）：让用户在**自己的电脑**上跑，不要在这里播`
+            : `本机（${envInfo.platform}）`,
+        );
+      } catch (e) {
+        add('host', 'fail', '宿主判定异常: ' + e.message);
+      }
+
+      try {
+        const ext = scanExtensionStatus();
+        const ready = (ext.found || []).filter((r) => r.ok).length;
+        let detail = ready ? `${ready} 个 profile 已挂扩展且路径有效` : '没挂扩展或路径失效：让用户跑 `cxa ext doctor`';
+        let status = ready ? 'pass' : 'fail';
+        if (ready) {
+          try {
+            const bundled = JSON.parse(fs.readFileSync(new URL('../extension/manifest.json', import.meta.url), 'utf8')).version;
+            const installed = [...new Set((ext.found || []).filter((r) => r.ok).map((r) => extensionVersionFromPath(r.extPath)).filter(Boolean))];
+            if (!installed.length) detail += ' · 版本未知（开发者模式加载）';
+            else if (installed.includes(bundled)) detail += ` · v${bundled}`;
+            else {
+              status = 'fail';
+              detail += ` · 已装 v${installed.join('/')} ≠ 仓库 v${bundled}：让用户在 chrome://extensions 重载`;
+            }
+          } catch {
+            /* 读不到 extension/manifest.json 就不比版本 */
+          }
+        }
+        add('extension', status, detail);
+      } catch (e) {
+        add('extension', 'skip', '扩展扫描失败: ' + e.message);
       }
 
       if (hasCookie) {

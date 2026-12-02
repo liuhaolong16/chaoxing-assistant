@@ -111,7 +111,7 @@
 |---|---|
 | [`LIVE-VERIFIED-2026-12-01.md`](LIVE-VERIFIED-2026-12-01.md) | 真账号跑通的实测记录 |
 | [`COURSE-COMPLETE-20261201.md`](COURSE-COMPLETE-20261201.md) | 一次完整课程的实测 |
-| [`DELIVERY-2026-12-01.md`](DELIVERY-2026-12-01.md) | 某次交付的清单与结论 |
+| `DELIVERY-2026-12-01.md` | 某次交付的清单与结论（**不进离线包**，故不给链接） |
 | [`DISCUSS-SCAN-RESULT.md`](DISCUSS-SCAN-RESULT.md) | 一次扫描/讨论的结果 |
 | [`RELEASE-NOTES-0.23.0.md`](RELEASE-NOTES-0.23.0.md) | 0.23.0 的发布说明 |
 
@@ -121,14 +121,14 @@
 |---|---|
 | [`TROUBLESHOOTING.md`](TROUBLESHOOTING.md) | **遇到问题先看这份** |
 | [`LOCAL-BROWSER-POLICY.md`](LOCAL-BROWSER-POLICY.md) | 只用本机真实浏览器：为什么、怎么判 |
-| [`WORKID-ENTRY.md`](WORKID-ENTRY.md) | 知识点/workid 的入口规则 |
+| `WORKID-ENTRY.md` | 知识点/workid 的入口规则（**不进离线包**，故不给链接） |
 | [`MULTI-VIDEO.md`](MULTI-VIDEO.md) | 一门课多个视频时的处理 |
 
 ### 历史快照（不再更新，别照抄）
 
 | 文档 | 一句话 |
 |---|---|
-| [`HANDOFF.md`](HANDOFF.md) | 0.22.55 的交接快照（冻结；不进包） |
+| `HANDOFF.md` | 0.22.55 的交接快照（冻结；**不进离线包**，故不给链接） |
 | [`MARKET-WATCH-2025-12.md`](MARKET-WATCH-2025-12.md) | 2025-12 的市场观察（一年前，结论可能已变） |
 ---
 

@@ -18,6 +18,13 @@ setlocal
 
 cd /d "%~dp0"
 
+if /i "%~1"=="/check" (
+  powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0check-env.ps1"
+  echo.
+  pause
+  exit /b %ERRORLEVEL%
+)
+
 echo.
 echo  ============================================
 echo   chaoxing-assistant  installer
@@ -35,6 +42,16 @@ if errorlevel 1 (
 
 for /f "tokens=*" %%v in ('node -v') do set NODE_VER=%%v
 echo  [i] Node found: %NODE_VER%
+echo.
+
+echo  Running read-only environment check first...
+powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0check-env.ps1"
+if errorlevel 1 (
+  echo.
+  echo  [X] Environment check failed. Fix the FAIL items above and retry.
+  pause
+  exit /b 5
+)
 echo.
 
 powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0install.ps1"

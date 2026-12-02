@@ -186,6 +186,9 @@ const USAGE = `
 
   cxa 是主命令；cxstudy 是等价的旧别名，两者可互换。
   cxa courses [--json]                    列出课程（--json 出机器可读）
+  cxa courses --find <说法>               按**你的说法**找课：近义/缩写/漏字都能找
+                                          （平台叫「传热传质学（理论）」，说「传热学」也能找到；
+                                          课表里有、学习通没有课程空间的课，它会直接说清楚）
   cxa chapters --cid <id> --clz <id>       列出章节与知识点（含进度）
   cxa stats --cid <id> --clz <id>           课程进度统计：我的排名/任务完成数/讨论数/学习次数/学习天数
   cxa discuss --cid <id> --clz <id> [--json]        课程讨论区（只读）：判空 / 取条目区原文（不解析字段）
@@ -504,6 +507,28 @@ async function cmdCourses() {
     }
     return 0;
   }
+  // --find <词>：按**用户的说法**找课（近义/缩写/漏字都算）。
+  // 用户不会念平台上的全名：实测「传热学」找不到「传热传质学（理论）」，旧实现是纯子串匹配。
+  const findWord = arg('find') || arg('q');
+  if (findWord) {
+    const hits = matchCourse(courses, findWord);
+    if (has('json')) {
+      log(JSON.stringify({ ok: true, query: findWord, count: hits.length, hits: hits.map((h) => ({ name: h.course.name, courseId: h.course.courseId, classId: h.course.classId, score: h.score, how: h.how })) }, null, 2));
+      return 0;
+    }
+    if (!hits.length) {
+      log(await explainMissingCourse(findWord, courses));
+      return 1;
+    }
+    log(`「${findWord}」→ 最像的 ${hits.length} 门：\n`);
+    for (const h of hits.slice(0, 8)) {
+      log(`  ${h.course.name}   （${h.how}，${h.score} 分）`);
+      log(`      courseId=${h.course.courseId}  classId=${h.course.classId}  教师 ${h.course.teacher || '—'}`);
+    }
+    log('\n用法：cxa chapters --cid <courseId> --clz <classId>，或 cxa materials --course "<课名>"');
+    return 0;
+  }
+
   log(`共 ${courses.length} 门课\n`);
   const pad = (s, n) => String(s ?? '').padEnd(n).slice(0, n);
   log(`${pad('courseId', 12)} ${pad('classId', 12)} ${pad('personId', 12)} ${pad('课程名', 34)} 教师`);
@@ -574,6 +599,41 @@ async function cmdExams() {
   return 0;
 }
 
+/**
+ * 一门课「找不到」时，把话说清楚 —— 这是本项目最容易让人误判成「软件坏了」的一类。
+ *
+ * 实测场景（2026-12-02）：用户说「传热学」，学习通 54 门课程空间里没有它，
+ * 但**课表里有「传热传质学」**（周三 3-4 节，博学楼 B 区 b401）——线下课。
+ * 旧文案只说「没找到课程」，用户会以为是搜索坏了 / 名字打错了。
+ * 现在的回答顺序：课表里有没有 → 有就说清「学习通没有它的课程空间」并给可行的下一步。
+ */
+async function explainMissingCourse(keyword, courses) {
+  const sched = await fetchSchedule(request).catch(() => null);
+  const lessons = sched && sched.ok ? sched.lessons || [] : [];
+  const schedNames = [...new Set(lessons.map((l) => l.name))];
+  const schedHits = matchCourse(schedNames.map((name) => ({ name })), keyword);
+  if (schedHits.length) {
+    const top = schedHits[0].course.name;
+    const when = lessons
+      .filter((l) => l.name === top)
+      .slice(0, 3)
+      .map((l) => `周${'日一二三四五六'[l.dayOfWeek]} ${l.beginNumber}-${l.beginNumber + l.length - 1} 节 ${l.startText}-${l.endText} · ${l.location || ''}`)
+      .join('；');
+    return (
+      `「${keyword}」→ 你的课表里有「${top}」（${when}），但**学习通里没有这门课的课程空间**，` +
+      `所以查不到章节/资料/作业（这不是搜错，也不是软件坏了）。\n` +
+      `  · 看上课时间地点：cxa schedule --today（或 cxa plan）\n` +
+      `  · 这门课若只在线下，就把课件/笔记交给我：cxa digest --dir <课件目录> --course "${top}"`
+    );
+  }
+  const names = courses.map((c) => c.name).slice(0, 12);
+  return (
+    `没找到课程「${keyword}」（学习通 ${courses.length} 门课、课表 ${schedNames.length} 门课里都没有）。\n` +
+    `  学习通前 12 门：${names.join(' / ')}\n` +
+    `  课表里的课：${schedNames.slice(0, 12).join(' / ')}`
+  );
+}
+
 /** 从 courses 里按 --course 名字或 --cid 找课程 */
 async function resolveCourseArg() {
   const cid = num('cid');
@@ -592,25 +652,31 @@ async function resolveCourseArg() {
   const keyword = arg('course');
   if (!keyword) return { ok: false, reason: '需要 --course <课程名> 或 --cid/--clz' };
 
-  // 注意：matchCourse 返回的是**数组**，不是单个对象
+  // 注意：matchCourse 现在返回 [{course, score, how}]（宽松匹配、按相似度排序），
+  // 不是裸的课程数组 —— 2026-12-02 用户反馈「平台叫传热传质学（理论），我说传热学搜不到」。
   const hits = matchCourse(courses, keyword);
   if (!hits.length) {
-    const names = courses.map((c) => c.name).slice(0, 12);
-    return {
-      ok: false,
-      reason: `没找到课程「${keyword}」。前 12 门（共 ${courses.length} 门）：${names.join(' / ')}`,
-    };
+    // 找不到时**统一走一个解释器**（课表里有没有 → 有就说清「学习通没有课程空间」）。
+    // 不要在这里再写一份 —— 两处措辞一漂，用户看到的就是两种说法。
+    return { ok: false, reason: await explainMissingCourse(keyword, courses) };
   }
-  if (hits.length > 1) {
-    // 多个匹配时不猜，列出来让调用方用更完整的名字或 --cid
-    const list = hits.map((c) => `  ${c.name}（courseId=${c.courseId}, classId=${c.classId}）`).join('\n');
+  // 100 = 同名；88 = 一方包含另一方（「传热学」→「传热传质学（理论）」）—— 这两种几乎不可能撞车，直接认。
+  // 更低分（如「高数」→「高等数学A（上）」的 70）必须列出来让**用户**确认，不替他猜。
+  const confident = hits.length === 1 || hits[0].score >= 88;
+  if (!confident) {
+    const list = hits
+      .slice(0, 8)
+      .map((h) => `  ${h.course.name}（${h.how}，${h.score} 分；courseId=${h.course.courseId}）`)
+      .join('\n');
     return {
       ok: false,
-      reason: `「${keyword}」匹配到 ${hits.length} 门课，请写得更具体或用 --cid/--clz：\n${list}`,
+      reason: `「${keyword}」没有精确对应的课，最像的是这几门 —— 请写更完整的名字，或直接给 --cid/--clz：\n${list}`,
     };
   }
 
-  const hit = hits[0];
+  const hit = hits[0].course;
+  // 差点对不上时**说清楚**：用户才会知道系统认的是哪门课，而不是以为自己搜错了。
+  const note = hits[0].score < 100 ? `按「${hits[0].how}」匹配到「${hit.name}」` : '';
   return {
     ok: true,
     course: {
@@ -619,6 +685,7 @@ async function resolveCourseArg() {
       cpi: hit.personId,
       name: hit.name,
     },
+    note,
   };
 }
 

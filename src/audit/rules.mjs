@@ -143,6 +143,21 @@ export const NUMBER_RULES = [
     label: '自检项数',
   },
   {
+    id: 'offline-zip-size',
+    // 「打一个 **365 KB** 的离线包」——这是**对外承诺的下载体积**。
+    // 2026-12-02 第二次外部评审指出：8 条数字规则里没有体积，于是「365 KB」与实际 1.6 MB
+    // 差了 4.4 倍，23 项审计照样全绿。教训：审计覆盖的是「你想得到的数字」，
+    // 不是「对外承诺的数字」——加规则前先问「我们对外承诺过哪些量」。
+    // 单位换算：KB → MB；体积会随内容增减，所以给 25% 容差（其余规则一律严格相等）。
+    // 注意 markdown 的星号：「打一个 **365 KB** 的离线包」中间隔着 `**`，
+    // 第一版正则漏了它 → 命不中 → 规则静默 skip（这种「规则没命中」正是审计最擅长的假绿）。
+    pattern: /(\d+(?:\.\d+)?)\s*(KB|MB)\*{0,2}\s*的离线包/g,
+    convert: (m) => (String(m[2]).toUpperCase() === 'KB' ? Number(m[1]) / 1024 : Number(m[1])),
+    actualKey: 'offlineZipMb',
+    tolerance: 0.25,
+    label: '离线包体积（MB）',
+  },
+  {
     id: 'verify-steps',
     // 「verify:all 14 步」/「发版门 | 14 步」
     //
@@ -195,7 +210,8 @@ export function extractNumbers(docs) {
           ruleId: rule.id,
           label: rule.label,
           file: doc.file,
-          value: Number(m[1]),
+          // convert：带单位换算的规则（如「365 KB 的离线包」→ MB）
+          value: typeof rule.convert === 'function' ? rule.convert(m) : Number(m[1]),
           raw: m[0],
           index: m.index,
         });
@@ -247,7 +263,12 @@ export function auditNumbers(docs, actual) {
       continue;
     }
 
-    const wrong = list.filter((h) => h.value !== expected);
+    const wrong = list.filter((h) =>
+      // 允许量级类数字有容差（体积会随内容增减）；其余一律严格相等
+      typeof rule.tolerance === 'number'
+        ? Math.abs(h.value - expected) / Math.max(expected, 1e-9) > rule.tolerance
+        : h.value !== expected,
+    );
     if (wrong.length) {
       results.push({
         ruleId: rule.id,

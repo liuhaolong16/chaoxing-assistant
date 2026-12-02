@@ -536,6 +536,23 @@ const manifestCli = [
       unitTests: testsN, // 第 2 阶段真跑出来的**条数**（skip 不影响条数）
       selftestItems: SELFTEST_ITEMS,
       verifySteps,
+      // 离线包体积：拿 dist 里**最新那份**实际字节数当期望值（不是文档里写的数字）。
+      // 没有离线包时给 undefined → 该规则显形为 skip，不冒充通过。
+      ...(() => {
+        try {
+          const dir = path.join(ROOT, 'dist');
+          const zips = fs
+            .readdirSync(dir)
+            .filter((f) => /-offline\.zip$/i.test(f))
+            .map((f) => ({ f, t: fs.statSync(path.join(dir, f)).mtimeMs }))
+            .sort((a, b) => b.t - a.t);
+          if (!zips.length) return {};
+          const bytes = fs.statSync(path.join(dir, zips[0].f)).size;
+          return { offlineZipMb: Math.round((bytes / 1024 / 1024) * 100) / 100 };
+        } catch {
+          return {};
+        }
+      })(),
     },
   });
 

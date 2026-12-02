@@ -1,7 +1,10 @@
 # cxstudy-toolkit · 给 AI 客户端的索引（llms.txt）
 
 > **先读 `docs/AI-安装引导.md`**（给 AI 的装载顺序）。
-> **要接你自己的客户端**（Claude Desktop / Cursor / VS Code / WorkBuddy / 千问 / 豆包）→ 读 `docs/AI-CLIENTS/` 里对应那份，配置可以照贴；它和 `cxa mcp-config --client <id>` 是同一份真源生成的。
+> **要接你自己的客户端**（Claude Desktop / Cursor / VS Code / WorkBuddy / 千问 / 豆包）→ 读 `docs/AI-CLIENTS/` 里对应那份。
+> **注意：只有 Claude Desktop / Cursor / VS Code 三份是「可以照贴」的完整配置**；
+> WorkBuddy / 千问 / 豆包 给的是**通用 stdio 描述符**（字段名以各客户端为准，豆包还要求用它的「云电脑」跑本机命令），
+> 别把这三份当成可直接粘贴的 JSON。它们与 `cxa mcp-config --client <id>` 同源生成。
 > 随包情况：npm 包含 7 份主docs + `docs/AI-CLIENTS/`；离线包包含全部 docs。标「仓库内」的文档不随包发布。
 > 本文件只是索引：告诉你「想做什么 → 读哪份」，不重复操作细节。
 > 想要机器可读的能力清单，直接读 `manifest.json`（不用解析 Markdown）。

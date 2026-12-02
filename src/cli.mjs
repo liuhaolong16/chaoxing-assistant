@@ -310,7 +310,8 @@ play 选项：
       powershell -ExecutionPolicy Bypass -File scripts\install-extension.ps1
   装在你**自己登录过**的 Chrome 里，然后打开课程视频页即可自动连播。
 
-  详见 docs/EXTENSION.md 与 docs/PROGRESS-FINDINGS.md。
+  详见 docs/EXTENSION.md 与 docs/PROGRESS-FINDINGS.md（这两份**只在仓库里**，npm 包里没有；
+  装了 npm 包的人看 GitHub：https://github.com/liuhaolong16/chaoxing-assistant/tree/main/docs ）。
 `;
 
 /**
@@ -2943,7 +2944,7 @@ async function cmdPlay() {
           log('⚠ 提交了 ' + handled + ' 个，但计数没涨。可能是：');
           log('  ① 这些任务点其实早就完成了（平台幂等，重复提交不重复计数）');
           log('  ② 服务端延迟记账 —— 隔几分钟再看一次');
-          log('  ③ 会话可信度不足（见 docs/PROGRESS-FINDINGS.md）');
+          log('  ③ 会话可信度不足（细节见仓库 docs/PROGRESS-FINDINGS.md，npm 包内不含这份）');
           log('  **不要只看「提交成功」就以为清了，以这里的计数为准。**');
           // 「后台跑 + 等了够久」两个条件同时成立才提示。
           // 只满足一个都会变噪音：刚跑 10 秒就提示太吵；已经 --headed 的人不需要再被告知。

@@ -189,7 +189,7 @@ AI 能直接用的结构化材料；能后台播放视频过任务点；能按�
 用户的网络环境（没有加速工具、公司防火墙、校园网）决定了他们**连代码都拿不到**。
 零依赖只解决「装完能跑」，**解决不了「怎么拿到」**。
 
-有仓库的人可以帮别人：`node scripts/make-offline-zip.mjs` 打一个 **365 KB** 的离线包
+有仓库的人可以帮别人：`node scripts/make-offline-zip.mjs` 打一个 **约 1.6 MB** 的离线包
 （自带 `README-FIRST.txt`，解压即用，两次扫描确保无凭据），或者
 `node scripts/mirror-push.mjs --to <Gitee/GitCode 地址>` 推一份镜像。
 

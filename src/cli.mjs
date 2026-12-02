@@ -3293,7 +3293,7 @@ async function cmdAudit() {
       // 需要浏览器的跑了会拖慢 30 秒以上，没跑的就落在 notJudgeable 里）
       const formatResults = [];
       for (const [cmd, args, requiredKeys] of [
-        ['audit', ['audit', '--json'], ['ok', 'groups', 'pass', 'fail', 'skip']],
+        ['audit', ['audit', '--json'], ['ok', 'status', 'groups', 'pass', 'fail', 'skip']],
         ['check', ['check', '--json'], ['ok', 'gates', 'summary']],
         ['courses', ['courses', '--json'], ['ok', 'courses']],
       ]) {
@@ -5730,7 +5730,7 @@ async function cmdCheck() {
       log(
         JSON.stringify(
           {
-            // `ok` = **全部判据都真判过且全绿**（与 summary.green 同义）。
+            // `ok` = **全部判据都真判过且全绿**（等价于 status === 'clean'）。
             // 2026-12-02 外部评审指出：旧实现是 `fail === 0`，于是 5 门里 3 门 skip 时也 ok:true，
             // AI 客户端读 ok:true 会当成「可用」—— 正是本项目自己禁止的「判不了当通过」。
             // 只要旧语义（没有红项）时读 `noFail`。

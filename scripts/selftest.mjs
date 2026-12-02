@@ -35,10 +35,13 @@
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 import { AUDIT_DOC_FILES } from '../src/audit/rules.mjs';
 
-const ROOT = process.cwd();
+// 根目录取「脚本所在目录的上一级」，不能用 process.cwd()：
+// 从别的目录跑（`node D:\path\to\repo\scripts\selftest.mjs`）会 ENOENT。
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const results = [];
 
 /**
@@ -119,6 +122,7 @@ record('密钥扫描', s.status === 0, s.status === 0 ? '未发现凭据' : (s.s
     const p1 = spawnSync(process.execPath, [path.join(ROOT, 'scripts', 'scan-personal.mjs')], {
       encoding: 'utf8',
       timeout: 60000,
+      cwd: ROOT, // 子脚本有相对路径，必须指定 cwd（否则从别处调用会 ENOENT）
     });
     const o1 = (p1.stdout || '') + (p1.stderr || '');
     const hits = (o1.match(/^\u2717 /gm) || []).length;
@@ -580,6 +584,7 @@ const manifestCli = [
     const cov = spawnSync(process.execPath, [path.join(ROOT, 'scripts', 'gui-coverage.mjs')], {
       encoding: 'utf8',
       timeout: 30000,
+      cwd: ROOT, // 同上
     });
     const out = (cov.stdout || '') + (cov.stderr || '');
     const m = out.match(/客户端覆盖\s+(\d+)\s*[|｜]\s*未覆盖\s+(\d+)/);

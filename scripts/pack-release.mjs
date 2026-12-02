@@ -309,7 +309,12 @@ const winReadme = `超星小助手 ${version} · Windows 一键安装包
   \`"<安装目录>\\runtime\\node.exe" "<安装目录>\\toolkit\\src\\cli.mjs"\` 调用。
   要给 macOS/Linux 或不想安装，拿 \`chaoxing-assistant-${version}-offline.zip\`。
 
-SHA256 见同目录 SHA256SUMS.txt。
+SHA256 见发布目录（本 zip 的上一级）里的 SHA256SUMS.txt —— 它不在 zip 内，
+因为清单要包含这个 zip 自己的哈希。只拿到 zip 时可用系统自带命令自算：
+
+    certutil -hashfile chaoxing-assistant-${version}-windows.zip SHA256
+
+再与发布页上 SHA256SUMS.txt 里对应那一行对比。
 `;
 
 writeZip(path.join(OUT, winName), [

@@ -1,5 +1,5 @@
 /**
- * 超星自动连播 - background service worker（0.3.2）
+ * 超星自动连播 - background service worker（0.3.3）
  *
  * 解决的问题：扩展更新后，已经打开的学习通页面仍在跑旧 content script，
  * 用户必须手动关页重开才生效。这里在 onInstalled(reason=update) 时

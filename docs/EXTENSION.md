@@ -48,36 +48,25 @@ https://www.google.com             → fetch failed
 
 所以这个项目自带一个**最小 MV3 扩展**，用「开发者模式 → 加载未打包的扩展程序」安装，**全程不需要网络**。
 
-## 一条必须遵守的路径纪律
+## 一条已经作废的路径纪律（2026-12-03 更正）
 
-**不要用直链打开视频页。**
+**不要再要求用户「必须从章节列表点进去、不能用 cards 直链」。**
 
-```
-❌ 错：https://mooc1.chaoxing.com/mooc-ans/knowledge/cards?clazzid=...&knowledgeid=...
-✅ 对：从 https://mooc2-ans.chaoxing.com/mooc2-ans/mycourse/studentcourse?... 章节列表里点进去
-```
+旧文档说 cards 直链只有封面、平台不记账，已被 CLI 实测推翻：同一条 cards 路径连播 5 段，
+平台计数 38/117 → **43/117**（`cxa chapters` 独立复核一致）。真正决定「播了不记账」的是：
 
-点进去后地址会变成：
+- 视频没解码：`videoWidth = 0`（只有封面），常见于内置/远程浏览器、HEVC 解不了；
+- 没播到结尾：`currentTime < duration - 1`。
 
-```
-https://mooc1.chaoxing.com/mycourse/studentstudy?chapterId=...&courseId=...&clazzid=...&cpi=...&enc=<32位十六进制>&mooc2=1&...
-```
+扩展 0.3.3 起 `judgePath` 只拦非学习通页面，`studentstudy` 和 `knowledge/cards` 都放行，
+由 `tickTop` 的解码判据兜底。之前把 cards 一刀切拒掉，正是「从 CLI/直链进来扩展直接停住」的原因之一。
 
-**`enc` 是什么**：它是页面下发的**客户端签名**，只能从真实页面取，不能自己算（算出来的能播，但平台不认）。
+## 自动连播的正确判据（0.3.3）
 
-> **2026-11-30 实测纠正（作废下面两条旧结论）**：CLI 走 `knowledge/cards` 直链**是能记账的**。
-> 实证：同一条 cards 路径连播 5 段视频，平台计数 38/117 → **43/117**（`cxa chapters` 独立复核 43/117），每段 +1；
-> 更早的批次也是同样规律（32→38、29→32）。所以「必须用扩展、CLI 永远不记账」这个说法**不成立**。
->
-> 真正会导致「播了不记账」的是**视频没解码**（`videoWidth = 0`，只有封面），常见于内置浏览器 / 远程浏览器 / HEVC 解不了；
-> 以及**没播到结尾**（`currentTime < duration - 1`）。判据看这两个数 + 平台计数，不看「用没用扩展」。
-
-**这条纪律现在由扩展强制执行**，不再只写在文档里：
-
-- 页面不是 `/mycourse/studentstudy?...&enc=<≥16位>` → 浮窗显示 `⛔ 直链页（cards）：回去从章节列表点进`，**不播放、不跳节**。
-- 打开了正确的页，但 6 秒内 `videoWidth` 还是 0（只有封面）→ 浮窗显示 `⛔ 视频没解码（只有封面）：换 Edge，或退出内置/远程浏览器`，同样不假装在播。
-
-理由不是洁癖：直链页和"只有封面"的页面，播再久平台也不记账；装作在播只会让人以为进度在走。
+- 视频可能在跨域 iframe：`manifest.matches` 已覆盖 `*/ananas/modules/video/*`、`*/ananas/modules/audio/*`；
+- 子 frame 的 `ended` 通过 `postMessage` 报给顶层，顶层 `scheduleNext()` 跳节，不依赖后台标签页里会被节流的 `setInterval`；
+- 顶层读不到跨域 `video` 时，子 frame 每 1.5s 发一次 `cx.video-state` 心跳；6 秒内有心跳就显示「子窗口视频播放中」，**绝不按“无视频”跳走**；
+- `goNext()` 依次尝试：下一节按钮 → 目录里下一个未完成章节 → 返回课程按钮 → `history.back()` → 用 `courseId/clazzid` 回课程页；不再出现「只有两个按钮都找不到就卡死」。
 
 ## 怎么证明"扩展真的在跑 + 路径对"（`cxa ext alive`）
 

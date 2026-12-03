@@ -43,21 +43,22 @@
   };
 
   /**
-   * 观看路径的硬门禁。
+   * 观看路径门禁（2026-12-03 放宽）。
    *
-   * 实测：`.../knowledge/cards?...` 这类**直链**打开的页面，超星只给封面帧、
-   * 不给真实媒体流（也不记账）。用户看到的就是"一张大图和播放三角"。
-   * 唯一正确入口是从章节列表点进去的 `/mycourse/studentstudy?...&enc=<32位>`。
-   * 这里不满足就**不播、不跳**，并在浮窗上写明怎么回去——路径在扩展里定死。
+   * 旧结论「cards 直链只有封面、不记账」已被 CLI 实测推翻：同一条 cards 连播 5 段，
+   * 平台计数 38/117 → 43/117。真正决定能不能播/记不记账的是视频有没有解码
+   * （videoWidth>0）以及有没有播到结尾，不是 URL 长什么样。
+   * 所以这里只挡非学习通页面，cards/studentstudy 都放行，交给 tickTop 的解码判据。
    */
   function judgePath(href) {
     try {
       const u = new URL(href);
       if (!/(^|\.)chaoxing\.com$/.test(u.hostname)) return { ok: false, kind: 'unknown', reason: '不是学习通页面' };
-      const enc = u.searchParams.get('enc') || '';
-      if (u.pathname.includes('/mycourse/studentstudy') && enc.length >= 16) return { ok: true, kind: 'ok', reason: '' };
-      if (u.pathname.includes('/mycourse/studentstudy')) return { ok: false, kind: 'noenc', reason: '地址缺 enc：从课程章节列表重新点进来' };
-      if (u.pathname.includes('/knowledge/cards') || u.pathname.includes('/cards')) return { ok: false, kind: 'direct', reason: '直链页（cards）：回去从章节列表点进，直链只有封面不记账' };
+      // 2026-12-03 实测纠错：cards 直链**不是**天然不记账，CLI 用同一条 cards 路径连播并记账。
+      // 真正决定能不能播的是「视频有没有解码」（videoWidth>0），下面 tickTop 会检查。
+      // 之前这里把 cards 一刀切拒掉，用户从 CLI/直链进来时扩展直接停住 —— 这就是「根本不跳」的来源之一。
+      if (u.pathname.includes('/mycourse/studentstudy')) return { ok: true, kind: 'studentstudy', reason: '' };
+      if (u.pathname.includes('/knowledge/cards') || u.pathname.includes('/cards')) return { ok: true, kind: 'cards', reason: '' };
       return { ok: false, kind: 'unknown', reason: '不是视频播放页' };
     } catch (e) {
       return { ok: false, kind: 'unknown', reason: '地址解析失败' };
@@ -140,7 +141,36 @@
       for (const ev of ['ratechange', 'timeupdate', 'play', 'playing', 'seeked', 'loadedmetadata']) {
         v.addEventListener(ev, fix, { passive: true });
       }
+      // ended 不能只靠顶层 1.5s 轮询：后台标签页的 setInterval 会被节流到几十秒一次，
+      // 视频播完却迟迟不跳。事件不吃节流；跨域 iframe 里则 postMessage 给顶层。
+      v.addEventListener('ended', () => {
+        if (!state.enabled) return;
+        if (IS_TOP) scheduleNext();
+        else notifyTopEnded();
+      }, { passive: true });
       v.__cxHooked = true;
+    } catch (e) {}
+  }
+
+  const ENDED_MSG = 'cx.video-ended';
+  const STATE_MSG = 'cx.video-state';
+  let remoteVideoAt = 0;
+
+  function notifyTopEnded() {
+    if (IS_TOP) return;
+    try { window.top.postMessage({ type: ENDED_MSG }, '*'); } catch (e) {}
+  }
+
+  function notifyTopState(v) {
+    if (IS_TOP) return;
+    try {
+      window.top.postMessage({
+        type: STATE_MSG,
+        ended: !!v.ended,
+        paused: !!v.paused,
+        current: Number(v.currentTime) || 0,
+        duration: Number.isFinite(v.duration) ? Number(v.duration) : null,
+      }, '*');
     } catch (e) {}
   }
 
@@ -152,6 +182,7 @@
     localSeenAt = Date.now();
     hookVideoEvents(v); // 事件纠偏（后台不被节流）；下面的 applyMute 是首次应用
     applyMute(v);
+    notifyTopState(v);
   }
 
   /* ---------------- 顶层：递归找 video / 下一节 / 浮窗 ---------------- */
@@ -219,6 +250,9 @@
       let els;
       try { els = doc.querySelectorAll('a,button,div,span'); } catch (e) { return; }
       for (const el of els) {
+        // 血泪 bug：浮窗自己也有一个「下一节」按钮。goNext() 查找时先命中它，
+        // 点下去只是再调一次 goNext()，页面原地不动 —— 表现就是“播完自动停、跳不过去”。
+        if (panel && (el === panel || panel.contains(el))) continue;
         const t = (el.innerText || '').trim();
         if (t !== '下一节' && t !== '下一章' && t !== '下一个') continue;
         if (t.length > 4) continue;
@@ -237,6 +271,9 @@
       let els;
       try { els = doc.querySelectorAll('a,button,div,span'); } catch (e) { return; }
       for (const el of els) {
+        // 血泪 bug：浮窗自己也有一个「下一节」按钮。goNext() 查找时先命中它，
+        // 点下去只是再调一次 goNext()，页面原地不动 —— 表现就是“播完自动停、跳不过去”。
+        if (panel && (el === panel || panel.contains(el))) continue;
         const t = (el.innerText || '').trim();
         if (t !== '返回课程' && t !== '返回' && t !== '返回列表') continue;
         if (t.length > 6) continue;
@@ -249,20 +286,46 @@
   }
 
   /**
-   * 在章节列表页找「第一个未完成的任务点」。
+   * 在章节列表里找「下一个未完成的任务点」。
    *
-   * 判据：chapter_item 里同时满足
-   *   1) 有 ans-job-icon-clear 标记（未完成）
-   *   2) 文本末尾有任务点数量（如「第二节：视频慕课学习 1」）
-   * 完成的任务点没有 clear 标记，所以不会被选中。
+   * 2026-12-03 修复：以前只看顶层 document，而且不排除当前章节。
+   * 新版学习通的目录可能在 iframe 里；不排除当前章节又会在视频播完后
+   * 反复点回自己，表现就是「播完停住、跳不过去」。
    */
+  function currentChapterId() {
+    try {
+      const u = new URL(location.href);
+      return String(u.searchParams.get('chapterId') || u.searchParams.get('chapterid') || '');
+    } catch (e) {
+      return '';
+    }
+  }
+
+  function itemChapterId(item) {
+    try {
+      const direct = String(item.getAttribute('chapterid') || item.getAttribute('data-chapterid') || item.getAttribute('data-id') || '').trim();
+      if (direct) return direct;
+      const blob = String(item.getAttribute('onclick') || '') + ' ' + String(item.getAttribute('href') || '') + ' ' + String(item.outerHTML || '').slice(0, 600);
+      const m = blob.match(/(?:chapterId|chapterid|chapter_id)[=:'"&]+(\d+)/i);
+      return m ? m[1] : '';
+    } catch (e) {
+      return '';
+    }
+  }
+
   function findNextUnfinished() {
-    let items;
-    try { items = [...document.querySelectorAll('.chapter_item')]; } catch (e) { return null; }
+    const items = [];
+    eachDoc((doc) => {
+      let nodes;
+      try { nodes = [...doc.querySelectorAll('.chapter_item')]; } catch (e) { return; }
+      for (const it of nodes) items.push(it);
+    }, document, 0);
+    const cur = currentChapterId();
     for (const item of items) {
       let clear = null;
       try { clear = item.querySelector('[class*="ans-job-icon-clear"]'); } catch (e) {}
       if (!clear) continue;
+      if (cur && itemChapterId(item) === cur) continue; // 不点回当前这一节
       const t = (item.innerText || '').trim();
       if (!/\s\d+\s*$/.test(t)) continue;
       let title = null;
@@ -270,6 +333,23 @@
       if (title && title.offsetParent !== null) return title;
     }
     return null;
+  }
+
+  /** 从当前视频页拼回课程目录：只保留 courseId / clazzid，去掉 chapterId */
+  function courseFallbackUrl() {
+    try {
+      const u = new URL(location.href);
+      if (!/(^|\.)chaoxing\.com$/.test(u.hostname)) return '';
+      const cid = u.searchParams.get('courseId') || u.searchParams.get('courseid');
+      const clz = u.searchParams.get('clazzid') || u.searchParams.get('clazzId');
+      if (!cid || !clz) return '';
+      const to = new URL('/mycourse/studentstudy', u.origin);
+      to.searchParams.set('courseId', cid);
+      to.searchParams.set('clazzid', clz);
+      return to.href;
+    } catch (e) {
+      return '';
+    }
   }
 
   const NEED_NEXT_KEY = '__cxNeedNext';
@@ -335,27 +415,72 @@
   let noVideoSince = 0;
 
   function goNext() {
+    if (!state.enabled) return false;
+
     // 1. 有「下一节」按钮就直接点
     const btn = findNextButton();
     if (btn) {
       setStatus('→ 下一节');
-      btn.click();
+      try { btn.click(); } catch (e) {}
       endedAt = 0;
       noVideoSince = 0;
       return true;
     }
 
-    // 2. 没有「下一节」（学习通的视频页 cards 就是没有）→ 返回课程列表并标记续播
+    // 2. 目录就在当前页/iframe 里：直接点下一个未完成章节。
+    //    这比「返回列表」少一次整页导航，也不会因为找不到返回按钮而卡死。
+    const nextItem = findNextUnfinished();
+    if (nextItem) {
+      setStatus('→ 下一个未完成章节');
+      try { sessionStorage.setItem(NEED_NEXT_KEY, '1'); } catch (e) {}
+      try { nextItem.click(); } catch (e) {}
+      endedAt = 0;
+      noVideoSince = 0;
+      return true;
+    }
+
+    // 3. 有「返回课程」按钮就点它
     const back = findBackButton();
     if (back) {
       setStatus('→ 返回课程，找下一个未完成');
       try { sessionStorage.setItem(NEED_NEXT_KEY, '1'); } catch (e) {}
-      back.click();
+      try { back.click(); } catch (e) {}
       return true;
     }
 
-    setStatus('找不到「下一节」也找不到「返回课程」');
+    // 4. 没有可见按钮：回浏览器上一页（正常从章节列表点进来，上一页就是列表）
+    try {
+      sessionStorage.setItem(NEED_NEXT_KEY, '1');
+      if (history.length > 1) {
+        setStatus('→ 返回上一页，找下一个未完成');
+        history.back();
+        return true;
+      }
+    } catch (e) {}
+
+    // 5. 最后兜底：按 courseId/clazzid 回到课程页，让 tryResumeNext 接着找
+    const listUrl = courseFallbackUrl();
+    if (listUrl) {
+      setStatus('→ 回课程目录，找下一个未完成');
+      try { sessionStorage.setItem(NEED_NEXT_KEY, '1'); } catch (e) {}
+      location.href = listUrl;
+      return true;
+    }
+
+    let catalogCount = 0;
+    try { catalogCount = document.querySelectorAll('.chapter_item').length; } catch (e) {}
+    setStatus('找不到下一节/下一任务点（目录 ' + catalogCount + ' 项 · 历史 ' + history.length + ' 步）');
     return false;
+  }
+
+  let nextScheduledAt = 0;
+  function scheduleNext() {
+    const now = Date.now();
+    if (now - nextScheduledAt < 1500) return;
+    nextScheduledAt = now;
+    setTimeout(() => {
+      if (state.enabled) goNext();
+    }, 1200);
   }
 
   /** 从视频页返回列表后，自动点下一个未完成的任务点 */
@@ -428,6 +553,12 @@
     }
 
     if (!noVideoSince) { noVideoSince = Date.now(); setStatus('无视频，等待跳过…'); return; }
+    // 顶层读不到跨域 iframe 里的 video，但子 frame 每 1.5s 会报一次状态。
+    // 6 秒内还有心跳就说明视频在播，绝不能按「无视频」跳走。
+    if (remoteVideoAt && Date.now() - remoteVideoAt < 6000) {
+      setStatus('子窗口视频播放中…');
+      return;
+    }
     if (Date.now() - noVideoSince > CFG.skipDelayMs) {
       goNext();
       noVideoSince = Date.now();
@@ -445,6 +576,21 @@
       setInterval(tickTop, CFG.checkMs);
       tickTop();
       tryResumeNext();
+      // 跨域视频 iframe 的 ended 事件只能 postMessage 上来；这里接住并跳下一节。
+      window.addEventListener('message', function (e) {
+        if (!e || !e.data) return;
+        try {
+          if (!/(^|\.)chaoxing\.com$/.test(new URL(e.origin).hostname)) return;
+        } catch (err) {
+          return;
+        }
+        if (e.data.type === STATE_MSG) {
+          remoteVideoAt = Date.now();
+          if (e.data.ended) scheduleNext();
+          return;
+        }
+        if (e.data.type === ENDED_MSG) scheduleNext();
+      }, false);
     }
     if (document.readyState === 'loading') {
       document.addEventListener('DOMContentLoaded', boot);

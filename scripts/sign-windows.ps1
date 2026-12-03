@@ -2,7 +2,7 @@
 #
 # 用法（本机或 CI）：
 #   powershell -NoProfile -ExecutionPolicy Bypass -File scripts/sign-windows.ps1 `
-#     -FilePath dist/cxstudy-setup-0.24.0.exe `
+#     -FilePath dist/cxstudy-setup-0.24.1.exe `
 #     -PfxPath C:\path\cert.pfx `
 #     -PfxPassword $env:CXSTUDY_SIGN_PFX_PASSWORD `
 #     -TimestampUrl http://timestamp.digicert.com

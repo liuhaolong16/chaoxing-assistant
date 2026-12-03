@@ -90,6 +90,8 @@ const EXCLUDE_PATHS = ['src/browser/profile', 'profiles', '.vscode', '.idea'];
  * 而且对用户没有任何用处 —— 用户要的是 README / 新手三步 / CLIENTS 卡片这几类。
  */
 const INTERNAL_ONLY_PATHS = [
+  // 内部交接文档：正文里写了作者本机的工作区名，进包会被「作者环境」扫描拦下（2026-12-03）
+  'docs/HANDOFF-0.24.1.md',
   // 纯内部记录：没人链接、对用户无用、正文里有作者环境 → 不进包
   'docs/HANDOFF.md',
   'dsh/HANDOFF.md',

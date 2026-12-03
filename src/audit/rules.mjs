@@ -63,7 +63,8 @@ export const AUDIT_DOC_FILES = [
   'CONTRIBUTING.md',
   'docs/INSTALL-WITHOUT-GH.md',
   'docs/TROUBLESHOOTING.md',
-  'docs/RELEASE-NOTES-0.23.0.md',
+  // **docs/RELEASE-NOTES-0.23.0.md 故意不收**：它是 0.23.0 发布时的历史快照，
+  // 当时的 910 条单测是真值；把它按当前条数审计只会逼着改历史。
   // 2026-12-02 全仓自查再补：这两份在讲「仓库现状」，一直在白名单外，
   // 于是自检从 28 漂到 29 时它们照样写着 28 没人管。
   // **`docs/HANDOFF.md` 故意不收**：它是 2026-12-01 的交接快照（43 命令 / 807 单测都是当时的真值），
@@ -832,3 +833,4 @@ export function renderAuditReport(audit, opts) {
 
   return lines.join('\n');
 }
+

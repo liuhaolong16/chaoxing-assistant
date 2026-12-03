@@ -22,7 +22,7 @@
 
 | 命令 | 查什么 | 耗时 | 什么时候跑 |
 |---|---|---|---|
-| `npm test` | 900 条单测 | ~30s | 每次改动 |
+| `npm test` | 915 条单测 | ~30s | 每次改动 |
 | `npm run selftest` | 29 项（语法/单测/密钥/命令表/MCP/文档/路径/交付层/**USAGE 参数接线**） | ~40s | 每次提交前 |
 | `npm run smoke` | 6 个高频命令的**关键段齐全**（专治「跑通但缺段」） | ~45s | 改了命令输出后 |
 | `npm run live:matrix` | 21 条只读命令真跑 + 形态校验 | ~3.5min | 改了 API 层 |
@@ -78,3 +78,4 @@
 - **[docs/README.md](README.md)** —— 60 份文档的导航索引（按「你想知道什么」分八组）
 - **[ITERATION-REPORT.md](ITERATION-REPORT.md)** —— 迭代全过程与修复清单
 - **[LIVE-COVERAGE.md](LIVE-COVERAGE.md)** —— 所有探针结论（含否定结论）
+

@@ -47,9 +47,9 @@
 ### A. 从 GitHub 直接装（**现在最省事的一条**）
 
 ```bash
-npm i -g github:liuhaolong16/chaoxing-assistant#v0.23.8   # **必须带版本号**：默认分支可能落后（见下方说明）
+npm i -g github:liuhaolong16/chaoxing-assistant#v0.24.5   # **必须带版本号**：默认分支可能落后（见下方说明）
 
-> ⚠️ **不要省掉 `#v0.23.8`**：`github:` 形式默认拉**默认分支**，而默认分支可能落后于已发布版本。
+> ⚠️ **不要省掉 `#v0.24.5`**：`github:` 形式默认拉**默认分支**，而默认分支可能落后于已发布版本。
 > 想确认自己装到了哪版：`cxa --version`。
 
 cxa --version                                      # 应当看到较新的版本号

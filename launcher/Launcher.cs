@@ -133,6 +133,7 @@ namespace CxStudyLauncher
         CheckBox chkHeaded, chkMute;
         RadioButton rbScan, rbPwd;
         Label lblStatus, lblChapter, lblProgress, lblPid, lblLogin, lblPort;
+        Label lblExtStatus;   // 侧栏：Chrome 实际加载的扩展版本，和磁盘版本不一致就提示重载
         TextBox log;
         PictureBox emptyState;
         System.Windows.Forms.Timer timer;
@@ -500,7 +501,7 @@ namespace CxStudyLauncher
             };
             cQuick.Controls.Add(btnFeature2);
 
-            var btnExt = Btn("装浏览器扩展", 16, 86, 256, 40, false);
+            var btnExt = Btn("装 / 重载扩展", 16, 86, 256, 40, false);
             btnExt.Glyph = LoadAsset("ic-ext.png");
             btnExt.Click += delegate { ShowExtensionHelp(); };
             cQuick.Controls.Add(btnExt);
@@ -515,11 +516,11 @@ namespace CxStudyLauncher
             side.Controls.Add(cSideInfo);
             cSideInfo.Controls.Add(CardTitle("状态一览"));
 
-            var lblSide1 = new Label();
-            lblSide1.Text = "● 扩展 0.3.2 · 更新后自动重载";
-            lblSide1.ForeColor = OkGreen;
-            lblSide1.SetBounds(16, 38, 256, 18);
-            cSideInfo.Controls.Add(lblSide1);
+            lblExtStatus = new Label();
+            lblExtStatus.Text = "● 扩展 " + BundledExtensionVersion();
+            lblExtStatus.ForeColor = OkGreen;
+            lblExtStatus.SetBounds(16, 38, 256, 18);
+            cSideInfo.Controls.Add(lblExtStatus);
 
             var lblSide2 = new Label();
             lblSide2.Text = "● Windows 安装包 · " + version;
@@ -599,6 +600,7 @@ namespace CxStudyLauncher
                 FitWindowToContent();
             };
             t.Start();
+            LoadExtensionStatusAsync();
         }
 
         void FitWindowToContent()
@@ -1683,6 +1685,67 @@ namespace CxStudyLauncher
             return null;
         }
 
+        string BundledExtensionVersion()
+        {
+            try
+            {
+                string dir = FindExtensionDir();
+                if (dir == null) return "?";
+                string mf = Path.Combine(dir, "manifest.json");
+                if (!File.Exists(mf)) return "?";
+                var m = Regex.Match(File.ReadAllText(mf), "\"version\"\\s*:\\s*\"([0-9.]+)\"");
+                return m.Success ? m.Groups[1].Value : "?";
+            }
+            catch { return "?"; }
+        }
+
+        /// <summary>
+        /// 读 cxa ext status，显示浏览器实际加载的扩展版本。
+        /// 目的：同学把新包覆盖到磁盘后，Chrome 仍跑旧 content script；这里直接判红，
+        /// 让他看到「Chrome 仍加载 0.3.3」而不是继续等一个永远不会跳的页面。
+        /// </summary>
+        void LoadExtensionStatusAsync()
+        {
+            var th = new Thread(delegate()
+            {
+                string outp = "", err = "";
+                try { outp = RunCliOut("ext status", 20000, out err); }
+                catch (Exception ex) { err = ex.Message; }
+                string loaded = "";
+                try
+                {
+                    var m = Regex.Match(outp ?? "", "超星自动连播[^\r\n]*?v([0-9]+\\.[0-9]+\\.[0-9]+)");
+                    if (m.Success) loaded = m.Groups[1].Value;
+                }
+                catch { }
+                try
+                {
+                    BeginInvoke(new Action(delegate()
+                    {
+                        if (lblExtStatus == null) return;
+                        string disk = BundledExtensionVersion();
+                        if (loaded.Length == 0)
+                        {
+                            lblExtStatus.Text = "● 扩展 " + disk + " · 浏览器未检测到";
+                            lblExtStatus.ForeColor = Muted;
+                        }
+                        else if (disk != "?" && disk != loaded)
+                        {
+                            lblExtStatus.Text = "● 扩展旧版 " + loaded + " · 请点重载";
+                            lblExtStatus.ForeColor = BadRed;
+                        }
+                        else
+                        {
+                            lblExtStatus.Text = "● 扩展 " + loaded + " · 已是最新";
+                            lblExtStatus.ForeColor = OkGreen;
+                        }
+                    }));
+                }
+                catch { }
+            });
+            th.IsBackground = true;
+            th.Start();
+        }
         void ShowExtensionHelp()
         {
             SaveConfig();
@@ -1693,7 +1756,7 @@ namespace CxStudyLauncher
                     "没找到扩展目录（应该在安装目录的 toolkit\\extension 里）。\n\n" +
                     "安装目录：" + appDir + "\n\n" +
                     "这通常说明安装不完整：重新跑一次 setup.exe 即可（登录态不会丢）。",
-                    "装浏览器扩展", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    "装 / 重载扩展", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return;
             }
             Clipboard.SetText(path);
@@ -1704,11 +1767,12 @@ namespace CxStudyLauncher
                 "1. 地址栏打开 chrome://extensions（Edge 也是这个地址）\n" +
                 "2. 打开右上角“开发者模式”\n" +
                 "3. 点“加载已解压的扩展程序”，选上面这个目录\n\n" +
-                "更新扩展后会自动刷新已打开的学习通页面（0.3.2 起），不用手动重开。\n\n" +
+                "更新时：在 chrome://extensions 里找到“超星自动连播”，点一次“重新加载”。\n" +
+                "Chrome 不会自动替换内存里的旧扩展；不点重载，页面还在跑旧版，表现就是“还是不自动跳”。\n\n" +
                 (browser == null
                     ? "注意：没在这台机器上找到 Chrome / Edge，请先装其中一个，或手动打开浏览器扩展页。"
                     : "要现在打开浏览器吗？"),
-                "装浏览器扩展", browser == null ? MessageBoxButtons.OK : MessageBoxButtons.YesNo, MessageBoxIcon.Information);
+                "装 / 重载扩展", browser == null ? MessageBoxButtons.OK : MessageBoxButtons.YesNo, MessageBoxIcon.Information);
             if (browser != null && r == DialogResult.Yes)
             {
                 try { Process.Start(browser, "chrome://extensions"); }
@@ -1718,7 +1782,7 @@ namespace CxStudyLauncher
                         "打开浏览器失败：" + ex.Message + "\n\n" +
                         "手动打开也可以：地址栏输入 chrome://extensions，\n" +
                         "路径已复制，直接粘进“加载已解压的扩展程序”。",
-                        "装浏览器扩展", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                        "装 / 重载扩展", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 }
             }
         }
@@ -1889,5 +1953,11 @@ namespace CxStudyLauncher
         }
     }
 }
+
+
+
+
+
+
 
 

@@ -190,18 +190,23 @@ powershell -ExecutionPolicy Bypass -File scripts\install-extension.ps1
 
 装好后列表里会出现「**超星自动连播**」。
 
-### 更新扩展后：页面会自动重载（0.3.2 起）
+### 更新扩展后：0.3.7 起会自己换新版
 
 0.3.2 加了一个 MV3 background service worker：当 Chrome 把扩展更新到新版本时，
 `chrome.runtime.onInstalled` 的 `reason=update` 会触发，只刷新**已打开的学习通课程页**，
-不再让旧 content script 继续跑在页面上。它不会刷新 `chrome://extensions`、扩展页、搜索页或其他网站。
+不再让旧 content script 继续跑在页面上。
+
+0.3.7 再往前一步：background 每分钟读一次磁盘上的 `manifest.json`（优先
+`getPackageDirectoryEntry`，不可用时用 `fetch(..., {cache:'no-store'})`）。如果磁盘版本比当前运行版本新，
+且**没有正在播放/暂停的课程视频**，就 `chrome.runtime.reload()` 自己换上新版；有视频时只记
+`deferred-busy`，等下一分钟再试，不打断正在看的视频。这个“读磁盘 → reload”链路已在真实 Chromium
+扩展运行时验证过（0.3.7 → 0.3.8）。
 
 两个必须说清的边界：
 
 - **商店/Chrome 托管的更新**：Chrome 自动下载新版本并触发 `onInstalled(update)`，页面会被自动刷新。
-- **开发者模式「加载已解压」**：Chrome 不会自动发现磁盘上的文件变了。首次装 0.3.2、以及以后每次
-  替换 `extension` 目录后，仍要在 `chrome://extensions` 里点一次「重新加载」；之后**同一次浏览器会话内**
-  如果扩展再次被 Chrome 更新，页面重载才是自动的。这不是代码能绕过的浏览器限制，文档不把它说成自动。
+- **开发者模式「加载已解压」第一次升级**：0.3.6 及更早没有自更新代码，所以 0.3.3 → 0.3.7
+  仍要在 `chrome://extensions` 里手点一次「重新加载」。从 0.3.7 起，后续覆盖 `extension` 目录才会自动生效。
 
 装完/更新后自检：
 
@@ -285,3 +290,4 @@ cxa watch stop
 
 与 `cxa play` 的分工：`play` 走 `knowledge/cards` 直链（快，但页面只有封面、平台不记账），
 `watch` 走 studentstudy（慢，但平台认）。要"过任务点"用 watch，要"看看这章讲什么"用 play。
+

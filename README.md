@@ -119,11 +119,11 @@ node src/cli.mjs play --cid <id> --clz <id>            # 默认 1x、后台 head
 
 > **表里是常用场景，不是全部命令**：完整清单看 `cxa --help` 与 `dsh/skills/cxstudy/SKILL.md`（这两处由代码生成，不会漂）。表里没出现、但常被问到的有：`setup`（环境+登录向导）、`remind`（提醒）、`inbox`（站内信）、`ai-card`（把「该跟 AI 说什么」打出来）、`mcp-config`（接入 AI 客户端的 JSON）、`audit`（文档一致性）、`heal`（自愈预演）、`library`（学校数据源）。
 
-**46 个命令，29 个 MCP 工具，900 条单测，29 项自检。**
+**46 个命令，29 个 MCP 工具，915 条单测，29 项自检。**
 
 > **拉不下 GitHub？**（没有加速工具 / 公司网络 / 只想要个 zip）
 > 看 [`docs/INSTALL-WITHOUT-GH.md`](docs/INSTALL-WITHOUT-GH.md) —— 三条路：离线包 / 镜像站 / jsDelivr 单文件。
-> 有仓库的人跑 `node scripts/make-offline-zip.mjs` 能打一个 **约 1.6 MB** 的离线包传给别人；
+> 有仓库的人跑 `node scripts/make-offline-zip.mjs` 能打一个 **约 2.44 MB** 的离线包传给别人；
 > 跑 `node scripts/mirror-push.mjs --to <镜像地址>` 能推一份到 Gitee/GitCode。
 
 ---
@@ -133,7 +133,7 @@ node src/cli.mjs play --cid <id> --clz <id>            # 默认 1x、后台 head
 ```bash
 # 方式 A：全局装（推荐）
 # 装「某个已发布的版本」而不是默认分支（默认分支可能落后）：
-npm install -g github:liuhaolong16/chaoxing-assistant#v0.23.8
+npm install -g github:liuhaolong16/chaoxing-assistant#v0.24.5
 
 # 方式 B：clone 后直接用
 git clone https://github.com/liuhaolong16/chaoxing-assistant.git
@@ -606,3 +606,4 @@ node scripts/scan-secrets.mjs # 只跑密钥扫描
 - 使用前必读：[`DISCLAIMER.md`](DISCLAIMER.md)
 
 0.23.3 及之前以 MIT 发布的副本继续适用 MIT；MIT 许可证不可撤回。
+

@@ -37,7 +37,7 @@
 
 ```bash
 npm run verify:all      # CI 的全部判据（22 步，约 40 秒）—— 推送前必须绿
-npm run selftest        # 只跑 29 项自检（含 900 条单测）
+npm run selftest        # 只跑 29 项自检（含 915 条单测）
 npm run check:layering  # 只看分层（4 条依赖规则）
 ```
 
@@ -62,3 +62,4 @@ npm run check:layering  # 只看分层（4 条依赖规则）
 - [ ] 启动器「功能中心」加一个入口（否则 `gui-coverage` 会红）
 - [ ] 夹具来自真实响应（**不要手写理想 HTML**），并脱敏后自证脱干净
 - [ ] `npm run verify:all` 全绿
+

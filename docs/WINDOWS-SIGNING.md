@@ -26,7 +26,7 @@ node scripts\build-launcher.mjs
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts\sign-windows.ps1 `
-  -FilePath dist\cxstudy-setup-0.24.0.exe `
+  -FilePath dist\cxstudy-setup-0.24.5.exe `
   -PfxPath D:\certs\cxstudy-ov.pfx `
   -PfxPassword "<PFX 密码>"
 ```
@@ -60,3 +60,5 @@ CI 只在 Secret 存在时把 PFX 写到 `RUNNER_TEMP`，构建结束在 `finall
 - 没有接 Azure Trusted Signing / 云 HSM；需要 EV 时再单开。
 - 没有做安装包内所有 DLL 的递归签名；当前只签 `Launcher.exe` 与 `setup.exe` 两个会被
   Windows 直接执行的文件。
+
+
